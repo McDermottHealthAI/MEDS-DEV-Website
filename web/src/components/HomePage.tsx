@@ -2,7 +2,8 @@ import { Fragment, useMemo, useState } from "react";
 import { newResultIssueUrl } from "../data/config";
 import { buildOverview, type CoverageCell, type Overview } from "../data/overview";
 import type { Registry, ResultRow } from "../data/types";
-import { DOCS } from "./Layout";
+import { ASK_MEDS } from "../content/links";
+import { AskMedsLink } from "./AskMedsLink";
 import { ModelPill } from "./ModelPill";
 
 const prettyCategory = (c: string) => c.replace(/_/g, " ");
@@ -135,7 +136,7 @@ export function HomePage({
   rows: ResultRow[];
   repo: string;
   colors: Map<string, string>;
-  onNavigate: (page: "leaderboard" | "papers", dataset?: string) => void;
+  onNavigate: (page: "leaderboard" | "papers" | "datasets" | "tasks" | "models", dataset?: string) => void;
 }) {
   const o = useMemo(() => buildOverview(registry, rows), [registry, rows]);
   const registered = {
@@ -214,9 +215,9 @@ export function HomePage({
           <div className="row">
             <div className="col col--4">
               <h3>
-                <a href={`${DOCS}/datasets`} target="_blank" rel="noreferrer">
-                  Datasets
-                </a>
+                <button className="link-button heading-link" onClick={() => onNavigate("datasets")}>
+                  Datasets →
+                </button>
               </h3>
               <ul className="entity-list">
                 {o.datasets
@@ -235,9 +236,9 @@ export function HomePage({
             </div>
             <div className="col col--4">
               <h3>
-                <a href={`${DOCS}/tasks`} target="_blank" rel="noreferrer">
-                  Tasks
-                </a>
+                <button className="link-button heading-link" onClick={() => onNavigate("tasks")}>
+                  Tasks →
+                </button>
               </h3>
               <ul className="entity-list">
                 {[...new Set(o.tasks.filter((t) => t.registered).map((t) => t.category))].map((cat) => (
@@ -264,9 +265,9 @@ export function HomePage({
             </div>
             <div className="col col--4">
               <h3>
-                <a href={`${DOCS}/models`} target="_blank" rel="noreferrer">
-                  Models
-                </a>
+                <button className="link-button heading-link" onClick={() => onNavigate("models")}>
+                  Models →
+                </button>
               </h3>
               <ul className="entity-list">
                 {o.models.map((m) => (
@@ -301,9 +302,17 @@ export function HomePage({
                 workflow has validated it.
               </li>
             </ol>
-            <a className="button button--primary button--lg" href={newResultIssueUrl(repo)} target="_blank" rel="noreferrer">
-              Open the submission form
-            </a>
+            <div className="hero-buttons">
+              <AskMedsLink href={ASK_MEDS.home} className="button button--primary button--lg">
+                Open Ask-MEDS
+              </AskMedsLink>
+              <a className="button button--secondary button--lg" href={newResultIssueUrl(repo)} target="_blank" rel="noreferrer">
+                Open the submission form
+              </a>
+            </div>
+            <p className="margin-top--md margin-bottom--none">
+              <AskMedsLink href={ASK_MEDS.submitGuide}>How Ask-MEDS submits a result</AskMedsLink>
+            </p>
           </div>
         </section>
       </main>

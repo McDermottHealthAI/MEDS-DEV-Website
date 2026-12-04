@@ -1,14 +1,19 @@
 import type { ReactNode } from "react";
+import { ASK_MEDS } from "../content/links";
 import type { SourceStatus } from "../data/types";
+import { AskMedsLink } from "./AskMedsLink";
 
 /** Links into the MEDS website's MEDS-DEV docs and into the MEDS-DEV repository. */
 export const MEDS_SITE = "https://medical-event-data-standard.github.io";
 export const DOCS = `${MEDS_SITE}/docs/MEDS-DEV`;
 
-export type Page = "home" | "leaderboard" | "papers";
+export type Page = "home" | "leaderboard" | "datasets" | "tasks" | "models" | "papers";
 export const PAGES: [Page, string][] = [
   ["home", "Overview"],
   ["leaderboard", "Leaderboard"],
+  ["datasets", "Datasets"],
+  ["tasks", "Tasks"],
+  ["models", "Models"],
   ["papers", "Benchmarks & papers"],
 ];
 
@@ -95,6 +100,9 @@ export function Navbar({
         </div>
         <div className="navbar__items navbar__items--right">
           <DataStatus statuses={statuses} onClick={onOpenDebug} />
+          <AskMedsLink href={ASK_MEDS.home} className="navbar__item navbar__link">
+            Ask-MEDS
+          </AskMedsLink>
           <External href={`${DOCS}/intro`} className="navbar__item navbar__link">
             Docs
           </External>
@@ -129,6 +137,14 @@ export function Footer({ repo, webRef, loadedAt, onOpenDebug }: { repo: string; 
       ],
     ],
     [
+      "Ask-MEDS",
+      [
+        ["Open Ask-MEDS", ASK_MEDS.home ?? ""],
+        ["How Ask-MEDS works", ASK_MEDS.docs ?? ""],
+        ["Submit an Ask-MEDS result", ASK_MEDS.submitGuide ?? ""],
+      ],
+    ],
+    [
       "More",
       [
         ["MEDS website", MEDS_SITE],
@@ -147,9 +163,15 @@ export function Footer({ repo, webRef, loadedAt, onOpenDebug }: { repo: string; 
               <ul className="footer__items clean-list">
                 {links.map(([label, url]) => (
                   <li key={label} className="footer__item">
-                    <External href={url} className="footer__link-item">
-                      {label}
-                    </External>
+                    {url ? (
+                      <External href={url} className="footer__link-item">
+                        {label}
+                      </External>
+                    ) : (
+                      <AskMedsLink href={null} className="footer__link-item">
+                        {label}
+                      </AskMedsLink>
+                    )}
                   </li>
                 ))}
               </ul>

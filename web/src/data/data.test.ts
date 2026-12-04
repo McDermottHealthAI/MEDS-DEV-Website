@@ -3,7 +3,7 @@ import { resolveConfig } from "./config";
 import { fixtureFetcher } from "./fixtures";
 import { buildMatrix, datasetsOf, entryKey, higherIsBetter } from "./leaderboard";
 import { extractJsonBlock, isAskMeds, parseLenientJson, toRow } from "./normalize";
-import { loadAll, rowsFromIssues, rowsFromLocalFiles, withApiCache } from "./sources";
+import { loadAll, rowsFromIssues, rowsFromLocalFiles, withApiCache, withTimeout } from "./sources";
 import type { ResultRow } from "./types";
 
 const cfg = resolveConfig("");
@@ -216,5 +216,32 @@ describe("withApiCache", () => {
     await cached("https://raw.githubusercontent.com/a");
     await cached("https://raw.githubusercontent.com/a");
     expect(calls).toBe(2);
+  });
+});
+
+describe("timeouts and progress", () => {
+  it("fails a source that never answers, keeps the others, and reports progress as sources finish", async () => {
+    const fx = fixtureFetcher(cfg);
+    const hang = new Promise<never>(() => {});
+    const fetcher = (url: string) => (url === cfg.pendingUrl ? hang : fx(url));
+    const snapshots: string[] = [];
+    const res = await loadAll(cfg, {
+      fetcher,
+      dropped: [],
+      devServer: true,
+      timeoutMs: 50,
+      onProgress: (st) => snapshots.push(st.map((s) => `${s.key}:${s.state}`).join(" ")),
+    });
+    const pending = res.statuses.find((s) => s.key === "pending");
+    expect(pending?.state).toBe("error");
+    expect(pending?.error).toMatch(/timed out/);
+    expect(res.rows.filter((r) => r.source === "accepted")).toHaveLength(10);
+    expect(snapshots[0]).toBe("accepted:loading pending:loading local:loading entities:loading");
+    expect(snapshots.at(-1)).toBe("accepted:ok pending:error local:ok entities:ok");
+  });
+
+  it("withTimeout passes a settled promise through", async () => {
+    await expect(withTimeout(Promise.resolve(1), 50)).resolves.toBe(1);
+    await expect(withTimeout(Promise.reject(new Error("x")), 50)).rejects.toThrow("x");
   });
 });
