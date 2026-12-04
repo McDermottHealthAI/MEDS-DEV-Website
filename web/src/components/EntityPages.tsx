@@ -3,15 +3,18 @@ import { ASK_MEDS } from "../content/links";
 import { buildOverview } from "../data/overview";
 import { ASK_MEDS_MODELS } from "../data/normalize";
 import { bibLink, entityPapers, shortAuthors, type EntityPapers } from "../data/papers";
+import { newTaskUrl } from "../data/tasks";
 import type { Registry, ResultRow } from "../data/types";
 import { AskMedsLink } from "./AskMedsLink";
 import { DOCS } from "./Layout";
 import { ModelPill } from "./ModelPill";
 
 type Navigate = (page: "leaderboard", dataset?: string) => void;
+/** Opens a task's own page (`?view=task&task=<name>`). */
+export type OpenTask = (task: string) => void;
 
 /** Markdown emphasis (`_x_`, `**x**`) and backticks as plain text: descriptions come from MEDS-DEV YAML. */
-const plain = (s: string) => s.replace(/(\*\*|__|[*_`])([^*_`]+)\1/g, "$2").trim();
+export const plain = (s: string) => s.replace(/(\*\*|__|[*_`])([^*_`]+)\1/g, "$2").trim();
 
 function Description({ text }: { text?: string }) {
   const [open, setOpen] = useState(false);
@@ -28,7 +31,7 @@ function Description({ text }: { text?: string }) {
   );
 }
 
-function Refs({ papers }: { papers?: EntityPapers }) {
+export function Refs({ papers }: { papers?: EntityPapers }) {
   if (!papers || (!papers.refs.length && !papers.links.length)) return null;
   return (
     <div className="entity-refs">
@@ -111,7 +114,7 @@ function PageHeader({ title, intro, docs, query, setQuery, count }: { title: str
 }
 
 /** `abnormal_lab/cbc/anemia/first_24h` -> `cbc → anemia (first 24h)`. */
-const taskLabel = (task: string) => {
+export const taskLabel = (task: string) => {
   const parts = task.split("/").slice(1);
   if (parts.length < 2) return task.replace(/_/g, " ");
   return `${parts.slice(0, -1).join(" → ")} (${parts.at(-1)})`.replace(/_/g, " ");
@@ -120,7 +123,7 @@ const taskLabel = (task: string) => {
 const matches = (q: string, ...xs: (string | undefined)[]) => !q || xs.some((x) => x?.toLowerCase().includes(q.toLowerCase()));
 const sourceUrl = (repo: string, kind: string, name: string) => `https://github.com/${repo}/tree/main/src/MEDS_DEV/${kind}s/${name}`;
 
-function useEntities(registry: Registry, rows: ResultRow[], repo: string) {
+export function useEntities(registry: Registry, rows: ResultRow[], repo: string) {
   return useMemo(() => {
     const o = buildOverview(registry, rows);
     const papers = new Map(entityPapers(registry.raw, repo).map((p) => [`${p.kind}:${p.name}`, p]));
@@ -128,7 +131,19 @@ function useEntities(registry: Registry, rows: ResultRow[], repo: string) {
   }, [registry, rows, repo]);
 }
 
-export function DatasetsPage({ registry, rows, repo, onNavigate }: { registry: Registry; rows: ResultRow[]; repo: string; onNavigate: Navigate }) {
+export function DatasetsPage({
+  registry,
+  rows,
+  repo,
+  onNavigate,
+  onOpenTask,
+}: {
+  registry: Registry;
+  rows: ResultRow[];
+  repo: string;
+  onNavigate: Navigate;
+  onOpenTask: OpenTask;
+}) {
   const { o, papers } = useEntities(registry, rows, repo);
   const [q, setQ] = useState("");
   const tasksFor = (d: string) => o.tasks.filter((t) => t.supportedDatasets.includes(d)).map((t) => t.name);
@@ -178,9 +193,9 @@ export function DatasetsPage({ registry, rows, repo, onNavigate }: { registry: R
               {tasksFor(d.name).length > 0 && (
                 <span className="chips">
                   {tasksFor(d.name).map((t) => (
-                    <span key={t} className="chip" title={t}>
+                    <button key={t} className="chip chip--link" title={`${t}: open the task's page`} onClick={() => onOpenTask(t)}>
                       {taskLabel(t)}
-                    </span>
+                    </button>
                   ))}
                 </span>
               )}
@@ -193,7 +208,19 @@ export function DatasetsPage({ registry, rows, repo, onNavigate }: { registry: R
   );
 }
 
-export function TasksPage({ registry, rows, repo, onNavigate }: { registry: Registry; rows: ResultRow[]; repo: string; onNavigate: Navigate }) {
+export function TasksPage({
+  registry,
+  rows,
+  repo,
+  onNavigate,
+  onOpenTask,
+}: {
+  registry: Registry;
+  rows: ResultRow[];
+  repo: string;
+  onNavigate: Navigate;
+  onOpenTask: OpenTask;
+}) {
   const { o, papers } = useEntities(registry, rows, repo);
   const [q, setQ] = useState("");
   const shown = o.tasks.filter((t) => matches(q, t.name, t.description, ...t.supportedDatasets));
@@ -210,6 +237,12 @@ export function TasksPage({ registry, rows, repo, onNavigate }: { registry: Regi
         setQuery={setQ}
         count={o.tasks.length}
       />
+      <p className="tasks-propose">
+        Click a task for its page: the ACES config, the Taskviz timeline and its results, with links to edit them.{" "}
+        <a className="button button--sm button--outline button--primary" href={newTaskUrl(repo)} target="_blank" rel="noreferrer">
+          Propose a new task on GitHub
+        </a>
+      </p>
       {categories.map((cat) => (
         <Fragment key={cat}>
           <h2 className="category-title">{cat.replace(/_/g, " ")}</h2>
@@ -221,19 +254,28 @@ export function TasksPage({ registry, rows, repo, onNavigate }: { registry: Regi
                 return (
                   <EntityCard
                     key={t.name}
-                    title={<code className="entity-code">{t.name}</code>}
+                    title={
+                      <a
+                        className="heading-link"
+                        href={`?view=task&task=${encodeURIComponent(t.name)}`}
+                        onClick={(e) => {
+                          e.preventDefault();
+                          onOpenTask(t.name);
+                        }}
+                      >
+                        <code className="entity-code">{t.name}</code>
+                      </a>
+                    }
                     badges={!t.registered && <span className="badge badge--unregistered">removed from MEDS-DEV</span>}
                     footer={
                       <>
+                        <button className="button button--sm button--primary" onClick={() => onOpenTask(t.name)}>
+                          Details &amp; config
+                        </button>
                         {ds && (
-                          <button className="button button--sm button--primary" onClick={() => onNavigate("leaderboard", ds)}>
+                          <button className="button button--sm button--secondary" onClick={() => onNavigate("leaderboard", ds)}>
                             {t.results} results on the leaderboard
                           </button>
-                        )}
-                        {t.registered && (
-                          <a className="button button--sm button--secondary" href={sourceUrl(repo, "task", t.name)} target="_blank" rel="noreferrer">
-                            ACES config
-                          </a>
                         )}
                         <AskMedsLink href={ASK_MEDS.runTask(t.name)} className="button button--sm button--outline button--secondary">
                           Run in Ask-MEDS

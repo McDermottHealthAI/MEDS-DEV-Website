@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 170" width="640" height="170" role="img" aria-label="SYNTHETIC fixture: timeline of the task's windows around the trigger">
+  <title>SYNTHETIC fixture: timeline of the task's windows around the trigger (icu_admission)</title>
+  <style>text{font-family:system-ui,sans-serif;font-size:12px;fill:#1c1e21}.n{font-family:ui-monospace,monospace;font-weight:600}.m{fill:#606770}</style>
+  <text x="16" y="22" font-weight="700" font-size="14">SYNTHETIC fixture figure (Taskviz draws the real one)</text>
+  <line x1="40" y1="130" x2="620" y2="130" stroke="#606770"/>
+  <line x1="200" y1="44" x2="200" y2="140" stroke="#1b303d" stroke-dasharray="4 3"/>
+  <text x="200" y="158" text-anchor="middle" class="n">trigger: icu_admission</text>
+  <rect x="40" y="52" width="250" height="22" rx="4" fill="#257de0" fill-opacity="0.25" stroke="#257de0"/>
+  <text x="48" y="67" class="n">input</text><text x="282" y="67" text-anchor="end" class="m">… trigger + 24h</text>
+  <rect x="200" y="80" width="180" height="22" rx="4" fill="#8a8a8a" fill-opacity="0.2" stroke="#8a8a8a"/>
+  <text x="208" y="95" class="n">gap</text><text x="372" y="95" text-anchor="end" class="m">48h</text>
+  <rect x="380" y="108" width="230" height="22" rx="4" fill="#f47230" fill-opacity="0.25" stroke="#f47230"/>
+  <text x="388" y="123" class="n">target</text><text x="602" y="123" text-anchor="end" class="m">label: death</text>
+</svg>

@@ -1,6 +1,7 @@
 /**
  * Offline data for `?data=fixtures` and the unit tests. `all_results.json` is a 10-result subset of
  * the real public MEDS-DEV aggregate; the issues and the local file are SYNTHETIC Ask-MEDS results.
+ * The task page's files for `mortality/in_icu/first_24h` (config, Taskviz figure and tables) are SYNTHETIC.
  */
 // Imported as text: like the live file, it contains bare NaN values that JSON.parse rejects.
 import allResultsText from "../fixtures/all_results.json?raw";
@@ -9,8 +10,13 @@ import models from "../fixtures/entities_models.json";
 import tasks from "../fixtures/entities_tasks.json";
 import issues from "../fixtures/issues.json";
 import localResult from "../fixtures/local_result.json";
-import type { DataConfig } from "./config";
+import taskConfig from "../fixtures/task_config.yaml?raw";
+import taskFigure from "../fixtures/task_figure.svg?url";
+import taskPredicates from "../fixtures/task_predicates.md?raw";
+import taskWindows from "../fixtures/task_windows.md?raw";
+import { resolveConfig, type DataConfig } from "./config";
 import { parseWithNote, type Fetcher } from "./sources";
+import { taskFigureUrls, taskFiles, type TextFetcher } from "./tasks";
 
 /** A `Fetcher` answering the configured URLs from the fixtures, after a short fake delay. */
 export function fixtureFetcher(cfg: DataConfig, delayMs = 0): Fetcher {
@@ -29,3 +35,24 @@ export function fixtureFetcher(cfg: DataConfig, delayMs = 0): Fetcher {
     return typeof v === "string" ? parseWithNote(v, note) : structuredClone(v);
   };
 }
+
+/** The one task whose page has its files in the fixtures. */
+export const FIXTURE_TASK = "mortality/in_icu/first_24h";
+
+/** A `TextFetcher` for the task page: the fixture task's config and Taskviz tables; anything else fails. */
+export function fixtureTextFetcher(cfg: Pick<DataConfig, "repo" | "webRef"> = resolveConfig(""), delayMs = 0): TextFetcher {
+  const fig = taskFigureUrls(cfg, FIXTURE_TASK);
+  const table: Record<string, string> = {
+    [taskFiles(cfg.repo, FIXTURE_TASK).raw]: taskConfig,
+    [fig.windows]: taskWindows,
+    [fig.predicates]: taskPredicates,
+  };
+  return async (url) => {
+    if (delayMs) await new Promise((r) => setTimeout(r, delayMs));
+    if (!(url in table)) throw new Error(`No fixture for ${url}`);
+    return table[url];
+  };
+}
+
+/** The bundled figure for the fixture task (other tasks: none, as before the figures workflow ran). */
+export const fixtureFigureUrl = (task: string): string | undefined => (task === FIXTURE_TASK ? taskFigure : undefined);

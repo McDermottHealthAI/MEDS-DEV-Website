@@ -10,6 +10,7 @@ import { Leaderboard } from "./components/Leaderboard";
 import { PapersView } from "./components/PapersView";
 import { ResultDrawer } from "./components/ResultDrawer";
 import { ResultsTable } from "./components/ResultsTable";
+import { TaskPage } from "./components/TaskPage";
 import benchmarksYaml from "./content/benchmarks.yaml?raw";
 import { resolveConfig } from "./data/config";
 import { fixtureFetcher } from "./data/fixtures";
@@ -43,7 +44,10 @@ export function App() {
   const [selected, setSelected] = useState<ResultRow | null>(null);
 
   const [viewParam, setView] = useQueryState("view", "home");
-  const page: Page = PAGES.some(([p]) => p === viewParam) ? (viewParam as Page) : "home";
+  // A task's own page (`?view=task&task=<name>`) is not a navbar tab: the Tasks tab stays highlighted.
+  const [taskParam, setTaskParam] = useQueryState("task", "");
+  const taskPage = viewParam === "task" && taskParam ? taskParam : null;
+  const page: Page = taskPage ? "tasks" : PAGES.some(([p]) => p === viewParam) ? (viewParam as Page) : "home";
   const [dataset, setDataset] = useQueryState("dataset", "");
   const [weighting, setWeighting] = useQueryState("weighting", DEFAULT_WEIGHTING);
   const [metric, setMetric] = useQueryState("metric", DEFAULT_METRIC);
@@ -99,10 +103,20 @@ export function App() {
   const navigate = useCallback(
     (p: Page, ds?: string) => {
       setView(p);
+      setTaskParam("");
       if (ds) setDataset(ds);
       window.scrollTo({ top: 0 });
     },
-    [setView, setDataset],
+    [setView, setTaskParam, setDataset],
+  );
+  const openTask = useCallback(
+    (task: string) => {
+      setView("task");
+      setTaskParam(task);
+      setSelected(null);
+      window.scrollTo({ top: 0 });
+    },
+    [setView, setTaskParam],
   );
 
   const rows = useMemo(() => (data?.rows ?? []).filter((r) => sources.has(r.source)), [data, sources]);
@@ -192,8 +206,23 @@ export function App() {
           <HomePage registry={data.registry} rows={data.rows} repo={cfg.repo} colors={colors} onNavigate={navigate} />
         )}
 
-        {page === "datasets" && data && <DatasetsPage registry={data.registry} rows={data.rows} repo={cfg.repo} onNavigate={navigate} />}
-        {page === "tasks" && data && <TasksPage registry={data.registry} rows={data.rows} repo={cfg.repo} onNavigate={navigate} />}
+        {page === "datasets" && data && (
+          <DatasetsPage registry={data.registry} rows={data.rows} repo={cfg.repo} onNavigate={navigate} onOpenTask={openTask} />
+        )}
+        {page === "tasks" && !taskPage && data && (
+          <TasksPage registry={data.registry} rows={data.rows} repo={cfg.repo} onNavigate={navigate} onOpenTask={openTask} />
+        )}
+        {taskPage && data && (
+          <TaskPage
+            task={taskPage}
+            registry={data.registry}
+            rows={data.rows}
+            cfg={cfg}
+            colors={colors}
+            onBack={() => navigate("tasks")}
+            onLeaderboard={(ds) => navigate("leaderboard", ds)}
+          />
+        )}
         {page === "models" && data && (
           <ModelsPage registry={data.registry} rows={data.rows} repo={cfg.repo} colors={colors} onNavigate={navigate} />
         )}
@@ -307,7 +336,7 @@ export function App() {
         )}
       </div>
 
-      {selected && <ResultDrawer row={selected} repo={cfg.repo} onClose={() => setSelected(null)} />}
+      {selected && <ResultDrawer row={selected} repo={cfg.repo} onClose={() => setSelected(null)} onOpenTask={openTask} />}
 
       <Footer repo={cfg.repo} webRef={cfg.webRef} loadedAt={data?.loadedAt} onOpenDebug={() => setDebugOpen(true)} />
     </div>
