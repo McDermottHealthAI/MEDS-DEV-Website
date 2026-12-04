@@ -1,0 +1,23 @@
+{
+  "dataset": "MIMIC-IV-demo",
+  "task": "abnormal_lab/cbc/anemia/first_24h",
+  "model": "meds_tab/medsboost",
+  "timestamp": "2026-11-30T12:00:00+00:00",
+  "result": {
+    "samples_equally_weighted": {
+      "binary_accuracy": 0.8,
+      "f1_score": 0.3,
+      "roc_auc_score": 0.74,
+      "average_precision_score": 0.4,
+      "calibration_error": 0.05
+    },
+    "subjects_equally_weighted": {
+      "binary_accuracy": 0.8,
+      "f1_score": 0.3,
+      "roc_auc_score": 0.73,
+      "average_precision_score": 0.4,
+      "calibration_error": 0.05
+    }
+  },
+  "version": "unearth-ai-0.9.0"
+}

@@ -1,0 +1,18 @@
+{
+  "MIMIC-IV": {
+    "name": "MIMIC-IV",
+    "children": [],
+    "data": {
+      "type": "dataset",
+      "entity": {}
+    }
+  },
+  "eICU": {
+    "name": "eICU",
+    "children": [],
+    "data": {
+      "type": "dataset",
+      "entity": {}
+    }
+  }
+}
