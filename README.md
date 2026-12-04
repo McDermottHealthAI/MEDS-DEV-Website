@@ -8,7 +8,10 @@ in the browser, so new results appear without rebuilding the site.
 It looks like the [MEDS website](https://medical-event-data-standard.github.io): it uses the same CSS framework
 (Infima, which Docusaurus is built on), the same colors and the MEDS logo. Its pages (`?view=`):
 
-- **Overview** (the landing page): counts of datasets, tasks, models and results, and a grid of every task
+- **Overview** (the landing page): counts of datasets, tasks, models and results; an interactive UpSet plot of
+    which combinations of datasets, models, tasks or task categories share results (dropdowns choose the sets,
+    what is counted, the result sources, a task category, demo datasets, exactly/at-least combinations, sort
+    order and how many rows and columns to show; all kept in `u_*` query parameters); and a grid of every task
     against every dataset showing which models have results there.
 - **Leaderboard** (`?view=leaderboard`): tasks × models for one dataset and metric, plus every result.
 - **Datasets**, **Tasks**, **Models** (`?view=datasets|tasks|models`): searchable cards built from MEDS-DEV's
@@ -151,11 +154,12 @@ web/
     │   ├── sources.ts      loading accepted / pending / local / entity registry
     │   ├── leaderboard.ts  model × task matrix, per-task ranks, mean rank
     │   ├── overview.ts     landing page: task × dataset coverage, model colors
+    │   ├── upset.ts        landing page: UpSet plot sets and intersections
     │   ├── papers.ts       BibTeX reader, entity papers, benchmarks.yaml parsing and checks
     │   ├── fixtures.ts     offline data for ?data=fixtures and tests
     │   └── data.test.ts
     ├── content/            benchmarks.yaml (curated benchmark → MEDS-DEV task mapping)
-    ├── components/         Layout (navbar, footer), HomePage, Leaderboard, PapersView, ResultsTable, ResultDrawer, DebugPanel, DropZone
+    ├── components/         Layout (navbar, footer), HomePage, UpsetPlot, Leaderboard, PapersView, ResultsTable, ResultDrawer, DebugPanel, DropZone
     └── App.tsx
 ```
 

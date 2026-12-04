@@ -5,6 +5,7 @@ import type { Registry, ResultRow } from "../data/types";
 import { ASK_MEDS } from "../content/links";
 import { AskMedsLink } from "./AskMedsLink";
 import { ModelPill } from "./ModelPill";
+import { UpsetPlot } from "./UpsetPlot";
 
 const prettyCategory = (c: string) => c.replace(/_/g, " ");
 /** `abnormal_lab/cbc/anemia/first_24h` -> `cbc → anemia (first_24h)` within its category. */
@@ -181,6 +182,21 @@ export function HomePage({
               <Stat value={`${o.totals.coveredPairs}/${o.totals.supportedPairs}`} label="Task × dataset pairs" sub="benchmarked / supported" />
             </div>
           </div>
+        </section>
+
+        <section className="container margin-vert--xl">
+          <div className="section-head">
+            <div>
+              <h2>Which combinations have results</h2>
+              <p>
+                An UpSet plot of every result. Each row is a set, for example a dataset. Each column is a combination of
+                sets, marked by the dots below it, and its bar counts what has results in that combination, for example
+                the task × model pairs run on exactly MIMIC-IV and eICU. The bars on the left give each set's total.
+                Change what the rows and bars mean with the dropdowns.
+              </p>
+            </div>
+          </div>
+          <UpsetPlot rows={rows} colors={colors} onOpenDataset={(d) => onNavigate("leaderboard", d)} />
         </section>
 
         <section className="container margin-vert--xl">
