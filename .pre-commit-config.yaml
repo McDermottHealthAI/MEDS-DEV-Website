@@ -142,7 +142,7 @@ repos:
         exclude: "package-lock\\.json$"
         args:
           - --skip=*.ipynb,*.bib,*.svg,pyproject.toml
-          - --ignore-words-list=ehr,crate
+          - --ignore-words-list=ehr,crate,infarction
 
   # jupyter notebook cell output clearing
   - repo: https://github.com/kynan/nbstripout

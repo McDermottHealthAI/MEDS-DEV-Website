@@ -14,11 +14,15 @@ import { SUBMISSION_TITLE_PREFIX, issueUrl, type DataConfig } from "./config";
 import { blobsInFile, extractJsonBlock, parseLenientJson, toRow, unregisteredNames } from "./normalize";
 import type { RejectedItem, Registry, ResultRow, SourceStatus } from "./types";
 
-/** Fetches and parses JSON; `note` receives warnings worth showing (e.g. repaired NaN values). */
-export type Fetcher = (url: string, note?: (msg: string) => void) => Promise<unknown>;
+/**
+ * Fetches and parses JSON. `note` receives messages worth showing next to the source: "warn" for
+ * problems with the data (e.g. repaired NaN values), "info" for neutral facts (e.g. served from cache).
+ */
+export type Note = (msg: string, level?: "warn" | "info") => void;
+export type Fetcher = (url: string, note?: Note) => Promise<unknown>;
 
 /** Parses JSON text leniently (see `parseLenientJson`), reporting any repair through `note`. */
-export function parseWithNote(text: string, note?: (msg: string) => void): unknown {
+export function parseWithNote(text: string, note?: Note): unknown {
   const { data, replaced } = parseLenientJson(text);
   if (replaced) note?.(`${replaced} bare NaN/Infinity value(s) in the file read as null (not valid JSON)`);
   return data;
@@ -41,6 +45,55 @@ export const httpFetcher: Fetcher = async (url, note) => {
   }
   return parseWithNote(await res.text(), note);
 };
+
+export interface CacheStore {
+  getItem(key: string): string | null;
+  setItem(key: string, value: string): void;
+}
+
+/**
+ * Wraps a fetcher so GitHub REST API responses are reused for `ttlMs` (default 5 minutes) from `store`
+ * (sessionStorage in the browser). The unauthenticated API allows 60 requests per hour per IP, which
+ * page reloads during development use up fast. `force` skips the cache (the "Reload data" button).
+ */
+/** Requests in flight, shared so two loads at once (React StrictMode in dev) cost one API call. */
+const inflight = new Map<string, Promise<unknown>>();
+
+export function withApiCache(fetcher: Fetcher, store: CacheStore, opts: { ttlMs?: number; force?: boolean; now?: () => number } = {}): Fetcher {
+  const ttl = opts.ttlMs ?? 5 * 60_000;
+  const now = opts.now ?? Date.now;
+  return async (url, note) => {
+    if (!url.startsWith("https://api.github.com")) return fetcher(url, note);
+    const key = `meds-dev:api-cache:${url}`;
+    const pending = inflight.get(url);
+    if (pending) return pending;
+    if (!opts.force) {
+      try {
+        const hit = JSON.parse(store.getItem(key) ?? "null") as { at: number; data: unknown } | null;
+        if (hit && now() - hit.at < ttl) {
+          note?.(`cached response from ${Math.round((now() - hit.at) / 1000)} s ago (GitHub API rate limit); "Reload data" refetches`, "info");
+          return hit.data;
+        }
+      } catch {
+        /* unreadable cache entry: refetch */
+      }
+    }
+    const request = fetcher(url, note);
+    inflight.set(url, request);
+    let data: unknown;
+    try {
+      data = await request;
+    } finally {
+      inflight.delete(url);
+    }
+    try {
+      store.setItem(key, JSON.stringify({ at: now(), data }));
+    } catch {
+      /* storage full or unavailable: fine, just not cached */
+    }
+    return data;
+  };
+}
 
 const asRecord = (x: unknown): Record<string, unknown> =>
   typeof x === "object" && x !== null && !Array.isArray(x) ? (x as Record<string, unknown>) : {};
@@ -135,7 +188,13 @@ export function rowsFromLocalFiles(files: LocalFile[]): { rows: ResultRow[]; rej
 export function registryFrom(datasets: unknown, tasks: unknown, models: unknown): Registry {
   const leaves = (m: unknown) =>
     new Set(Object.entries(asRecord(m)).filter(([, v]) => "entity" in asRecord(asRecord(v).data)).map(([k]) => k));
-  return { loaded: true, datasets: leaves(datasets), tasks: leaves(tasks), models: leaves(models) };
+  return {
+    loaded: true,
+    datasets: leaves(datasets),
+    tasks: leaves(tasks),
+    models: leaves(models),
+    raw: { datasets, tasks, models },
+  };
 }
 
 export interface LoadResult {
@@ -156,12 +215,17 @@ export interface LoadOptions {
 
 async function timed<T>(
   status: SourceStatus,
-  fn: (note: (msg: string) => void) => Promise<T>,
+  fn: (note: Note) => Promise<T>,
 ): Promise<T | undefined> {
   const t0 = performance.now();
-  const note = (msg: string) => {
-    status.warnings = [...(status.warnings ?? []), msg];
-    console.warn(`[meds-dev] ${status.label}: ${msg}`);
+  const note: Note = (msg, level = "warn") => {
+    if (level === "info") {
+      status.info = [...(status.info ?? []), msg];
+      console.info(`[meds-dev] ${status.label}: ${msg}`);
+    } else {
+      status.warnings = [...(status.warnings ?? []), msg];
+      console.warn(`[meds-dev] ${status.label}: ${msg}`);
+    }
   };
   try {
     const out = await fn(note);

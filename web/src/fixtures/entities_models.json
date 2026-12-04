@@ -4,7 +4,15 @@
     "children": [],
     "data": {
       "type": "model",
-      "entity": {}
+      "entity": {
+        "metadata": {
+          "description": "The CEHR-BERT model. See the referenced paper for full details. This version of the CEHR-BERT model uses default hyperparameters. TODO(@ChaoPang): Add more details here.",
+          "links": [
+            "https://proceedings.mlr.press/v158/pang21a.html"
+          ]
+        }
+      },
+      "refs": "@inproceedings{pang2021cehr,\n  title={CEHR-BERT: Incorporating temporal information from structured EHR data to improve prediction tasks},\n  author={Pang, Chao and Jiang, Xinzhuo and Kalluri, Krishna S and Spotnitz, Matthew and Chen, RuiJun and Perotte, Adler and Natarajan, Karthik},\n  booktitle={Machine Learning for Health},\n  pages={239--260},\n  year={2021},\n  organization={PMLR}\n}\n"
     }
   },
   "genhpf": {
@@ -12,7 +20,24 @@
     "children": [],
     "data": {
       "type": "model",
-      "entity": {}
+      "entity": {
+        "metadata": {
+          "description": "The GenHPF model. See the referenced paper for full details. This version of the GenHPF model uses default hyperparameters. Note that we need to preprocess MEDS dataset to match the input format for the GenHPF model, `train` mode involves the preprocessing step before training the model, which makes the `train` step take quite long time for the first run. The processed data will be save in the `{output_dir}/data` directory, and the trained model checkpoint will be saved in the `{output_dir}/checkpoints` directory. The `predict` mode will load the trained checkpoint by `{output_dir}/checkpoints/checkpoint_best.pt` and output predictions for the test subset (specified by `split`; e.g., `held_out`) in the `{output_dir}/predictions.parquet` file, which should be compatible with the meds-evaluation pipeline.",
+          "links": [
+            "https://arxiv.org/abs/2207.09858"
+          ]
+        }
+      },
+      "refs": "@article{hur2023genhpf,\n  title={GenHPF: General Healthcare Predictive Framework for Multi-task Multi-source Learning},\n  author={Hur, Kyunghoon and Oh, Jungwoo and Kim, Junu and Kim, Jiyoun and Lee, Min Jae and Cho, Eunbyeol and Moon, Seong-Eun and Kim, Young-Hak and Atallah, Louis and Choi, Edward},\n  journal={IEEE Journal of Biomedical and Health Informatics},\n  year={2023},\n  publisher={IEEE}\n}\n"
+    }
+  },
+  "meds_tab": {
+    "name": "meds_tab",
+    "children": [
+      "meds_tab/tiny"
+    ],
+    "data": {
+      "type": "model"
     }
   },
   "meds_tab/tiny": {
@@ -20,7 +45,14 @@
     "children": [],
     "data": {
       "type": "model",
-      "entity": {}
+      "entity": {
+        "metadata": {
+          "description": "A tiny, low-cost XGBoost baseline using the MEDS-Tab framework. TODO(@Oufattole): Add more details here.",
+          "links": [
+            "https://arxiv.org/abs/2411.00200"
+          ]
+        }
+      }
     }
   },
   "random_predictor": {
@@ -28,7 +60,12 @@
     "children": [],
     "data": {
       "type": "model",
-      "entity": {}
+      "entity": {
+        "metadata": {
+          "description": "This is a model that simply generates proabilities randomly from a uniform distribution between 0 and 1 for each sample in the task. It should never be used for anything other than testing or establishing an empirical chance baseline for complex metrics.",
+          "links": []
+        }
+      }
     }
   }
 }

@@ -23,6 +23,7 @@ export function DebugPanel({
   cfg,
   data,
   dropped,
+  contentProblems,
   onClearDropped,
   onClose,
   onSelect,
@@ -30,6 +31,8 @@ export function DebugPanel({
   cfg: DataConfig;
   data: LoadResult;
   dropped: DroppedFile[];
+  /** Problems in src/content/benchmarks.yaml (parse errors, unknown MEDS-DEV names). */
+  contentProblems: string[];
   onClearDropped: () => void;
   onClose: () => void;
   onSelect: (r: ResultRow) => void;
@@ -47,6 +50,7 @@ export function DebugPanel({
     rejected: data.rejected,
     counts: { bySource: countBy(data.rows, (r) => r.source), byDataset: countBy(data.rows, (r) => r.dataset) },
     problems: withProblems.map((r) => ({ id: r.id, problems: r.problems })),
+    contentProblems,
   };
 
   return (
@@ -99,6 +103,11 @@ export function DebugPanel({
                 {s.warnings?.map((w) => (
                   <div key={w} className="warning">
                     ⚠ {w}
+                  </div>
+                ))}
+                {s.info?.map((m) => (
+                  <div key={m} className="muted">
+                    {m}
                   </div>
                 ))}
                 {s.note && <div className="muted">{s.note}</div>}
@@ -174,6 +183,18 @@ export function DebugPanel({
               </li>
             ))}
           </ul>
+          <h3>benchmarks.yaml problems ({contentProblems.length})</h3>
+          {contentProblems.length ? (
+            <ul>
+              {contentProblems.map((p) => (
+                <li key={p} className="warning">
+                  {p}
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="muted">None.</p>
+          )}
           <h3>Unregistered names ({unregistered.length} rows)</h3>
           <ul>
             {countBy(unregistered, (r) => r.unregistered.map((k) => `${k} ${r[k]}`).join(", ")).map(([k, n]) => (

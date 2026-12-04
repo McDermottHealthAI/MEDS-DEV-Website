@@ -79,6 +79,8 @@ export interface SourceStatus {
   error?: string;
   /** Neutral information, e.g. how many files were read. */
   note?: string;
+  /** Neutral facts from loading, e.g. "served from cache". */
+  info?: string[];
   /** Loaded, but something was off (e.g. repaired NaN values); shown with a warning marker. */
   warnings?: string[];
 }
@@ -89,6 +91,8 @@ export interface Registry {
   datasets: Set<string>;
   tasks: Set<string>;
   models: Set<string>;
+  /** The entity manifests as published (for references, links and descriptions). */
+  raw?: { datasets: unknown; tasks: unknown; models: unknown };
 }
 
 export const EMPTY_REGISTRY: Registry = {

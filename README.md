@@ -67,6 +67,9 @@ npm run build # typecheck + production build into web/dist
 - **Browser console.** `__MEDS_DEV__` holds the config, every loaded row (`__MEDS_DEV__.data.rows`), the
     current matrix and `reload()`. The pure helpers are under `__MEDS_DEV__.normalize` and
     `__MEDS_DEV__.leaderboard`. Source maps ship with the build.
+- **GitHub API rate limit.** Pending submissions come from the unauthenticated GitHub API (60 requests/hour
+    per IP). Responses are cached for 5 minutes in sessionStorage; the pill then says *cached*. *Reload data*
+    refetches. A rate-limit error names the time it resets.
 - **URL parameters.** These point the page at other data. The view state (dataset, metric, weighting, sources)
     is also kept in the URL, so a link reproduces exactly what you see.
 
@@ -77,6 +80,7 @@ npm run build # typecheck + production build into web/dist
 | `?repo=<owner/name>` | read from a fork of MEDS-DEV                                               |
 | `?results=<url>`     | load `all_results.json` from any URL                                       |
 | `?issues=<url>`      | load the pending-issue list from any URL                                   |
+| `?view=papers`       | open the Benchmarks & papers tab                                           |
 | `?pending=0`         | skip the GitHub API (unauthenticated limit: 60 requests/hour per IP)       |
 | `?debug=1`           | open the debug panel on load                                               |
 
@@ -84,6 +88,25 @@ npm run build # typecheck + production build into web/dist
     `web/local-results/` while `npm run dev` runs; the page reloads when a file is saved there. On the deployed
     site, drag the file onto the page instead (it is kept in that browser's localStorage until cleared in the
     debug panel). See [`web/local-results/README.md`](web/local-results/README.md).
+
+## Benchmarks & papers tab
+
+A second tab (`?view=papers`) shows which published benchmarks MEDS-DEV covers and where its tasks, models
+and datasets come from:
+
+- **Benchmark suites** (EHRSHOT, INSPECT, FoMoH): each paper's tasks, with their definitions from the paper
+    and how each maps to MEDS-DEV. A mapping is *equivalent* or *related* to a released task, *in development*
+    (on MEDS-DEV's `dev` branch or in an open PR), or *missing*. Hand-curated in
+    [`web/src/content/benchmarks.yaml`](web/src/content/benchmarks.yaml); the file's header documents its
+    format. Entries show *mapping unverified* until a maintainer sets `verified: true`.
+- **Task source papers**: every released MEDS-DEV task, with the papers in its `metadata.links` plus
+    `task_sources` from `benchmarks.yaml`, and its number of accepted results.
+- **Model and dataset papers**: read from each entity's `refs.bib` and links in MEDS-DEV, so this list updates
+    itself.
+
+Every MEDS-DEV name in `benchmarks.yaml` is checked against the published registry. The debug panel lists
+unknown names, and flags *in development* tasks once they are released, so their status can be updated.
+`npm test` fails if the shipped file has problems.
 
 ## Code layout
 
@@ -98,9 +121,11 @@ web/
     │   ├── normalize.ts    raw JSON → ResultRow (validation, Ask-MEDS/demo detection, lenient NaN parsing)
     │   ├── sources.ts      loading accepted / pending / local / entity registry
     │   ├── leaderboard.ts  model × task matrix, per-task ranks, mean rank
+    │   ├── papers.ts       BibTeX reader, entity papers, benchmarks.yaml parsing and checks
     │   ├── fixtures.ts     offline data for ?data=fixtures and tests
     │   └── data.test.ts
-    ├── components/         Leaderboard (heatmap), ResultsTable, ResultDrawer, DebugPanel, StatusBar, DropZone
+    ├── content/            benchmarks.yaml (curated benchmark → MEDS-DEV task mapping)
+    ├── components/         Leaderboard (heatmap), PapersView, ResultsTable, ResultDrawer, DebugPanel, StatusBar, DropZone
     └── App.tsx
 ```
 
@@ -115,10 +140,10 @@ pull request. On `main` it also deploys `web/dist` to GitHub Pages. One-time set
 
 ## Notes on the live data
 
-- `_web/results/all_results.json` contains bare `NaN` values in 19 of its 32 results. They were written before
-    MEDS-DEV sanitized them, and the aggregator keeps existing entries as they are. That is not valid JSON, so the
-    site parses the file leniently: `NaN` and `Infinity` become `null`, as MEDS-DEV does itself. The *Accepted
-    results* pill shows a warning when this happens.
+- Until 2026-12-04, `_web/results/all_results.json` held bare `NaN` values (not valid JSON) in 19 of its 32
+    results, written before MEDS-DEV sanitized them. Re-running MEDS-DEV's *Aggregate Benchmark Results*
+    workflow rebuilt it as strict JSON. The site still parses leniently (`NaN`/`Infinity` → `null`, as MEDS-DEV
+    does) and shows a warning on the *Accepted results* pill if bad values ever come back.
 - Three accepted results use the task `readmission/general_hospital/30d`, which is no longer in MEDS-DEV's task
     registry. They are shown with an `unregistered task` badge.
 

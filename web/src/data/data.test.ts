@@ -3,7 +3,7 @@ import { resolveConfig } from "./config";
 import { fixtureFetcher } from "./fixtures";
 import { buildMatrix, datasetsOf, entryKey, higherIsBetter } from "./leaderboard";
 import { extractJsonBlock, isAskMeds, parseLenientJson, toRow } from "./normalize";
-import { loadAll, rowsFromIssues, rowsFromLocalFiles } from "./sources";
+import { loadAll, rowsFromIssues, rowsFromLocalFiles, withApiCache } from "./sources";
 import type { ResultRow } from "./types";
 
 const cfg = resolveConfig("");
@@ -182,5 +182,39 @@ describe("resolveConfig", () => {
     const c = resolveConfig("?ref=dev&pending=0&debug=1&data=fixtures");
     expect(c.resultsUrl).toBe("https://raw.githubusercontent.com/Medical-Event-Data-Standard/MEDS-DEV/dev/results/all_results.json");
     expect([c.pending, c.debug, c.fixtures]).toEqual([false, true, true]);
+  });
+});
+
+describe("withApiCache", () => {
+  const API = "https://api.github.com/repos/x/y/issues";
+  const memory = () => {
+    const m = new Map<string, string>();
+    return { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v) };
+  };
+
+  it("reuses a GitHub API response within the TTL, shares concurrent requests, and refetches when forced", async () => {
+    let calls = 0;
+    const base = async () => ({ n: ++calls });
+    const store = memory();
+    let t = 0;
+    const notes: [string, string | undefined][] = [];
+    const cached = withApiCache(base, store, { now: () => t });
+
+    expect(await Promise.all([cached(API), cached(API)])).toEqual([{ n: 1 }, { n: 1 }]);
+    t = 60_000;
+    expect(await cached(API, (m, l) => notes.push([m, l]))).toEqual({ n: 1 });
+    expect(notes[0]).toEqual([expect.stringMatching(/^cached response from 60 s ago/), "info"]);
+    t = 6 * 60_000;
+    expect(await cached(API)).toEqual({ n: 2 });
+    expect(await withApiCache(base, store, { now: () => t, force: true })(API)).toEqual({ n: 3 });
+    expect(calls).toBe(3);
+  });
+
+  it("never caches other URLs", async () => {
+    let calls = 0;
+    const cached = withApiCache(async () => ++calls, memory());
+    await cached("https://raw.githubusercontent.com/a");
+    await cached("https://raw.githubusercontent.com/a");
+    expect(calls).toBe(2);
   });
 });
