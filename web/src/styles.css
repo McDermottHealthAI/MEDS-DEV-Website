@@ -221,3 +221,27 @@ tr.clickable:hover td { background: var(--surface-0); }
   color: var(--accent);
   pointer-events: none;
 }
+
+/* Top-level views */
+.views { display: flex; gap: 4px; margin: 4px 0 14px; }
+.view-tab { border-radius: 999px; padding: 6px 14px; }
+.view-tab.active { background: var(--accent); border-color: var(--accent); color: var(--surface-1); font-weight: 600; }
+
+/* Benchmarks & papers */
+.papers .toc { margin-bottom: 12px; color: var(--text-secondary); }
+.section-title { font-size: 18px; margin: 8px 0 4px; }
+.citation { margin: 0 0 8px; }
+.coverage-summary { display: flex; gap: 12px; font-size: 13px; }
+.bench-tasks td { vertical-align: top; }
+.bench-tasks .group-row th { background: var(--surface-0); font-size: 12px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-secondary); }
+.nowrap { white-space: nowrap; }
+.small { font-size: 12px; }
+.badge.cov-equivalent { background: var(--badge-askmeds-bg); color: var(--badge-askmeds-fg); margin-left: 0; }
+.badge.cov-related { background: var(--badge-pending-bg); color: var(--badge-pending-fg); margin-left: 0; }
+.badge.cov-in_development { background: var(--badge-local-bg); color: var(--badge-local-fg); margin-left: 0; }
+.badge.cov-missing { background: var(--badge-unreg-bg); color: var(--badge-unreg-fg); margin-left: 0; }
+.bench-ref { margin-right: 8px; }
+.entity-papers { display: grid; grid-template-columns: repeat(auto-fit, minmax(380px, 1fr)); gap: 24px; }
+.entity-paper { margin-bottom: 12px; }
+.entity-paper ul { margin: 4px 0; padding-left: 18px; }
+.entity-paper .links { word-break: break-all; }

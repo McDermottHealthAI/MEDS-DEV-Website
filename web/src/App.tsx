@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { DebugPanel } from "./components/DebugPanel";
 import { DropZone, readDropped, type DroppedFile } from "./components/DropZone";
+import { PapersView } from "./components/PapersView";
+import benchmarksYaml from "./content/benchmarks.yaml?raw";
 import { Leaderboard } from "./components/Leaderboard";
 import { ResultDrawer } from "./components/ResultDrawer";
 import { ResultsTable } from "./components/ResultsTable";
@@ -10,10 +12,13 @@ import { fixtureFetcher } from "./data/fixtures";
 import * as leaderboard from "./data/leaderboard";
 import { DEFAULT_METRIC, DEFAULT_WEIGHTING, buildMatrix, datasetsOf, metricCatalog } from "./data/leaderboard";
 import * as normalize from "./data/normalize";
-import { httpFetcher, loadAll, type LoadResult } from "./data/sources";
+import { checkCuratedNames, parseCurated } from "./data/papers";
+import { httpFetcher, loadAll, withApiCache, type LoadResult } from "./data/sources";
 import type { ResultRow, SourceKind } from "./data/types";
 
 const ALL_SOURCES: SourceKind[] = ["accepted", "pending", "local"];
+/** Parsed once: the file is bundled at build time. */
+const CURATED = parseCurated(benchmarksYaml);
 
 /** View state lives in the query string, so a link reproduces exactly what you were looking at. */
 function useQueryState(name: string, initial: string): [string, (v: string) => void] {
@@ -40,15 +45,16 @@ export function App() {
   const [debugOpen, setDebugOpen] = useState(cfg.debug);
   const [selected, setSelected] = useState<ResultRow | null>(null);
 
+  const [view, setView] = useQueryState("view", "leaderboard");
   const [dataset, setDataset] = useQueryState("dataset", "");
   const [weighting, setWeighting] = useQueryState("weighting", DEFAULT_WEIGHTING);
   const [metric, setMetric] = useQueryState("metric", DEFAULT_METRIC);
   const [sourcesParam, setSourcesParam] = useQueryState("sources", ALL_SOURCES.join(","));
   const sources = useMemo(() => new Set(sourcesParam.split(",") as SourceKind[]), [sourcesParam]);
 
-  const reload = useCallback(async () => {
+  const reload = useCallback(async (force = false) => {
     setLoading(true);
-    const fetcher = cfg.fixtures ? fixtureFetcher(cfg, 150) : httpFetcher;
+    const fetcher = cfg.fixtures ? fixtureFetcher(cfg, 150) : withApiCache(httpFetcher, sessionStorage, { force });
     const res = await loadAll(cfg, { fetcher, dropped, devServer: import.meta.env.DEV });
     setData(res);
     setLoading(false);
@@ -77,13 +83,17 @@ export function App() {
   const datasetRows = useMemo(() => rows.filter((r) => r.dataset === activeDataset), [rows, activeDataset]);
   const catalog = useMemo(() => metricCatalog(datasetRows), [datasetRows]);
   const matrix = useMemo(() => buildMatrix(datasetRows, weighting, metric), [datasetRows, weighting, metric]);
+  const contentProblems = useMemo(
+    () => [...CURATED.problems, ...(data ? checkCuratedNames(CURATED.curated, data.registry) : [])],
+    [data],
+  );
 
   // Everything in one place for the browser console: `__MEDS_DEV__.data.rows`, `__MEDS_DEV__.reload()`, ...
   useEffect(() => {
     Object.assign(window, {
-      __MEDS_DEV__: { config: cfg, data, matrix, view: { dataset: activeDataset, weighting, metric, sources: [...sources] }, reload, normalize, leaderboard, build: __BUILD_INFO__ },
+      __MEDS_DEV__: { config: cfg, data, matrix, curated: CURATED.curated, contentProblems, view: { dataset: activeDataset, weighting, metric, sources: [...sources] }, reload, normalize, leaderboard, build: __BUILD_INFO__ },
     });
-  }, [cfg, data, matrix, activeDataset, weighting, metric, sources, reload]);
+  }, [cfg, data, matrix, contentProblems, activeDataset, weighting, metric, sources, reload]);
 
   const toggleSource = (s: SourceKind) => {
     const next = new Set(sources);
@@ -107,7 +117,7 @@ export function App() {
           </p>
         </div>
         <div className="header-actions">
-          <button onClick={() => void reload()} disabled={loading}>
+          <button onClick={() => void reload(true)} disabled={loading} title="Refetch everything, including the cached GitHub API response">
             {loading ? "Loading…" : "Reload data"}
           </button>
           <button className={debugOpen ? "active" : ""} onClick={() => setDebugOpen((o) => !o)} title="Toggle with the d key">
@@ -130,6 +140,7 @@ export function App() {
           cfg={cfg}
           data={data}
           dropped={dropped}
+          contentProblems={contentProblems}
           onClearDropped={() => {
             localStorage.removeItem("meds-dev:dropped");
             setDropped([]);
@@ -139,6 +150,21 @@ export function App() {
         />
       )}
 
+      <nav className="views" role="tablist" aria-label="View">
+        {[
+          ["leaderboard", "Leaderboard"],
+          ["papers", "Benchmarks & papers"],
+        ].map(([v, label]) => (
+          <button key={v} role="tab" aria-selected={view === v} className={view === v ? "view-tab active" : "view-tab"} onClick={() => setView(v)}>
+            {label}
+          </button>
+        ))}
+      </nav>
+
+      {view === "papers" ? (
+        data && <PapersView curated={CURATED.curated} registry={data.registry} rows={data.rows} repo={cfg.repo} />
+      ) : (
+      <>
       <section className="controls" aria-label="Filters">
         <div className="tabs" role="tablist" aria-label="Dataset">
           {datasets.map((d) => (
@@ -195,6 +221,8 @@ export function App() {
           <Leaderboard matrix={matrix} metric={metric} weighting={weighting} onSelect={setSelected} />
           <ResultsTable rows={datasetRows} weighting={weighting} metric={metric} onSelect={setSelected} />
         </>
+      )}
+      </>
       )}
 
       {selected && <ResultDrawer row={selected} repo={cfg.repo} onClose={() => setSelected(null)} />}

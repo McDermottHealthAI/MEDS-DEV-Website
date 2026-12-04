@@ -1,10 +1,56 @@
 {
+  "EHRShot": {
+    "name": "EHRShot",
+    "children": [],
+    "data": {
+      "type": "dataset",
+      "entity": {
+        "metadata": {
+          "description": "EHRShot dataset from Stanford Medicine.",
+          "links": [
+            "https://som-shahlab.github.io/ehrshot-website/docs/"
+          ]
+        }
+      }
+    }
+  },
+  "INSPECT": {
+    "name": "INSPECT",
+    "children": [],
+    "data": {
+      "type": "dataset",
+      "entity": {
+        "metadata": {
+          "description": "A MEDS version of the structured EHR modality of INSPECT, a Stanford Medicine dataset of patients who underwent CT pulmonary angiography, converted from its STARR-OMOP tables with meds_etl.",
+          "links": [
+            "https://som-shahlab.github.io/inspect-website/",
+            "https://doi.org/10.71718/aqrb-et67",
+            "https://arxiv.org/abs/2311.10798",
+            "https://github.com/Medical-Event-Data-Standard/meds_etl"
+          ]
+        }
+      },
+      "refs": "@inproceedings{huang2023inspect,\n  author = {Huang, Shih-Cheng and Huo, Zepeng and Steinberg, Ethan and Chiang, Chia-Chun and Langlotz, Curtis and Lungren, Matthew P. and Yeung, Serena and Shah, Nigam and Fries, Jason Alan},\n  title = {{INSPECT}: A Multimodal Dataset for Patient Outcome Prediction of Pulmonary Embolisms},\n  booktitle = {Advances in Neural Information Processing Systems},\n  volume = {36},\n  year = {2023},\n  note = {Datasets and Benchmarks Track},\n  url = {https://arxiv.org/abs/2311.10798},\n}\n\n@misc{inspect_dataset,\n  title = {{INSPECT}: A Multimodal Dataset for Pulmonary Embolism Diagnosis and Prognosis},\n  howpublished = {Stanford AIMI Shared Datasets},\n  doi = {10.71718/aqrb-et67},\n  url = {https://doi.org/10.71718/aqrb-et67},\n}\n"
+    }
+  },
   "MIMIC-IV": {
     "name": "MIMIC-IV",
     "children": [],
     "data": {
       "type": "dataset",
-      "entity": {}
+      "entity": {
+        "metadata": {
+          "description": "A MEDS version of MIMIC-IV 3.1, the deidentified electronic health records of patients admitted to the emergency department or an intensive care unit at the Beth Israel Deaconess Medical Center in Boston, built with the MIMIC_IV_MEDS ETL.",
+          "links": [
+            "https://github.com/Medical-Event-Data-Standard/MIMIC_IV_MEDS",
+            "https://physionet.org/content/mimiciv/3.1/",
+            "https://doi.org/10.13026/kpb9-mt58",
+            "https://doi.org/10.1038/s41597-022-01899-x",
+            "https://physionet.org/content/mimic-iv-demo/2.2/"
+          ]
+        }
+      },
+      "refs": "@article{johnson2023mimic,\n  title={MIMIC-IV, a freely accessible electronic health record dataset},\n  author={Johnson, Alistair EW and Bulgarelli, Lucas and Shen, Lu and Gayles, Alvin and Shammout, Ayad and Horng, Steven and Pollard, Tom J and Hao, Sicheng and Moody, Benjamin and Gow, Brian and others},\n  journal={Scientific data},\n  volume={10},\n  number={1},\n  pages={1},\n  year={2023},\n  publisher={Nature Publishing Group UK London}\n}\n\n@misc{PhysioNet-mimiciv-3.1,\n  author = {Johnson, Alistair and Bulgarelli, Lucas and Pollard, Tom and Gow, Brian and Moody, Benjamin and Horng, Steven and Celi, Leo Anthony and Mark, Roger},\n  title = {{MIMIC-IV}},\n  howpublished = {PhysioNet},\n  year = {2024},\n  month = oct,\n  note = {Version 3.1},\n  doi = {10.13026/kpb9-mt58},\n  url = {https://doi.org/10.13026/kpb9-mt58},\n}\n\n@software{McDermott_MIMIC_IV_MEDS,\n  author = {McDermott, Matthew and Xu, Justin},\n  doi = {10.5281/zenodo.17535579},\n  license = {MIT},\n  title = {{MIMIC-IV MEDS: An ETL pipeline to extract MIMIC-IV data into the MEDS format}},\n  url = {https://github.com/Medical-Event-Data-Standard/MIMIC_IV_MEDS},\n}\n"
     }
   },
   "eICU": {
@@ -12,7 +58,16 @@
     "children": [],
     "data": {
       "type": "dataset",
-      "entity": {}
+      "entity": {
+        "metadata": {
+          "description": "A MEDS version of eICU.",
+          "links": [
+            "https://github.com/Medical-Event-Data-Standard/eICU_MEDS",
+            "https://physionet.org/content/eicu-crd/"
+          ]
+        }
+      },
+      "refs": "@article{pollardEICUCollaborativeResearch2018,\n  title = {The {{eICU Collaborative Research Database}}, a Freely Available Multi-Center Database for Critical Care Research},\n  author = {Pollard, Tom J. and Johnson, Alistair E. W. and Raffa, Jesse D. and Celi, Leo A. and Mark, Roger G. and Badawi, Omar},\n  year = {2018},\n  month = sep,\n  journal = {Scientific Data},\n  volume = {5},\n  number = {1},\n  pages = {180178},\n  issn = {2052-4463},\n  doi = {10.1038/sdata.2018.178}\n}\n"
     }
   }
 }
