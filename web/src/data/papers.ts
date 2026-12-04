@@ -301,3 +301,17 @@ export function coverageCounts(b: Benchmark): Record<Coverage, number> {
   for (const t of b.tasks) out[t.status]++;
   return out;
 }
+
+/** Case-insensitive substring search over any of `texts`; an empty query matches everything. */
+export const textMatch = (q: string, ...texts: (string | undefined)[]) =>
+  !q.trim() || texts.some((t) => t?.toLowerCase().includes(q.trim().toLowerCase()));
+
+/**
+ * What to show of a benchmark for a search: every task when the query is empty or matches the
+ * benchmark itself (name, title, authors, summary, datasets), otherwise only its matching tasks.
+ */
+export function searchBenchmark(b: Benchmark, q: string): { show: boolean; tasks: BenchmarkTask[] } {
+  if (textMatch(q, b.name, b.title, b.authors, b.summary, b.venue, ...b.meds_dev_datasets)) return { show: true, tasks: b.tasks };
+  const tasks = b.tasks.filter((t) => textMatch(q, t.name, t.category, t.definition, t.note, ...t.meds_dev_tasks));
+  return { show: tasks.length > 0, tasks };
+}

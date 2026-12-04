@@ -3,7 +3,7 @@ import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { resolveConfig } from "./config";
 import { fixtureFetcher } from "./fixtures";
-import { bibLink, checkCuratedNames, coverageCounts, entityPapers, parseBibtex, parseCurated, shortAuthors } from "./papers";
+import { bibLink, checkCuratedNames, coverageCounts, entityPapers, parseBibtex, parseCurated, searchBenchmark, shortAuthors, textMatch } from "./papers";
 import { loadAll } from "./sources";
 
 describe("parseBibtex", () => {
@@ -120,5 +120,36 @@ describe("entityPapers", () => {
     expect(byName["dataset:MIMIC-IV"].sourceUrl).toBe(
       "https://github.com/Medical-Event-Data-Standard/MEDS-DEV/tree/main/src/MEDS_DEV/datasets/MIMIC-IV",
     );
+  });
+});
+
+describe("searching the Benchmarks & papers page", () => {
+  const b = parseCurated(`
+benchmarks:
+  - id: x
+    name: EHRSHOT
+    title: A few-shot benchmark
+    url: https://example.org/x
+    tasks:
+      - name: Anemia
+        definition: low hemoglobin
+        status: related
+        meds_dev_tasks: [abnormal_lab/cbc/anemia/first_24h]
+      - name: Long LOS
+        status: missing
+`).curated.benchmarks[0];
+
+  it("matches case-insensitively in any of the given texts", () => {
+    expect(textMatch("HEMO", undefined, "low hemoglobin")).toBe(true);
+    expect(textMatch("", "anything")).toBe(true);
+    expect(textMatch("zzz", "a", undefined)).toBe(false);
+  });
+
+  it("keeps a benchmark's matching tasks, or all of them when the benchmark itself matches", () => {
+    expect(searchBenchmark(b, "")).toEqual({ show: true, tasks: b.tasks });
+    expect(searchBenchmark(b, "hemoglobin").tasks.map((t) => t.name)).toEqual(["Anemia"]);
+    expect(searchBenchmark(b, "cbc/anemia").tasks.map((t) => t.name)).toEqual(["Anemia"]);
+    expect(searchBenchmark(b, "few-shot")).toEqual({ show: true, tasks: b.tasks });
+    expect(searchBenchmark(b, "nothing here")).toEqual({ show: false, tasks: [] });
   });
 });

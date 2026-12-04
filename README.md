@@ -124,7 +124,8 @@ make `runTask` / `openDataset` return one) and the placeholder becomes a link ev
 ## Benchmarks & papers tab
 
 The Benchmarks & papers page (`?view=papers`) shows which published benchmarks MEDS-DEV covers and where its tasks, models
-and datasets come from:
+and datasets come from. Its sections start folded (each benchmark's task table, the task categories, each model's and
+dataset's papers); the search box filters all of them at once and opens what matches:
 
 - **Benchmark suites** (EHRSHOT, INSPECT, FoMoH): each paper's tasks, with their definitions from the paper
     and how each maps to MEDS-DEV. A mapping is *equivalent* or *related* to a released task, *in development*

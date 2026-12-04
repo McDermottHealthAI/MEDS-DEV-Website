@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { resolveConfig } from "./config";
 import { fixtureFetcher } from "./fixtures";
-import { MODEL_SLOTS, buildOverview, formatCount, modelColors } from "./overview";
+import { MODEL_SLOTS, buildOverview, formatCount, groupByCategory, modelColors } from "./overview";
 import { loadAll } from "./sources";
 
 const load = async () => {
@@ -68,5 +68,20 @@ describe("formatCount", () => {
     expect(formatCount(20678)).toBe("20,678");
     expect(formatCount(1234567)).toBe("1,234,567");
     expect(formatCount(32)).toBe("32");
+  });
+});
+
+describe("groupByCategory", () => {
+  it("groups task names by their first path segment, keeping first-seen order", () => {
+    expect(groupByCategory(["mortality/a", "lab/b/c", "mortality/d", "solo"])).toEqual([
+      { category: "mortality", items: ["mortality/a", "mortality/d"] },
+      { category: "lab", items: ["lab/b/c"] },
+      { category: "solo", items: ["solo"] },
+    ]);
+  });
+
+  it("groups objects by a name key", () => {
+    const groups = groupByCategory([{ name: "x/1", results: 2 }, { name: "y/1", results: 0 }], (t) => t.name);
+    expect(groups.map((g) => [g.category, g.items.length])).toEqual([["x", 1], ["y", 1]]);
   });
 });

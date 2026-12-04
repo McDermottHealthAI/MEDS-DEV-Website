@@ -1,6 +1,7 @@
 import { Fragment, useMemo, useState } from "react";
 import { newResultIssueUrl } from "../data/config";
-import { buildOverview, formatCount, type CoverageCell, type Overview } from "../data/overview";
+import { buildOverview, formatCount, groupByCategory, type CoverageCell, type Overview } from "../data/overview";
+import { useQueryState, writeParams } from "../queryState";
 import type { Registry, ResultRow } from "../data/types";
 import { ASK_MEDS } from "../content/links";
 import { AskMedsLink } from "./AskMedsLink";
@@ -45,9 +46,47 @@ function CoverageGrid({
   onOpen: (dataset: string) => void;
 }) {
   const [hover, setHover] = useState<Hover | null>(null);
-  const categories = [...new Set(o.tasks.map((t) => t.category))];
+  // Rows: only tasks with a result (default), or every task with its categories folded.
+  const [rowsMode, setRowsMode] = useQueryState("grid", "results");
+  const [openCats, setOpenCats] = useState<Set<string>>(new Set());
+  const hasResults = (t: string) => o.datasets.some((d) => {
+    const c = o.cell(t, d.name);
+    return c.accepted > 0 || c.unaccepted > 0;
+  });
+  const withResults = o.tasks.filter((t) => hasResults(t.name));
+  const all = rowsMode === "all";
+  const groups = groupByCategory(all ? o.tasks : withResults, (t) => t.name);
+  const folded = (c: string) => all && !openCats.has(c);
+  const toggle = (c: string) =>
+    setOpenCats((s) => {
+      const n = new Set(s);
+      if (n.has(c)) n.delete(c);
+      else n.add(c);
+      return n;
+    });
   return (
     <div className="coverage">
+      <div className="filters coverage__filters">
+        <label className="field">
+          <span className="field__label">Rows</span>
+          <select value={all ? "all" : "results"} onChange={(e) => setRowsMode(e.target.value)}>
+            <option value="results">Tasks with results ({formatCount(withResults.length)})</option>
+            <option value="all">All tasks ({formatCount(o.tasks.length)}), by category</option>
+          </select>
+        </label>
+        {all && (
+          <span className="coverage__fold-actions">
+            <button className="link-button" onClick={() => setOpenCats(new Set(groups.map((g) => g.category)))}>
+              Expand all
+            </button>
+            {" · "}
+            <button className="link-button" onClick={() => setOpenCats(new Set())}>
+              Collapse all
+            </button>
+          </span>
+        )}
+      </div>
+      {!all && withResults.length === 0 && <div className="alert alert--info">No task has results yet: choose "All tasks" to see what is supported.</div>}
       <div className="table-scroll">
         <table className="coverage__table">
           <thead>
@@ -62,13 +101,27 @@ function CoverageGrid({
             </tr>
           </thead>
           <tbody>
-            {categories.map((cat) => (
+            {groups.map(({ category: cat, items }) => (
               <Fragment key={cat}>
                 <tr className="group-row">
-                  <th colSpan={o.datasets.length + 1}>{prettyCategory(cat)}</th>
+                  <th colSpan={o.datasets.length + 1}>
+                    {all ? (
+                      <button className="category-toggle category-toggle--small" aria-expanded={!folded(cat)} onClick={() => toggle(cat)}>
+                        <span className="category-toggle__caret" aria-hidden="true">
+                          {folded(cat) ? "▸" : "▾"}
+                        </span>
+                        {prettyCategory(cat)}
+                        <span className="category-toggle__count">
+                          {formatCount(items.length)} tasks
+                          {items.some((t) => hasResults(t.name)) && ` · ${formatCount(items.filter((t) => hasResults(t.name)).length)} with results`}
+                        </span>
+                      </button>
+                    ) : (
+                      prettyCategory(cat)
+                    )}
+                  </th>
                 </tr>
-                {o.tasks
-                  .filter((t) => t.category === cat)
+                {!folded(cat) && items
                   .map((t) => (
                     <tr key={t.name}>
                       <th className="coverage__task" scope="row" title={t.name}>
@@ -266,21 +319,26 @@ export function HomePage({
                 </button>
               </h3>
               <ul className="entity-list">
-                {[...new Set(o.tasks.filter((t) => t.registered).map((t) => t.category))].map((cat) => (
-                  <Fragment key={cat}>
-                    <li className="entity-group">{prettyCategory(cat)}</li>
-                    {o.tasks
-                      .filter((t) => t.registered && t.category === cat)
-                      .map((t) => (
-                        <li key={t.name} title={`${t.name}\n\n${t.description ?? ""}`}>
-                          {shortTask(t.name)}{" "}
-                          <span className="muted">
-                            · {t.supportedDatasets.length} datasets{t.results ? ` · ${t.results} results` : ""}
-                          </span>
-                        </li>
-                      ))}
-                  </Fragment>
-                ))}
+                {groupByCategory(o.tasks.filter((t) => t.registered), (t) => t.name).map(({ category: cat, items }) => {
+                  const results = items.reduce((n, t) => n + t.results, 0);
+                  return (
+                    <li key={cat}>
+                      <button
+                        className="link-button"
+                        onClick={() => {
+                          writeParams({ cat });
+                          onNavigate("tasks");
+                        }}
+                      >
+                        <strong>{prettyCategory(cat)}</strong>
+                      </button>{" "}
+                      <span className="muted">
+                        · {formatCount(items.length)} task{items.length === 1 ? "" : "s"}
+                        {results ? ` · ${formatCount(results)} results` : ""}
+                      </span>
+                    </li>
+                  );
+                })}
               </ul>
               <p>
                 <button className="button button--link padding-horiz--none" onClick={() => onNavigate("papers")}>
