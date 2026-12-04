@@ -304,3 +304,35 @@ button.link { border: 0; padding: 0; background: none; color: var(--ifm-link-col
 .readme-text { white-space: pre-wrap; font-size: 0.85rem; margin: 0; }
 .taskviz-table { display: table; width: 100%; font-size: 0.82rem; }
 .taskviz-table td code { font-size: 0.78rem; }
+
+/* Progressive disclosure for long task lists */
+.task-groups { display: block; margin-top: 0.3rem; }
+.task-groups__summary { margin-left: 0; align-items: center; }
+.chip--toggle { cursor: pointer; font: inherit; font-size: 0.72rem; text-transform: capitalize; color: var(--ifm-font-color-base); }
+.chip--toggle::after { content: " ▸"; color: var(--muted); }
+.chip--toggle.chip--on { background: var(--ifm-color-emphasis-400); }
+.chip--toggle.chip--on::after { content: " ▾"; }
+.chip--toggle:hover { background: var(--ifm-color-emphasis-300); }
+.chip__count { color: var(--muted); font-variant-numeric: tabular-nums; }
+.task-groups__all { font-size: 0.75rem; margin-left: 0.3rem; }
+.task-groups__open { margin-top: 0.4rem; padding: 0.4rem 0.5rem; background: var(--surface-alt); border-radius: 6px; }
+.task-groups__open .chips { margin-left: 0; }
+.task-groups__title { text-transform: uppercase; letter-spacing: 0.04em; font-size: 0.68rem; color: var(--muted); font-weight: 600; margin-bottom: 0.15rem; }
+.category-toggle { all: unset; cursor: pointer; display: inline-flex; align-items: baseline; gap: 0.5rem; text-transform: capitalize; }
+.category-toggle:focus-visible { outline: 2px solid var(--ifm-link-color); outline-offset: 2px; border-radius: 3px; }
+.category-toggle:disabled { cursor: default; }
+.category-toggle__caret { color: var(--muted); width: 0.8em; display: inline-block; }
+.category-toggle__count { font-size: 0.8rem; font-weight: 400; color: var(--muted); text-transform: none; letter-spacing: 0; }
+.category-toggle--small .category-toggle__count { font-size: 0.72rem; }
+.category-actions { font-size: 0.85rem; margin-bottom: 0; }
+.coverage__filters { margin-bottom: 0.75rem; align-items: center; }
+.coverage__fold-actions { font-size: 0.85rem; }
+
+/* Benchmarks & papers: search and folded sections */
+.papers__search { display: flex; align-items: center; gap: 1rem; flex-wrap: wrap; margin-bottom: 1rem; }
+.papers__search .search { min-width: min(28rem, 100%); }
+.fold > summary { cursor: pointer; color: var(--ifm-link-color); font-size: 0.9rem; padding: 0.25rem 0; }
+.fold > summary:hover { text-decoration: underline; }
+.fold[open] > summary { margin-bottom: 0.5rem; }
+.entity-paper.fold > summary { color: inherit; }
+.entity-paper.fold > summary code { color: var(--ifm-link-color); }

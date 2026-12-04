@@ -1,6 +1,6 @@
 import { Fragment, useMemo, useState, type ReactNode } from "react";
 import { ASK_MEDS } from "../content/links";
-import { buildOverview } from "../data/overview";
+import { buildOverview, formatCount, groupByCategory } from "../data/overview";
 import { ASK_MEDS_MODELS } from "../data/normalize";
 import { bibLink, entityPapers, shortAuthors, type EntityPapers } from "../data/papers";
 import { newTaskUrl } from "../data/tasks";
@@ -8,6 +8,8 @@ import type { Registry, ResultRow } from "../data/types";
 import { AskMedsLink } from "./AskMedsLink";
 import { DOCS } from "./Layout";
 import { ModelPill } from "./ModelPill";
+import { TaskGroups, taskLabel } from "./TaskGroups";
+import { useQueryState } from "../queryState";
 
 type Navigate = (page: "leaderboard", dataset?: string) => void;
 /** Opens a task's own page (`?view=task&task=<name>`). */
@@ -113,12 +115,7 @@ function PageHeader({ title, intro, docs, query, setQuery, count }: { title: str
   );
 }
 
-/** `abnormal_lab/cbc/anemia/first_24h` -> `cbc → anemia (first 24h)`. */
-export const taskLabel = (task: string) => {
-  const parts = task.split("/").slice(1);
-  if (parts.length < 2) return task.replace(/_/g, " ");
-  return `${parts.slice(0, -1).join(" → ")} (${parts.at(-1)})`.replace(/_/g, " ");
-};
+export { taskLabel };
 
 const matches = (q: string, ...xs: (string | undefined)[]) => !q || xs.some((x) => x?.toLowerCase().includes(q.toLowerCase()));
 const sourceUrl = (repo: string, kind: string, name: string) => `https://github.com/${repo}/tree/main/src/MEDS_DEV/${kind}s/${name}`;
@@ -189,16 +186,8 @@ export function DatasetsPage({
           >
             <Description text={d.description} />
             <div className="entity-meta">
-              <strong>{d.supportedTasks}</strong> task{d.supportedTasks === 1 ? "" : "s"}
-              {tasksFor(d.name).length > 0 && (
-                <span className="chips">
-                  {tasksFor(d.name).map((t) => (
-                    <button key={t} className="chip chip--link" title={`${t}: open the task's page`} onClick={() => onOpenTask(t)}>
-                      {taskLabel(t)}
-                    </button>
-                  ))}
-                </span>
-              )}
+              <strong>{formatCount(d.supportedTasks)}</strong> task{d.supportedTasks === 1 ? "" : "s"}
+              {tasksFor(d.name).length > 0 && <TaskGroups tasks={tasksFor(d.name)} onOpenTask={onOpenTask} />}
             </div>
             <Refs papers={papers.get(`dataset:${d.name}`)} />
           </EntityCard>
@@ -224,7 +213,18 @@ export function TasksPage({
   const { o, papers } = useEntities(registry, rows, repo);
   const [q, setQ] = useState("");
   const shown = o.tasks.filter((t) => matches(q, t.name, t.description, ...t.supportedDatasets));
-  const categories = [...new Set(shown.map((t) => t.category))];
+  const groups = groupByCategory(shown, (t) => t.name);
+  // Open categories live in `?cat=a,b`; while searching, every category with a match is open.
+  const [catParam, setCatParam] = useQueryState("cat", "");
+  const openCats = new Set(catParam.split(",").filter(Boolean));
+  const isOpen = (c: string) => Boolean(q) || openCats.has(c);
+  const setOpen = (cats: Set<string>) => setCatParam([...cats].join(","));
+  const toggle = (c: string) => {
+    const n = new Set(openCats);
+    if (n.has(c)) n.delete(c);
+    else n.add(c);
+    setOpen(n);
+  };
   const firstDatasetWithResults = (task: string) =>
     o.datasets.find((d) => o.cell(task, d.name).accepted > 0)?.name;
   return (
@@ -243,12 +243,34 @@ export function TasksPage({
           Propose a new task on GitHub
         </a>
       </p>
-      {categories.map((cat) => (
+      {!q && (
+        <p className="category-actions">
+          <button className="link-button" onClick={() => setOpen(new Set(groups.map((g) => g.category)))}>
+            Expand all
+          </button>
+          {" · "}
+          <button className="link-button" onClick={() => setOpen(new Set())}>
+            Collapse all
+          </button>
+        </p>
+      )}
+      {groups.map(({ category: cat, items }) => (
         <Fragment key={cat}>
-          <h2 className="category-title">{cat.replace(/_/g, " ")}</h2>
+          <h2 className="category-title">
+            <button className="category-toggle" aria-expanded={isOpen(cat)} onClick={() => toggle(cat)} disabled={Boolean(q)}>
+              <span className="category-toggle__caret" aria-hidden="true">
+                {isOpen(cat) ? "▾" : "▸"}
+              </span>
+              {cat.replace(/_/g, " ")}
+              <span className="category-toggle__count">
+                {formatCount(items.length)} task{items.length === 1 ? "" : "s"}
+                {items.some((t) => t.results > 0) && ` · ${formatCount(items.filter((t) => t.results > 0).length)} with results`}
+              </span>
+            </button>
+          </h2>
+          {isOpen(cat) && (
           <div className="row">
-            {shown
-              .filter((t) => t.category === cat)
+            {items
               .map((t) => {
                 const ds = firstDatasetWithResults(t.name);
                 return (
@@ -299,6 +321,7 @@ export function TasksPage({
                 );
               })}
           </div>
+          )}
         </Fragment>
       ))}
     </main>

@@ -181,6 +181,19 @@ export function buildOverview(registry: Registry, rows: ResultRow[]): Overview {
   };
 }
 
+/** Items grouped by their task category (the first path segment of the name), in first-seen order. */
+export function groupByCategory(names: string[]): { category: string; items: string[] }[];
+export function groupByCategory<T>(items: T[], name: (x: T) => string): { category: string; items: T[] }[];
+export function groupByCategory<T>(items: T[], name: (x: T) => string = (x) => String(x)) {
+  const groups = new Map<string, T[]>();
+  for (const x of items) {
+    const c = name(x).split("/")[0];
+    if (!groups.has(c)) groups.set(c, []);
+    groups.get(c)!.push(x);
+  }
+  return [...groups].map(([category, xs]) => ({ category, items: xs }));
+}
+
 /** A count with thousand separators, the same in every browser locale: 20678 -> "20,678". */
 export const formatCount = (n: number) => n.toLocaleString("en-US");
 

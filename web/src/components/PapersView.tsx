@@ -1,11 +1,15 @@
-import { Fragment, useMemo } from "react";
+import { Fragment, useMemo, useState } from "react";
+import { formatCount, groupByCategory } from "../data/overview";
 import {
   COVERAGE,
   bibLink,
   coverageCounts,
   entityPapers,
+  searchBenchmark,
   shortAuthors,
+  textMatch,
   type Benchmark,
+  type BenchmarkTask,
   type BibEntry,
   type Coverage,
   type Curated,
@@ -23,10 +27,18 @@ function CoverageChip({ status }: { status: Coverage }) {
   );
 }
 
+/** `https://github.com/org/repo/blob/main/a/b/file.py#L3` -> `github.com/org/…/file.py#L3` (long URLs only). */
+function shortUrl(href: string) {
+  const bare = href.replace(/^https?:\/\//, "");
+  if (bare.length <= 48) return bare;
+  const parts = bare.split("/");
+  return parts.length > 3 ? `${parts.slice(0, 2).join("/")}/…/${parts.at(-1)}` : bare;
+}
+
 function ExtLink({ href, children }: { href: string; children?: React.ReactNode }) {
   return (
-    <a href={href} target="_blank" rel="noreferrer">
-      {children ?? href.replace(/^https?:\/\//, "")}
+    <a href={href} target="_blank" rel="noreferrer" title={href}>
+      {children ?? shortUrl(href)}
     </a>
   );
 }
@@ -44,9 +56,23 @@ function Citation({ e }: { e: BibEntry }) {
   );
 }
 
-function BenchmarkCard({ b, registry, resultsByTask }: { b: Benchmark; registry: Registry; resultsByTask: Map<string, number> }) {
+function BenchmarkCard({
+  b,
+  tasks,
+  query,
+  registry,
+  resultsByTask,
+}: {
+  b: Benchmark;
+  /** The tasks to list: all of them, or those matching the search. */
+  tasks: BenchmarkTask[];
+  query: string;
+  registry: Registry;
+  resultsByTask: Map<string, number>;
+}) {
   const counts = coverageCounts(b);
-  const categories = [...new Set(b.tasks.map((t) => t.category ?? ""))];
+  const categories = [...new Set(tasks.map((t) => t.category ?? ""))];
+  const filtered = tasks.length < b.tasks.length;
   return (
     <article className="card" id={`benchmark-${b.id}`}>
       <div className="card-head">
@@ -97,6 +123,13 @@ function BenchmarkCard({ b, registry, resultsByTask }: { b: Benchmark; registry:
             ))
           : <span className="muted">none yet</span>}
       </p>
+      {/* Folded by default; a search opens it on the matching tasks. Remounts when the search starts or ends. */}
+      <details className="fold" key={query ? "search" : "browse"} open={Boolean(query)}>
+        <summary>
+          {filtered
+            ? `${formatCount(tasks.length)} of ${formatCount(b.tasks.length)} tasks match`
+            : `Show the ${formatCount(b.tasks.length)} tasks and how each maps to MEDS-DEV`}
+        </summary>
       <div className="table-scroll">
         <table className="results bench-tasks">
           <thead>
@@ -114,7 +147,7 @@ function BenchmarkCard({ b, registry, resultsByTask }: { b: Benchmark; registry:
                     <th colSpan={3}>{cat}</th>
                   </tr>
                 )}
-                {b.tasks
+                {tasks
                   .filter((t) => (t.category ?? "") === cat)
                   .map((t) => (
                     <tr key={t.name}>
@@ -149,6 +182,7 @@ function BenchmarkCard({ b, registry, resultsByTask }: { b: Benchmark; registry:
           </tbody>
         </table>
       </div>
+      </details>
     </article>
   );
 }
@@ -174,11 +208,56 @@ export function PapersView({
     for (const r of rows) if (r.source === "accepted") m.set(r.task, (m.get(r.task) ?? 0) + 1);
     return m;
   }, [rows]);
-  const tasks = [...registry.tasks].sort();
+  const [query, setQuery] = useState("");
+  const [openCats, setOpenCats] = useState<Set<string>>(new Set());
   const taskLinks = new Map(papers.filter((p) => p.kind === "task").map((p) => [p.name, p.links]));
+  const benchesFor = (t: string) => curated.benchmarks.filter((b) => b.tasks.some((bt) => bt.meds_dev_tasks.includes(t)));
+  const sourcesOf = (t: string) => ({ links: taskLinks.get(t) ?? [], curatedSources: curated.task_sources[t] ?? [] });
+  const hasSource = (t: string) => {
+    const { links, curatedSources } = sourcesOf(t);
+    return links.length + curatedSources.length > 0;
+  };
+
+  const benchmarks = curated.benchmarks.map((b) => ({ b, ...searchBenchmark(b, query) })).filter((x) => x.show);
+  const tasks = [...registry.tasks].sort().filter((t) => {
+    const { links, curatedSources } = sourcesOf(t);
+    return textMatch(query, t, ...links, ...curatedSources.flatMap((s) => [s.title, s.url, s.note]), ...benchesFor(t).map((b) => b.name));
+  });
+  const taskGroups = groupByCategory(tasks);
+  const catOpen = (c: string) => Boolean(query) || openCats.has(c);
+  const toggleCat = (c: string) =>
+    setOpenCats((s) => {
+      const n = new Set(s);
+      if (n.has(c)) n.delete(c);
+      else n.add(c);
+      return n;
+    });
+  const entityShown = papers.filter(
+    (p) =>
+      p.kind !== "task" &&
+      textMatch(query, p.name, ...p.links, ...p.refs.flatMap((e) => [e.fields.title, e.fields.author, e.fields.journal, e.fields.booktitle])),
+  );
+  const nothing = query && !benchmarks.length && !tasks.length && !entityShown.length;
 
   return (
     <div className="papers">
+      <div className="papers__search">
+        <input
+          className="search"
+          type="search"
+          placeholder="Search benchmarks, tasks, papers, authors…"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          aria-label="Search this page"
+        />
+        {query && (
+          <span className="muted small">
+            {formatCount(benchmarks.length)} benchmark{benchmarks.length === 1 ? "" : "s"} · {formatCount(tasks.length)} task
+            {tasks.length === 1 ? "" : "s"} · {formatCount(entityShown.length)} model{entityShown.length === 1 ? "" : "s"} and datasets
+          </span>
+        )}
+      </div>
+      {nothing && <div className="alert alert--info margin-bottom--md">Nothing on this page matches “{query}”.</div>}
       <nav className="toc" aria-label="On this page">
         <a href="#benchmarks">Benchmark suites</a> · <a href="#task-sources">Task source papers</a> ·{" "}
         <a href="#entity-papers">Model and dataset papers</a>
@@ -191,10 +270,12 @@ export function PapersView({
           {(Object.keys(COVERAGE) as Coverage[]).map((c) => `${MARK[c]} ${LABEL[c]}: ${COVERAGE[c]}`).join("; ")}. Curated in{" "}
           <code>web/src/content/benchmarks.yaml</code>.
         </p>
-        {curated.benchmarks.length ? (
-          curated.benchmarks.map((b) => <BenchmarkCard key={b.id} b={b} registry={registry} resultsByTask={resultsByTask} />)
+        {benchmarks.length ? (
+          benchmarks.map(({ b, tasks: shownTasks }) => (
+            <BenchmarkCard key={b.id} b={b} tasks={shownTasks} query={query} registry={registry} resultsByTask={resultsByTask} />
+          ))
         ) : (
-          <p className="empty">No benchmarks listed yet.</p>
+          <p className="empty">{query ? "No benchmark matches the search." : "No benchmarks listed yet."}</p>
         )}
       </section>
 
@@ -204,11 +285,28 @@ export function PapersView({
         </div>
         <p className="muted">
           Every task MEDS-DEV registers, with the papers its definition comes from: the task's own <code>metadata.links</code>{" "}
-          in MEDS-DEV, plus <code>task_sources</code> in <code>benchmarks.yaml</code>.
+          in MEDS-DEV, plus <code>task_sources</code> in <code>benchmarks.yaml</code>.{" "}
+          {registry.loaded && (
+            <>
+              {formatCount([...registry.tasks].filter(hasSource).length)} of {formatCount(registry.tasks.size)} tasks have one recorded.
+            </>
+          )}
         </p>
+        {!query && registry.loaded && (
+          <p className="category-actions">
+            <button className="link-button" onClick={() => setOpenCats(new Set(taskGroups.map((g) => g.category)))}>
+              Expand all
+            </button>
+            {" · "}
+            <button className="link-button" onClick={() => setOpenCats(new Set())}>
+              Collapse all
+            </button>
+          </p>
+        )}
         {!registry.loaded ? (
           <p className="empty">The entity registry has not loaded; see the status bar.</p>
         ) : (
+          <div className="table-scroll">
           <table className="results">
             <thead>
               <tr>
@@ -218,11 +316,24 @@ export function PapersView({
                 <th>Benchmarks with a related task</th>
               </tr>
             </thead>
-            <tbody>
-              {tasks.map((t) => {
-                const links = taskLinks.get(t) ?? [];
-                const curatedSources = curated.task_sources[t] ?? [];
-                const benches = curated.benchmarks.filter((b) => b.tasks.some((bt) => bt.meds_dev_tasks.includes(t)));
+            {taskGroups.map(({ category, items }) => (
+            <tbody key={category}>
+              <tr className="group-row">
+                <th colSpan={4}>
+                  <button className="category-toggle category-toggle--small" aria-expanded={catOpen(category)} onClick={() => toggleCat(category)} disabled={Boolean(query)}>
+                    <span className="category-toggle__caret" aria-hidden="true">
+                      {catOpen(category) ? "▾" : "▸"}
+                    </span>
+                    {category.replace(/_/g, " ")}
+                    <span className="category-toggle__count">
+                      {formatCount(items.length)} task{items.length === 1 ? "" : "s"} · {formatCount(items.filter(hasSource).length)} with a source paper
+                    </span>
+                  </button>
+                </th>
+              </tr>
+              {catOpen(category) && items.map((t) => {
+                const { links, curatedSources } = sourcesOf(t);
+                const benches = benchesFor(t);
                 return (
                   <tr key={t}>
                     <td>
@@ -254,7 +365,9 @@ export function PapersView({
                 );
               })}
             </tbody>
+            ))}
           </table>
+          </div>
         )}
       </section>
 
@@ -269,13 +382,21 @@ export function PapersView({
           {(["model", "dataset"] as const).map((kind) => (
             <div key={kind}>
               <h3>{kind}s</h3>
-              {papers
+              {entityShown.filter((p) => p.kind === kind).length === 0 && <p className="muted small">No {kind} matches.</p>}
+              {entityShown
                 .filter((p) => p.kind === kind)
                 .map((p) => (
-                  <div key={p.name} className="entity-paper">
-                    <div>
+                  <details key={`${p.name}:${query ? "search" : "browse"}`} className="entity-paper fold" open={Boolean(query)}>
+                    <summary>
+                      <code>{p.name}</code>{" "}
+                      <span className="muted small">
+                        · {formatCount(p.refs.length)} paper{p.refs.length === 1 ? "" : "s"}
+                        {p.links.length > 0 && `, ${formatCount(p.links.length)} link${p.links.length === 1 ? "" : "s"}`}
+                      </span>
+                    </summary>
+                    <div className="small">
                       <a href={p.sourceUrl} target="_blank" rel="noreferrer">
-                        <code>{p.name}</code>
+                        MEDS-DEV source
                       </a>
                     </div>
                     {p.refs.length > 0 && (
@@ -294,7 +415,7 @@ export function PapersView({
                         ))}
                       </div>
                     )}
-                  </div>
+                  </details>
                 ))}
             </div>
           ))}
