@@ -1,0 +1,362 @@
+import { Fragment, useMemo, useState, type ReactNode } from "react";
+import { ASK_MEDS } from "../content/links";
+import { buildOverview } from "../data/overview";
+import { ASK_MEDS_MODELS } from "../data/normalize";
+import { bibLink, entityPapers, shortAuthors, type EntityPapers } from "../data/papers";
+import type { Registry, ResultRow } from "../data/types";
+import { AskMedsLink } from "./AskMedsLink";
+import { DOCS } from "./Layout";
+import { ModelPill } from "./ModelPill";
+
+type Navigate = (page: "leaderboard", dataset?: string) => void;
+
+/** Markdown emphasis (`_x_`, `**x**`) and backticks as plain text: descriptions come from MEDS-DEV YAML. */
+const plain = (s: string) => s.replace(/(\*\*|__|[*_`])([^*_`]+)\1/g, "$2").trim();
+
+function Description({ text }: { text?: string }) {
+  const [open, setOpen] = useState(false);
+  if (!text) return <p className="muted">No description in MEDS-DEV yet.</p>;
+  const t = plain(text);
+  if (t.length <= 320) return <p>{t}</p>;
+  return (
+    <p>
+      {open ? t : `${t.slice(0, 300).replace(/\s+\S*$/, "")}… `}
+      <button className="link-button" onClick={() => setOpen(!open)}>
+        {open ? "less" : "more"}
+      </button>
+    </p>
+  );
+}
+
+function Refs({ papers }: { papers?: EntityPapers }) {
+  if (!papers || (!papers.refs.length && !papers.links.length)) return null;
+  return (
+    <div className="entity-refs">
+      {papers.refs.length > 0 && (
+        <ul>
+          {papers.refs.map((e) => {
+            const link = bibLink(e);
+            const title = e.fields.title ?? e.key;
+            return (
+              <li key={e.key}>
+                {shortAuthors(e.fields.author)}
+                {e.fields.year && ` (${e.fields.year})`}.{" "}
+                {link ? (
+                  <a href={link} target="_blank" rel="noreferrer">
+                    {title}
+                  </a>
+                ) : (
+                  title
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      {papers.links.length > 0 && (
+        <div className="entity-links">
+          {papers.links.map((l) => (
+            <a key={l} href={l} target="_blank" rel="noreferrer">
+              {l.replace(/^https?:\/\/(www\.)?/, "").replace(/\/$/, "")}
+            </a>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function EntityCard({
+  title,
+  badges,
+  children,
+  footer,
+}: {
+  title: ReactNode;
+  badges?: ReactNode;
+  children: ReactNode;
+  footer: ReactNode;
+}) {
+  return (
+    <div className="col col--6 margin-bottom--lg">
+      <div className="card entity-card">
+        <div className="card__header">
+          <h3>
+            {title} {badges}
+          </h3>
+        </div>
+        <div className="card__body">{children}</div>
+        <div className="card__footer entity-card__footer">{footer}</div>
+      </div>
+    </div>
+  );
+}
+
+function PageHeader({ title, intro, docs, query, setQuery, count }: { title: string; intro: ReactNode; docs: string; query: string; setQuery: (q: string) => void; count: number }) {
+  return (
+    <>
+      <h1>{title}</h1>
+      <p>
+        {intro}{" "}
+        <a href={docs} target="_blank" rel="noreferrer">
+          More in the MEDS-DEV docs
+        </a>
+        .
+      </p>
+      <div className="entity-search">
+        <input className="search" placeholder={`Filter ${count} ${title.toLowerCase()}…`} value={query} onChange={(e) => setQuery(e.target.value)} />
+      </div>
+    </>
+  );
+}
+
+/** `abnormal_lab/cbc/anemia/first_24h` -> `cbc → anemia (first 24h)`. */
+const taskLabel = (task: string) => {
+  const parts = task.split("/").slice(1);
+  if (parts.length < 2) return task.replace(/_/g, " ");
+  return `${parts.slice(0, -1).join(" → ")} (${parts.at(-1)})`.replace(/_/g, " ");
+};
+
+const matches = (q: string, ...xs: (string | undefined)[]) => !q || xs.some((x) => x?.toLowerCase().includes(q.toLowerCase()));
+const sourceUrl = (repo: string, kind: string, name: string) => `https://github.com/${repo}/tree/main/src/MEDS_DEV/${kind}s/${name}`;
+
+function useEntities(registry: Registry, rows: ResultRow[], repo: string) {
+  return useMemo(() => {
+    const o = buildOverview(registry, rows);
+    const papers = new Map(entityPapers(registry.raw, repo).map((p) => [`${p.kind}:${p.name}`, p]));
+    return { o, papers };
+  }, [registry, rows, repo]);
+}
+
+export function DatasetsPage({ registry, rows, repo, onNavigate }: { registry: Registry; rows: ResultRow[]; repo: string; onNavigate: Navigate }) {
+  const { o, papers } = useEntities(registry, rows, repo);
+  const [q, setQ] = useState("");
+  const tasksFor = (d: string) => o.tasks.filter((t) => t.supportedDatasets.includes(d)).map((t) => t.name);
+  const shown = o.datasets.filter((d) => matches(q, d.name, d.description, d.accessPolicy));
+  return (
+    <main className="container margin-vert--lg">
+      <PageHeader
+        title="Datasets"
+        intro="MEDS datasets registered in MEDS-DEV, with the tasks defined on them and the results so far."
+        docs={`${DOCS}/datasets`}
+        query={q}
+        setQuery={setQ}
+        count={o.datasets.length}
+      />
+      <div className="row">
+        {shown.map((d) => (
+          <EntityCard
+            key={d.name}
+            title={d.name}
+            badges={
+              <>
+                {d.accessPolicy && <span className="badge badge--policy">{d.accessPolicy.replace(/_/g, " ")}</span>}
+                {!d.registered && <span className="badge badge--unregistered">not registered</span>}
+              </>
+            }
+            footer={
+              <>
+                {d.results > 0 && (
+                  <button className="button button--sm button--primary" onClick={() => onNavigate("leaderboard", d.name)}>
+                    {d.results} results on the leaderboard
+                  </button>
+                )}
+                {d.registered && (
+                  <a className="button button--sm button--secondary" href={sourceUrl(repo, "dataset", d.name)} target="_blank" rel="noreferrer">
+                    MEDS-DEV source
+                  </a>
+                )}
+                <AskMedsLink href={ASK_MEDS.openDataset(d.name)} className="button button--sm button--outline button--secondary">
+                  Open in Ask-MEDS
+                </AskMedsLink>
+              </>
+            }
+          >
+            <Description text={d.description} />
+            <div className="entity-meta">
+              <strong>{d.supportedTasks}</strong> task{d.supportedTasks === 1 ? "" : "s"}
+              {tasksFor(d.name).length > 0 && (
+                <span className="chips">
+                  {tasksFor(d.name).map((t) => (
+                    <span key={t} className="chip" title={t}>
+                      {taskLabel(t)}
+                    </span>
+                  ))}
+                </span>
+              )}
+            </div>
+            <Refs papers={papers.get(`dataset:${d.name}`)} />
+          </EntityCard>
+        ))}
+      </div>
+    </main>
+  );
+}
+
+export function TasksPage({ registry, rows, repo, onNavigate }: { registry: Registry; rows: ResultRow[]; repo: string; onNavigate: Navigate }) {
+  const { o, papers } = useEntities(registry, rows, repo);
+  const [q, setQ] = useState("");
+  const shown = o.tasks.filter((t) => matches(q, t.name, t.description, ...t.supportedDatasets));
+  const categories = [...new Set(shown.map((t) => t.category))];
+  const firstDatasetWithResults = (task: string) =>
+    o.datasets.find((d) => o.cell(task, d.name).accepted > 0)?.name;
+  return (
+    <main className="container margin-vert--lg">
+      <PageHeader
+        title="Tasks"
+        intro="Prediction tasks MEDS-DEV defines with ACES, independently of any dataset; each dataset supplies its own predicates."
+        docs={`${DOCS}/tasks`}
+        query={q}
+        setQuery={setQ}
+        count={o.tasks.length}
+      />
+      {categories.map((cat) => (
+        <Fragment key={cat}>
+          <h2 className="category-title">{cat.replace(/_/g, " ")}</h2>
+          <div className="row">
+            {shown
+              .filter((t) => t.category === cat)
+              .map((t) => {
+                const ds = firstDatasetWithResults(t.name);
+                return (
+                  <EntityCard
+                    key={t.name}
+                    title={<code className="entity-code">{t.name}</code>}
+                    badges={!t.registered && <span className="badge badge--unregistered">removed from MEDS-DEV</span>}
+                    footer={
+                      <>
+                        {ds && (
+                          <button className="button button--sm button--primary" onClick={() => onNavigate("leaderboard", ds)}>
+                            {t.results} results on the leaderboard
+                          </button>
+                        )}
+                        {t.registered && (
+                          <a className="button button--sm button--secondary" href={sourceUrl(repo, "task", t.name)} target="_blank" rel="noreferrer">
+                            ACES config
+                          </a>
+                        )}
+                        <AskMedsLink href={ASK_MEDS.runTask(t.name)} className="button button--sm button--outline button--secondary">
+                          Run in Ask-MEDS
+                        </AskMedsLink>
+                      </>
+                    }
+                  >
+                    <Description text={t.description} />
+                    <div className="entity-meta">
+                      <strong>{t.supportedDatasets.length}</strong> supported dataset{t.supportedDatasets.length === 1 ? "" : "s"}
+                      <span className="chips">
+                        {t.supportedDatasets.map((d) => (
+                          <span key={d} className="chip">
+                            {d}
+                          </span>
+                        ))}
+                      </span>
+                    </div>
+                    <Refs papers={papers.get(`task:${t.name}`)} />
+                  </EntityCard>
+                );
+              })}
+          </div>
+        </Fragment>
+      ))}
+    </main>
+  );
+}
+
+export function ModelsPage({
+  registry,
+  rows,
+  repo,
+  colors,
+  onNavigate,
+}: {
+  registry: Registry;
+  rows: ResultRow[];
+  repo: string;
+  colors: Map<string, string>;
+  onNavigate: Navigate;
+}) {
+  const { o, papers } = useEntities(registry, rows, repo);
+  const [q, setQ] = useState("");
+  // Models with only pending or local results (e.g. Ask-MEDS's meds_tab/medsboost) are listed too.
+  const unaccepted = [...new Set(rows.filter((r) => r.source !== "accepted").map((r) => r.model))]
+    .filter((name) => !o.models.some((m) => m.name === name))
+    .map((name) => ({ name, description: undefined, links: [] as string[], registered: false, results: 0 }));
+  const shown = [...o.models, ...unaccepted].filter((m) => matches(q, m.name, m.description));
+  const sourcesOf = (model: string) => [...new Set(rows.filter((r) => r.model === model && r.source !== "accepted").map((r) => r.source))];
+  const byDataset = (model: string) => {
+    const m = new Map<string, number>();
+    for (const r of rows) if (r.source === "accepted" && r.model === model) m.set(r.dataset, (m.get(r.dataset) ?? 0) + 1);
+    return [...m].sort((a, b) => b[1] - a[1]);
+  };
+  // A model's folder may be a category (meds_tab) with the refs, and the model a child (meds_tab/tiny).
+  const papersFor = (name: string): EntityPapers | undefined => {
+    const own = papers.get(`model:${name}`);
+    const parent = name.includes("/") ? papers.get(`model:${name.split("/")[0]}`) : undefined;
+    if (!own || !parent) return own ?? parent;
+    return { ...own, refs: [...parent.refs, ...own.refs], links: [...new Set([...parent.links, ...own.links])] };
+  };
+  return (
+    <main className="container margin-vert--lg">
+      <PageHeader
+        title="Models"
+        intro="Model training recipes registered in MEDS-DEV (not pretrained weights): each runs on any MEDS dataset and task."
+        docs={`${DOCS}/models`}
+        query={q}
+        setQuery={setQ}
+        count={o.models.length}
+      />
+      <div className="row">
+        {shown.map((m) => {
+          const ds = byDataset(m.name);
+          return (
+            <EntityCard
+              key={m.name}
+              title={<ModelPill name={m.name} color={colors.get(m.name)} />}
+              badges={
+                <>
+                  {ASK_MEDS_MODELS.has(m.name) && <span className="badge askmeds">Ask-MEDS</span>}
+                  {!m.registered && <span className="badge badge--unregistered">not registered</span>}
+                </>
+              }
+              footer={
+                <>
+                  {ds.length > 0 && (
+                    <button className="button button--sm button--primary" onClick={() => onNavigate("leaderboard", ds[0][0])}>
+                      {m.results} results on the leaderboard
+                    </button>
+                  )}
+                  {m.registered && (
+                    <a className="button button--sm button--secondary" href={sourceUrl(repo, "model", m.name)} target="_blank" rel="noreferrer">
+                      MEDS-DEV source
+                    </a>
+                  )}
+                </>
+              }
+            >
+              <Description text={m.description} />
+              <div className="entity-meta">
+                {ds.length ? (
+                  <>
+                    Results on{" "}
+                    {ds.map(([d, n]) => (
+                      <span key={d} className="chip">
+                        {d} ({n})
+                      </span>
+                    ))}
+                  </>
+                ) : (
+                  <span className="muted">
+                    No accepted results yet
+                    {sourcesOf(m.name).length > 0 && ` (${sourcesOf(m.name).join(" and ")} results on the leaderboard)`}.
+                  </span>
+                )}
+              </div>
+              <Refs papers={papersFor(m.name)} />
+            </EntityCard>
+          );
+        })}
+      </div>
+    </main>
+  );
+}

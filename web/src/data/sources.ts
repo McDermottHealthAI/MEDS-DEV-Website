@@ -211,11 +211,28 @@ export interface LoadOptions {
   dropped: LocalFile[];
   /** Whether the dev-server folder endpoint exists (false in a production build). */
   devServer: boolean;
+  /** A source that has not answered after this long fails with a timeout (default 20 s). */
+  timeoutMs?: number;
+  /** Called with a snapshot of every source's status whenever one finishes, for a live loading screen. */
+  onProgress?: (statuses: SourceStatus[]) => void;
+}
+
+export const DEFAULT_TIMEOUT_MS = 20_000;
+
+/** `promise`, or a rejection once `ms` have passed without it settling. */
+export function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new Error(`no answer after ${Math.round(ms / 1000)} s (timed out)`)), ms);
+  });
+  return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
 }
 
 async function timed<T>(
   status: SourceStatus,
   fn: (note: Note) => Promise<T>,
+  timeoutMs: number,
+  done: () => void,
 ): Promise<T | undefined> {
   const t0 = performance.now();
   const note: Note = (msg, level = "warn") => {
@@ -228,7 +245,7 @@ async function timed<T>(
     }
   };
   try {
-    const out = await fn(note);
+    const out = await withTimeout(fn(note), timeoutMs);
     status.state = "ok";
     return out;
   } catch (e) {
@@ -238,6 +255,7 @@ async function timed<T>(
     return undefined;
   } finally {
     status.ms = Math.round(performance.now() - t0);
+    done();
   }
 }
 
@@ -254,18 +272,26 @@ export async function loadAll(cfg: DataConfig, opts: LoadOptions): Promise<LoadR
   const sEntities = st("entities", "Entity registry", cfg.entitiesUrls.models.replace(/models\.json$/, "{datasets,tasks,models}.json"));
   const sPending = st("pending", "Pending submissions", cfg.pendingUrl);
   const sLocal = st("local", "Local results", opts.devServer ? cfg.localUrl : "(this browser's dropped files)");
+  const all = [sAccepted, sPending, sLocal, sEntities];
+  if (!cfg.pending) sPending.state = "skipped";
+  if (!opts.devServer) sLocal.state = "ok";
+  const progress = () => opts.onProgress?.(all.map((x) => ({ ...x })));
+  const ms = opts.timeoutMs ?? DEFAULT_TIMEOUT_MS;
+  progress();
 
   const [allResults, entities, issues, localFolder] = await Promise.all([
-    timed(sAccepted, (note) => fetcher(cfg.resultsUrl, note)),
+    timed(sAccepted, (note) => fetcher(cfg.resultsUrl, note), ms, progress),
     timed(sEntities, (note) =>
       Promise.all([
         fetcher(cfg.entitiesUrls.datasets, note),
         fetcher(cfg.entitiesUrls.tasks, note),
         fetcher(cfg.entitiesUrls.models, note),
       ]),
+      ms,
+      progress,
     ),
-    cfg.pending ? timed(sPending, (note) => fetcher(cfg.pendingUrl, note)) : Promise.resolve(undefined),
-    opts.devServer ? timed(sLocal, (note) => fetcher(cfg.localUrl, note)) : Promise.resolve(undefined),
+    cfg.pending ? timed(sPending, (note) => fetcher(cfg.pendingUrl, note), ms, progress) : Promise.resolve(undefined),
+    opts.devServer ? timed(sLocal, (note) => fetcher(cfg.localUrl, note), ms, progress) : Promise.resolve(undefined),
   ]);
 
   const accepted = allResults === undefined ? [] : rowsFromAllResults(allResults, cfg);
@@ -304,7 +330,7 @@ export async function loadAll(cfg: DataConfig, opts: LoadOptions): Promise<LoadR
     rows,
     rejected: [...pending.rejected, ...local.rejected],
     registry,
-    statuses: [sAccepted, sPending, sLocal, sEntities],
+    statuses: all,
     loadedAt: new Date().toISOString(),
   };
 }

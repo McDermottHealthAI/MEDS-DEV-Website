@@ -6,11 +6,14 @@ Vite + React + TypeScript site in [`web/`](web/), deployed to GitHub Pages. It r
 in the browser, so new results appear without rebuilding the site.
 
 It looks like the [MEDS website](https://medical-event-data-standard.github.io): it uses the same CSS framework
-(Infima, which Docusaurus is built on), the same colors and the MEDS logo. It has three pages:
+(Infima, which Docusaurus is built on), the same colors and the MEDS logo. Its pages (`?view=`):
 
 - **Overview** (the landing page): counts of datasets, tasks, models and results, and a grid of every task
     against every dataset showing which models have results there.
 - **Leaderboard** (`?view=leaderboard`): tasks × models for one dataset and metric, plus every result.
+- **Datasets**, **Tasks**, **Models** (`?view=datasets|tasks|models`): searchable cards built from MEDS-DEV's
+    entity manifests: descriptions, supported tasks or datasets, results, papers and links, the MEDS-DEV source
+    (ACES config for tasks), and Ask-MEDS links.
 - **Benchmarks & papers** (`?view=papers`): see [below](#benchmarks--papers-tab).
 
 ## How results get here
@@ -60,25 +63,42 @@ npm test      # unit tests (vitest)
 npm run build # typecheck + production build into web/dist
 ```
 
+## Ask-MEDS links (placeholders)
+
+Ask-MEDS is not public yet, so every Ask-MEDS link on the site is a placeholder, shown as *coming soon*: in the
+navbar, the footer, the landing page, and per dataset (*Open in Ask-MEDS*) and per task (*Run in Ask-MEDS*). They
+are all set in one file, [`web/src/content/links.ts`](web/src/content/links.ts): replace a `null` with a URL (or
+make `runTask` / `openDataset` return one) and the placeholder becomes a link everywhere.
+
 ## Debugging
+
+- **Loading screen.** Until the first load finishes, the page lists every source with its state, elapsed time
+    and URL. A source that does not answer gives up after 20 s, and the page opens with what did load. If the
+    loader itself fails, its error is shown with a *Try again* button.
 
 - **Data status.** The dot in the navbar is green when every source loaded, amber with warnings and red when a
     source failed; hover it for a per-source summary. A failing source never blocks the others.
+
 - **Debug panel.** Press `d`, click the data status, or use the link in the footer. It has *Reload data* and
     shows:
+
     - the exact URL each source was loaded from, plus any errors and warnings;
     - submission issues that could not be read, and why;
     - rows with validation problems, and names MEDS-DEV does not register;
     - the resolved configuration;
     - *Copy diagnostics*, which copies all of the above as JSON for a bug report.
+
 - **Result drawer.** Click any heatmap cell or table row. It shows where the result came from (issue, file,
     `_results/<issue>/result.json`), all of its metrics, any problems, and the raw JSON.
+
 - **Browser console.** `__MEDS_DEV__` holds the config, every loaded row (`__MEDS_DEV__.data.rows`), the
     current matrix and `reload()`. The pure helpers are under `__MEDS_DEV__.normalize` and
     `__MEDS_DEV__.leaderboard`. Source maps ship with the build.
+
 - **GitHub API rate limit.** Pending submissions come from the unauthenticated GitHub API (60 requests/hour
     per IP). Responses are cached for 5 minutes in sessionStorage; the debug panel then says *cached*. *Reload data*
     refetches. A rate-limit error names the time it resets.
+
 - **URL parameters.** These point the page at other data. The view state (dataset, metric, weighting, sources)
     is also kept in the URL, so a link reproduces exactly what you see.
 

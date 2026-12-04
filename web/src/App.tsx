@@ -1,6 +1,8 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { DebugPanel } from "./components/DebugPanel";
 import { DropZone, readDropped, type DroppedFile } from "./components/DropZone";
+import { DatasetsPage, ModelsPage, TasksPage } from "./components/EntityPages";
+import { LoadingScreen } from "./components/LoadingScreen";
 import { HomePage } from "./components/HomePage";
 import { Footer, Navbar, PAGES, type Page } from "./components/Layout";
 import { Leaderboard } from "./components/Leaderboard";
@@ -16,7 +18,7 @@ import * as normalize from "./data/normalize";
 import { buildOverview, modelColors } from "./data/overview";
 import { checkCuratedNames, parseCurated } from "./data/papers";
 import { httpFetcher, loadAll, withApiCache, type LoadResult } from "./data/sources";
-import type { ResultRow, SourceKind } from "./data/types";
+import type { ResultRow, SourceKind, SourceStatus } from "./data/types";
 
 const ALL_SOURCES: SourceKind[] = ["accepted", "pending", "local"];
 const SOURCE_HELP: Record<SourceKind, string> = {
@@ -58,6 +60,10 @@ export function App() {
   const cfg = useMemo(() => resolveConfig(location.search, import.meta.env.BASE_URL), []);
   const [data, setData] = useState<LoadResult | null>(null);
   const [loading, setLoading] = useState(false);
+  /** Live per-source status while loading (the loading screen), and a crash of the loader itself. */
+  const [progress, setProgress] = useState<SourceStatus[]>([]);
+  const [loadError, setLoadError] = useState<Error | null>(null);
+  const loadId = useRef(0);
   const [dropped, setDropped] = useState<DroppedFile[]>(readDropped);
   const [debugOpen, setDebugOpen] = useState(cfg.debug);
   const [selected, setSelected] = useState<ResultRow | null>(null);
@@ -72,12 +78,30 @@ export function App() {
 
   const reload = useCallback(
     async (force = false) => {
+      // Only the newest load may update the page: an older one finishing late (React StrictMode runs
+      // effects twice in dev; "Reload data" can overlap a load) must not overwrite it.
+      const id = ++loadId.current;
       setLoading(true);
-      const fetcher = cfg.fixtures ? fixtureFetcher(cfg, 150) : withApiCache(httpFetcher, sessionStorage, { force });
-      const res = await loadAll(cfg, { fetcher, dropped, devServer: import.meta.env.DEV });
-      setData(res);
-      setLoading(false);
-      console.info(`[meds-dev] loaded ${res.rows.length} results`, res.statuses);
+      setLoadError(null);
+      try {
+        const fetcher = cfg.fixtures ? fixtureFetcher(cfg, 150) : withApiCache(httpFetcher, sessionStorage, { force });
+        const res = await loadAll(cfg, {
+          fetcher,
+          dropped,
+          devServer: import.meta.env.DEV,
+          onProgress: (st) => id === loadId.current && setProgress(st),
+        });
+        if (id !== loadId.current) return;
+        setData(res);
+        console.info(`[meds-dev] loaded ${res.rows.length} results`, res.statuses);
+      } catch (e) {
+        // A bug in the loader itself (not a failing source; those are caught per source): show it
+        // instead of an endless "Loading".
+        console.error("[meds-dev] loading failed:", e);
+        if (id === loadId.current) setLoadError(e as Error);
+      } finally {
+        if (id === loadId.current) setLoading(false);
+      }
     },
     [cfg, dropped],
   );
@@ -188,14 +212,19 @@ export function App() {
       <div className="site-main">
         {debug}
 
-        {page === "home" &&
-          (data ? (
-            <HomePage registry={data.registry} rows={data.rows} repo={cfg.repo} colors={colors} onNavigate={navigate} />
-          ) : (
-            <div className="container margin-vert--xl muted">Loading MEDS-DEV…</div>
-          ))}
+        {!data && <LoadingScreen statuses={progress} error={loadError} onRetry={() => void reload(true)} />}
 
-        {page === "leaderboard" && (
+        {page === "home" && data && (
+          <HomePage registry={data.registry} rows={data.rows} repo={cfg.repo} colors={colors} onNavigate={navigate} />
+        )}
+
+        {page === "datasets" && data && <DatasetsPage registry={data.registry} rows={data.rows} repo={cfg.repo} onNavigate={navigate} />}
+        {page === "tasks" && data && <TasksPage registry={data.registry} rows={data.rows} repo={cfg.repo} onNavigate={navigate} />}
+        {page === "models" && data && (
+          <ModelsPage registry={data.registry} rows={data.rows} repo={cfg.repo} colors={colors} onNavigate={navigate} />
+        )}
+
+        {page === "leaderboard" && data && (
           <main className="container margin-vert--lg">
             <h1>Leaderboard</h1>
             <div className="alert alert--warning margin-bottom--md" role="note">
@@ -288,7 +317,7 @@ export function App() {
           </main>
         )}
 
-        {page === "papers" && (
+        {page === "papers" && data && (
           <main className="container margin-vert--lg">
             <h1>Benchmarks &amp; papers</h1>
             <p>

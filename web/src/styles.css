@@ -214,3 +214,36 @@ button.link { border: 0; padding: 0; background: none; color: var(--ifm-link-col
 /* ---- Drop target for local result files --------------------------------------------------------- */
 .drop-overlay { position: fixed; inset: 0; z-index: 600; display: grid; place-items: center; background: rgb(27 48 61 / 0.12); border: 3px dashed var(--ifm-color-primary); font-size: 1.25rem; font-weight: 700; color: var(--ifm-color-primary); pointer-events: none; }
 .drop-button { font: inherit; font-size: 0.85rem; }
+
+/* ---- Loading screen ----------------------------------------------------------------------------- */
+.loading-list { list-style: none; padding: 0; margin: 1rem 0 0; max-width: 60rem; }
+.loading-list__item { display: grid; grid-template-columns: 1.5rem 12rem 1fr; gap: 0 0.5rem; padding: 0.4rem 0; border-bottom: 1px solid var(--ifm-color-emphasis-200); font-size: 0.9rem; }
+.loading-list__icon { font-weight: 700; }
+.loading-list__item--ok .loading-list__icon { color: var(--ifm-color-success-darkest); }
+.loading-list__item--error .loading-list__icon { color: var(--ifm-color-danger-darkest); }
+.loading-list__url { grid-column: 2 / 4; font-size: 0.72rem; background: none; border: 0; padding: 0; color: var(--muted); word-break: break-all; }
+
+/* ---- Datasets / Tasks / Models pages ------------------------------------------------------------ */
+.entity-search { margin: 0.5rem 0 1.5rem; }
+.entity-card { height: 100%; border: 1px solid var(--border); padding: 0; margin: 0; }
+.entity-card .card__header h3 { margin: 0; font-size: 1.15rem; }
+.entity-card .card__header h3 .badge { font-size: 0.68rem; }
+.entity-card .card__body { flex: 1; font-size: 0.9rem; }
+.entity-card .card__body p { margin-bottom: 0.6rem; }
+.entity-card__footer { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; }
+.entity-code { font-size: 0.85rem; word-break: break-all; }
+.entity-meta { font-size: 0.85rem; margin-bottom: 0.5rem; }
+.chips { display: inline-flex; flex-wrap: wrap; gap: 0.25rem; margin-left: 0.4rem; }
+.chip { display: inline-block; font-size: 0.72rem; padding: 0.05rem 0.45rem; border-radius: 999px; background: var(--ifm-color-emphasis-200); border: 0; margin: 0.1rem 0.15rem 0.1rem 0; }
+.entity-refs { font-size: 0.82rem; border-top: 1px solid var(--ifm-color-emphasis-200); padding-top: 0.5rem; }
+.entity-refs ul { margin: 0 0 0.3rem; padding-left: 1.1rem; }
+.entity-links { display: flex; flex-wrap: wrap; gap: 0.2rem 0.8rem; word-break: break-all; }
+.category-title { text-transform: capitalize; margin-top: 1.5rem; }
+.heading-link { font-size: inherit; font-weight: inherit; text-decoration: none; color: var(--ifm-link-color); }
+.heading-link:hover { text-decoration: underline; }
+
+/* ---- Ask-MEDS placeholders (src/content/links.ts) ------------------------------------------------ */
+.askmeds-placeholder { cursor: not-allowed; opacity: 0.75; }
+.askmeds-placeholder.button { pointer-events: auto; }
+.badge--soon { background: var(--flax); color: #4a3d00; font-size: 0.62rem; }
+.footer .askmeds-placeholder { color: var(--ifm-footer-link-color); }
