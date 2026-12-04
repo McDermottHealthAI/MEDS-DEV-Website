@@ -3,7 +3,18 @@ import type { ResultRow } from "../data/types";
 import { RowBadges, fmt } from "./Badges";
 
 /** Everything about one result: where it came from, all metrics, problems, and the raw JSON. */
-export function ResultDrawer({ row, repo, onClose }: { row: ResultRow; repo: string; onClose: () => void }) {
+export function ResultDrawer({
+  row,
+  repo,
+  onClose,
+  onOpenTask,
+}: {
+  row: ResultRow;
+  repo: string;
+  onClose: () => void;
+  /** Opens the task's own page. */
+  onOpenTask?: (task: string) => void;
+}) {
   const [copied, setCopied] = useState(false);
   const metrics = [...new Set(Object.values(row.metrics).flatMap((m) => Object.keys(m)))].sort();
   const weightings = Object.keys(row.metrics);
@@ -27,7 +38,13 @@ export function ResultDrawer({ row, repo, onClose }: { row: ResultRow; repo: str
         </dd>
         <dt>Task</dt>
         <dd>
-          <code>{row.task}</code>
+          {onOpenTask ? (
+            <button className="link-button" title="Open the task's page" onClick={() => onOpenTask(row.task)}>
+              <code>{row.task}</code>
+            </button>
+          ) : (
+            <code>{row.task}</code>
+          )}
         </dd>
         <dt>Model</dt>
         <dd>

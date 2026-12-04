@@ -180,7 +180,8 @@
       "mortality/in_icu/first_24h"
     ],
     "data": {
-      "type": "task"
+      "type": "task",
+      "readme": "# In-ICU Mortality Prediction\n\nThis task is to predict whether a patient will die in the ICU based on data from within only a limited time\nwindow after ICU admission. In-ICU mortality prediction can be used as a proxy signal for the patient's\noverall level of wellness and thus effective monitoring needs. Likely due to the availability of this target,\nrather than the true possible intervention surface offered by this task, it has been a widely used prediction\ntarget in the ML for healthcare literature to date.\n"
     }
   },
   "mortality/in_icu/first_24h": {
