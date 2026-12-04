@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useQueryState } from "./queryState";
 import { DebugPanel } from "./components/DebugPanel";
 import { DropZone, readDropped, type DroppedFile } from "./components/DropZone";
 import { DatasetsPage, ModelsPage, TasksPage } from "./components/EntityPages";
@@ -28,33 +29,6 @@ const SOURCE_HELP: Record<SourceKind, string> = {
 };
 /** Parsed once: the file is bundled at build time. */
 const CURATED = parseCurated(benchmarksYaml);
-
-function readParam(name: string): string | null {
-  return new URLSearchParams(location.search).get(name);
-}
-
-function writeParams(update: Record<string, string | null>) {
-  const q = new URLSearchParams(location.search);
-  for (const [k, v] of Object.entries(update)) {
-    if (v === null) q.delete(k);
-    else q.set(k, v);
-  }
-  const s = q.toString();
-  history.replaceState(null, "", `${location.pathname}${s ? `?${s}` : ""}${location.hash}`);
-}
-
-/** View state lives in the query string, so a link reproduces exactly what you were looking at. */
-function useQueryState(name: string, initial: string): [string, (v: string) => void] {
-  const [value, setValue] = useState(() => readParam(name) ?? initial);
-  const set = useCallback(
-    (v: string) => {
-      setValue(v);
-      writeParams({ [name]: v === initial ? null : v });
-    },
-    [name, initial],
-  );
-  return [value, set];
-}
 
 export function App() {
   const cfg = useMemo(() => resolveConfig(location.search, import.meta.env.BASE_URL), []);
