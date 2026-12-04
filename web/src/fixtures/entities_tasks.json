@@ -1,0 +1,66 @@
+{
+  "abnormal_lab/blood_chemistry/elevated_creatinine/first_24h": {
+    "name": "abnormal_lab/blood_chemistry/elevated_creatinine/first_24h",
+    "children": [],
+    "data": {
+      "type": "task",
+      "entity": {}
+    }
+  },
+  "abnormal_lab/blood_chemistry/hyponatremia/first_24h": {
+    "name": "abnormal_lab/blood_chemistry/hyponatremia/first_24h",
+    "children": [],
+    "data": {
+      "type": "task",
+      "entity": {}
+    }
+  },
+  "abnormal_lab/blood_chemistry/metabolic_acidosis/first_24h": {
+    "name": "abnormal_lab/blood_chemistry/metabolic_acidosis/first_24h",
+    "children": [],
+    "data": {
+      "type": "task",
+      "entity": {}
+    }
+  },
+  "abnormal_lab/cbc/anemia/first_24h": {
+    "name": "abnormal_lab/cbc/anemia/first_24h",
+    "children": [],
+    "data": {
+      "type": "task",
+      "entity": {}
+    }
+  },
+  "abnormal_lab/cbc/leukocytosis/first_24h": {
+    "name": "abnormal_lab/cbc/leukocytosis/first_24h",
+    "children": [],
+    "data": {
+      "type": "task",
+      "entity": {}
+    }
+  },
+  "abnormal_lab/cbc/thrombocytopenia/first_24h": {
+    "name": "abnormal_lab/cbc/thrombocytopenia/first_24h",
+    "children": [],
+    "data": {
+      "type": "task",
+      "entity": {}
+    }
+  },
+  "abnormal_lab/vital/hypotension/first_24h": {
+    "name": "abnormal_lab/vital/hypotension/first_24h",
+    "children": [],
+    "data": {
+      "type": "task",
+      "entity": {}
+    }
+  },
+  "mortality/in_icu/first_24h": {
+    "name": "mortality/in_icu/first_24h",
+    "children": [],
+    "data": {
+      "type": "task",
+      "entity": {}
+    }
+  }
+}

@@ -138,6 +138,8 @@ repos:
     rev: v2.4.3
     hooks:
       - id: codespell
+        # Generated lockfiles hold hashes that read as misspellings.
+        exclude: "package-lock\\.json$"
         args:
           - --skip=*.ipynb,*.bib,*.svg,pyproject.toml
           - --ignore-words-list=ehr,crate

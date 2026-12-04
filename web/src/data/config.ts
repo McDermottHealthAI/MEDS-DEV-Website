@@ -1,0 +1,63 @@
+/**
+ * Where the data comes from. Every URL can be overridden from the page's query string, which is the
+ * main debugging lever: e.g. `?ref=my-branch`, `?results=http://localhost:8000/all_results.json`,
+ * `?data=fixtures` (offline), `?pending=0` (skip the GitHub API), `?debug=1` (open the debug panel).
+ */
+
+export interface DataConfig {
+  /** GitHub repository holding MEDS-DEV's `_web` and `_results` branches and the submission issues. */
+  repo: string;
+  /** Branch with the website artifacts (`results/all_results.json`, `entities/*.json`). */
+  webRef: string;
+  resultsUrl: string;
+  entitiesUrls: { datasets: string; tasks: string; models: string };
+  /** Open submissions that MEDS-DEV's workflow has not (yet) accepted. */
+  pendingUrl: string;
+  /** Served by the Vite dev server from `web/local-results/` (see `localResultsPlugin.ts`). */
+  localUrl: string;
+  /** Use the bundled fixtures in `src/fixtures/` instead of the network. */
+  fixtures: boolean;
+  pending: boolean;
+  debug: boolean;
+}
+
+export const DEFAULT_REPO = "Medical-Event-Data-Standard/MEDS-DEV";
+export const DEFAULT_WEB_REF = "_web";
+export const SUBMISSION_LABEL = "result-submission";
+/** MEDS-DEV's upload workflow only processes issues whose title starts with this. */
+export const SUBMISSION_TITLE_PREFIX = "[Result Submission]";
+
+const RAW = "https://raw.githubusercontent.com";
+
+/** Resolves the configuration from a query string such as `window.location.search`. */
+export function resolveConfig(search: string, baseUrl = "/"): DataConfig {
+  const q = new URLSearchParams(search);
+  const flag = (name: string, dflt: boolean) => {
+    const v = q.get(name);
+    return v === null ? dflt : !["0", "false", "no", "off"].includes(v.toLowerCase());
+  };
+  const repo = q.get("repo") ?? DEFAULT_REPO;
+  const webRef = q.get("ref") ?? DEFAULT_WEB_REF;
+  const web = `${RAW}/${repo}/${webRef}`;
+  return {
+    repo,
+    webRef,
+    resultsUrl: q.get("results") ?? `${web}/results/all_results.json`,
+    entitiesUrls: {
+      datasets: `${web}/entities/datasets.json`,
+      tasks: `${web}/entities/tasks.json`,
+      models: `${web}/entities/models.json`,
+    },
+    pendingUrl:
+      q.get("issues") ??
+      `https://api.github.com/repos/${repo}/issues?labels=${SUBMISSION_LABEL}&state=open&per_page=100`,
+    localUrl: `${baseUrl}__local-results.json`,
+    fixtures: q.get("data") === "fixtures",
+    pending: flag("pending", true),
+    debug: flag("debug", false),
+  };
+}
+
+export const issueUrl = (repo: string, n: number) => `https://github.com/${repo}/issues/${n}`;
+export const newResultIssueUrl = (repo: string) =>
+  `https://github.com/${repo}/issues/new?template=benchmark-result.yml`;

@@ -1,0 +1,186 @@
+import { describe, expect, it } from "vitest";
+import { resolveConfig } from "./config";
+import { fixtureFetcher } from "./fixtures";
+import { buildMatrix, datasetsOf, entryKey, higherIsBetter } from "./leaderboard";
+import { extractJsonBlock, isAskMeds, parseLenientJson, toRow } from "./normalize";
+import { loadAll, rowsFromIssues, rowsFromLocalFiles } from "./sources";
+import type { ResultRow } from "./types";
+
+const cfg = resolveConfig("");
+const ctx = { id: "t:1", source: "local" as const, sourceRef: "test" };
+const blob = (over: Record<string, unknown> = {}) => ({
+  dataset: "MIMIC-IV",
+  task: "mortality/in_icu/first_24h",
+  model: "meds_tab/tiny",
+  timestamp: "2025-01-01T00:00:00+00:00",
+  version: "0.0.12",
+  result: { samples_equally_weighted: { roc_auc_score: 0.8 } },
+  ...over,
+});
+
+describe("extractJsonBlock", () => {
+  it("reads an issue-form body with CRLF line endings", () => {
+    const body = '### Result JSON\r\n\r\n```json\r\n{"a": 1}\r\n```\r\n\r\n### Description';
+    expect(extractJsonBlock(body)).toEqual({ a: 1 });
+  });
+  it("explains a missing block", () => {
+    expect(() => extractJsonBlock("_No response_")).toThrow(/No ```json``` fenced block/);
+  });
+  it("explains invalid JSON", () => {
+    expect(() => extractJsonBlock("```json\n{oops\n```")).toThrow(/not valid JSON/);
+  });
+});
+
+describe("parseLenientJson", () => {
+  it("reads bare NaN/Infinity as null but leaves strings alone", () => {
+    const { data, replaced } = parseLenientJson('{"a": NaN, "b": -Infinity, "c": "NaN Infinity", "d": [Infinity]}');
+    expect(data).toEqual({ a: null, b: null, c: "NaN Infinity", d: [null] });
+    expect(replaced).toBe(3);
+  });
+  it("is plain JSON.parse for valid JSON", () => {
+    expect(parseLenientJson('{"a": 1}')).toEqual({ data: { a: 1 }, replaced: 0 });
+  });
+});
+
+describe("toRow", () => {
+  it("normalizes a valid result without problems", () => {
+    const row = toRow(blob(), ctx);
+    expect(row.problems).toEqual([]);
+    expect(row.metrics.samples_equally_weighted.roc_auc_score).toBe(0.8);
+    expect(row.askMeds).toBe(false);
+  });
+  it("flags Ask-MEDS results and demo datasets", () => {
+    const row = toRow(blob({ dataset: "MIMIC-IV-demo", model: "meds_tab/medsboost", version: "unearth-ai-0.9" }), ctx);
+    expect(row.askMeds).toBe(true);
+    expect(row.isDemo).toBe(true);
+    expect(isAskMeds("unearth-ai-1.0", "anything")).toBe(true);
+  });
+  it("collects problems instead of throwing", () => {
+    const row = toRow({ dataset: 3, timestamp: "2999-01-01T00:00:00Z", result: { w: { auc: "x" } } }, ctx);
+    expect(row.problems).toEqual(
+      expect.arrayContaining([
+        "`dataset` must be a non-empty string",
+        "missing `task`",
+        "timestamp 2999-01-01T00:00:00Z is in the future",
+        'result.w.auc is not a number ("x")',
+      ]),
+    );
+  });
+  it("keeps null (NaN-sanitized) metrics and puts flat metrics under 'overall'", () => {
+    const row = toRow(blob({ result: { roc_auc_score: null, accuracy: 0.5 } }), ctx);
+    expect(row.metrics).toEqual({ overall: { roc_auc_score: null, accuracy: 0.5 } });
+  });
+});
+
+describe("rowsFromIssues", () => {
+  const issue = (number: number, title: string, body: string) => ({ number, title, body, html_url: `u/${number}` });
+  it("skips accepted issues, wrong titles, and unreadable bodies, saying why", () => {
+    const ok = "```json\n" + JSON.stringify(blob()) + "\n```";
+    const { rows, rejected } = rowsFromIssues(
+      [
+        issue(1, "[Result Submission] a", ok),
+        issue(2, "[Result Submission] b", ok),
+        issue(3, "My result", ok),
+        issue(4, "[Result Submission] d", "no json"),
+      ],
+      new Set([2]),
+    );
+    expect(rows.map((r) => r.id)).toEqual(["pending:1"]);
+    expect(rejected.map((r) => r.ref.split(" ")[0])).toEqual(["#2", "#3", "#4"]);
+  });
+});
+
+describe("rowsFromLocalFiles", () => {
+  it("accepts one result, a list, or an all_results-style map", () => {
+    const { rows } = rowsFromLocalFiles([
+      { name: "one.json", data: blob() },
+      { name: "list.json", data: [blob(), blob()] },
+      { name: "map.json", data: { "1": blob(), "2": blob() } },
+    ]);
+    expect(rows).toHaveLength(5);
+    expect(new Set(rows.map((r) => r.id)).size).toBe(5);
+  });
+});
+
+describe("buildMatrix", () => {
+  const row = (model: string, task: string, auc: number | null, source: ResultRow["source"] = "accepted") =>
+    toRow(blob({ model, task, result: { w: { roc_auc_score: auc, calibration_error: auc } } }), {
+      ...ctx,
+      source,
+      id: `${source}:${model}:${task}`,
+    });
+
+  it("ranks per task with ties, and orders entries by mean rank with missing = last", () => {
+    const m = buildMatrix(
+      [row("a", "t1", 0.9), row("b", "t1", 0.9), row("c", "t1", 0.7), row("c", "t2", 0.8), row("a", "t2", 0.6)],
+      "w",
+      "roc_auc_score",
+    );
+    expect(m.tasks).toEqual(["t1", "t2"]);
+    const ranks = Object.fromEntries(m.entries.map((e) => [e.key, [...e.cells.values()].map((c) => c.rank)]));
+    expect(ranks).toEqual({ a: [1, 2], b: [1], c: [3, 1] });
+    // a: (1 + 2) / 2; c: (3 + 1) / 2; b: (1 + 3, missing on t2) / 2. c and b tie; c covers more tasks.
+    expect(m.entries.map((e) => [e.key, e.meanRank])).toEqual([
+      ["a", 1.5],
+      ["c", 2],
+      ["b", 2],
+    ]);
+  });
+
+  it("ranks lower-is-better metrics ascending", () => {
+    expect(higherIsBetter("calibration_error")).toBe(false);
+    const m = buildMatrix([row("a", "t", 0.1), row("b", "t", 0.2)], "w", "calibration_error");
+    expect(m.entries[0].key).toBe("a");
+    expect(m.entries[0].cells.get("t")?.scaled).toBe(1);
+  });
+
+  it("keeps pending and local results on their own rows and leaves null values unranked", () => {
+    expect(entryKey({ model: "m", source: "pending" })).toBe("m [pending]");
+    const m = buildMatrix([row("a", "t", 0.9), row("a", "t", 0.95, "pending"), row("b", "t", null)], "w", "roc_auc_score");
+    expect(m.entries.map((e) => [e.key, e.cells.get("t")?.rank])).toEqual([
+      ["a [pending]", 1],
+      ["a", 2],
+      ["b", undefined],
+    ]);
+  });
+});
+
+describe("loadAll with fixtures", () => {
+  it("combines all sources, flags unregistered names, and reports per-source status", async () => {
+    const res = await loadAll(cfg, { fetcher: fixtureFetcher(cfg), dropped: [], devServer: true });
+    const bySource = (s: string) => res.rows.filter((r) => r.source === s).length;
+    expect([bySource("accepted"), bySource("pending"), bySource("local")]).toEqual([10, 3, 1]);
+    expect(res.statuses.every((s) => s.state === "ok")).toBe(true);
+    // The fixture, like the live file, has bare NaN values: they are repaired and reported.
+    expect(res.statuses[0].warnings?.[0]).toMatch(/NaN\/Infinity value\(s\) .* read as null/);
+    expect(res.rejected.map((r) => r.ref.split(" ")[0])).toEqual(["#9004"]);
+
+    const askMeds = res.rows.filter((r) => r.askMeds);
+    expect(askMeds).toHaveLength(4);
+    expect(askMeds.every((r) => r.unregistered.includes("model"))).toBe(true);
+    // As on the live site: accepted results for a task MEDS-DEV has since removed are flagged, not hidden.
+    const flagged = res.rows.filter((r) => r.source === "accepted" && r.unregistered.length);
+    expect(new Set(flagged.map((r) => `${r.task} ${r.unregistered}`))).toEqual(
+      new Set(["readmission/general_hospital/30d task"]),
+    );
+    expect(datasetsOf(res.rows)).toEqual(["MIMIC-IV", "MIMIC-IV-demo"]);
+  });
+
+  it("survives a failing source", async () => {
+    const fx = fixtureFetcher(cfg);
+    const fetcher = (url: string) => (url === cfg.pendingUrl ? Promise.reject(new Error("HTTP 403")) : fx(url));
+    const res = await loadAll(cfg, { fetcher, dropped: [], devServer: false });
+    const pending = res.statuses.find((s) => s.key === "pending");
+    expect(pending?.state).toBe("error");
+    expect(pending?.error).toBe("HTTP 403");
+    expect(res.rows.length).toBe(10);
+  });
+});
+
+describe("resolveConfig", () => {
+  it("lets the query string override sources", () => {
+    const c = resolveConfig("?ref=dev&pending=0&debug=1&data=fixtures");
+    expect(c.resultsUrl).toBe("https://raw.githubusercontent.com/Medical-Event-Data-Standard/MEDS-DEV/dev/results/all_results.json");
+    expect([c.pending, c.debug, c.fixtures]).toEqual([false, true, true]);
+  });
+});

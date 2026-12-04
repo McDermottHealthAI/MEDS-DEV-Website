@@ -1,0 +1,232 @@
+{
+  "197": {
+    "dataset": "MIMIC-IV",
+    "model": "cehrbert",
+    "result": {
+      "samples_equally_weighted": {
+        "average_precision_score": 0.5344817150932142,
+        "binary_accuracy": 0.7947457547391693,
+        "calibration_error": 0.03572544793811023,
+        "f1_score": 0.3078753271472758,
+        "roc_auc_score": 0.7531767013287533
+      },
+      "subjects_equally_weighted": {
+        "average_precision_score": 0.37644944659552493,
+        "binary_accuracy": 0.8896483033383706,
+        "calibration_error": 0.05419465802934858,
+        "f1_score": 0.2095940959409594,
+        "roc_auc_score": 0.7517075530119219
+      }
+    },
+    "task": "readmission/general_hospital/30d",
+    "timestamp": "2025-03-08T14:08:19.713122+00:00",
+    "version": "0.0.12.dev58+gd29f5f0"
+  },
+  "199": {
+    "dataset": "MIMIC-IV",
+    "model": "genhpf",
+    "result": {
+      "samples_equally_weighted": {
+        "average_precision_score": 0.4726428343809015,
+        "binary_accuracy": 0.7426900584795322,
+        "calibration_error": 0.09805585710609886,
+        "f1_score": 0.27040816326530615,
+        "roc_auc_score": 0.7238783080398268
+      },
+      "subjects_equally_weighted": {
+        "average_precision_score": 0.29273838173864397,
+        "binary_accuracy": 0.8789986091794159,
+        "calibration_error": 0.131226071181115,
+        "f1_score": 0.21621621621621623,
+        "roc_auc_score": 0.7083373491790099
+      }
+    },
+    "task": "readmission/general_hospital/30d",
+    "timestamp": "2025-03-11T07:36:45.393041+00:00",
+    "version": "0.0.12.dev58+gd29f5f0"
+  },
+  "200": {
+    "dataset": "MIMIC-IV",
+    "model": "meds_tab/tiny",
+    "result": {
+      "samples_equally_weighted": {
+        "average_precision_score": 0.3340908489984148,
+        "binary_accuracy": 0.7660049861235242,
+        "calibration_error": 0.035882961371692806,
+        "f1_score": 0.0022063985558118545,
+        "roc_auc_score": 0.6118795519702633
+      },
+      "subjects_equally_weighted": {
+        "average_precision_score": 0.189569001254608,
+        "binary_accuracy": 0.881000618089417,
+        "calibration_error": 0.12521922414595493,
+        "f1_score": 0.0011529038766392853,
+        "roc_auc_score": 0.6179063054712708
+      }
+    },
+    "task": "readmission/general_hospital/30d",
+    "timestamp": "2025-03-12T19:57:22.112322+00:00",
+    "version": "0.0.12.dev58+gd29f5f0"
+  },
+  "214": {
+    "dataset": "MIMIC-IV",
+    "model": "cehrbert",
+    "result": {
+      "samples_equally_weighted": {
+        "average_precision_score": 0.3305449736042535,
+        "binary_accuracy": 0.9040139616055847,
+        "calibration_error": 0.06302244456424595,
+        "f1_score": 0.26421404682274247,
+        "roc_auc_score": 0.8312860099664622
+      },
+      "subjects_equally_weighted": {
+        "average_precision_score": 0.3591658854481979,
+        "binary_accuracy": 0.9006284916201117,
+        "calibration_error": 0.04697160683215841,
+        "f1_score": 0.28456510809451985,
+        "roc_auc_score": 0.844199916218049
+      }
+    },
+    "task": "mortality/in_icu/first_24h",
+    "timestamp": "2025-05-29T21:37:44.106896+00:00",
+    "version": "0.0.12.dev58+gd29f5f0"
+  },
+  "215": {
+    "dataset": "MIMIC-IV",
+    "model": "genhpf",
+    "result": {
+      "samples_equally_weighted": {
+        "average_precision_score": 0.2325708162042379,
+        "binary_accuracy": 0.9153225806451613,
+        "calibration_error": 0.13325460728806876,
+        "f1_score": 0.0,
+        "roc_auc_score": 0.7588746707689442
+      },
+      "subjects_equally_weighted": {
+        "average_precision_score": 0.2709840455818753,
+        "binary_accuracy": 0.9049053356282272,
+        "calibration_error": 0.11579184098787768,
+        "f1_score": 0.0,
+        "roc_auc_score": 0.7691016711743405
+      }
+    },
+    "task": "mortality/in_icu/first_24h",
+    "timestamp": "2025-05-30T03:47:07.739373+00:00",
+    "version": "0.0.12.dev58+gd29f5f0"
+  },
+  "216": {
+    "dataset": "MIMIC-IV",
+    "model": "meds_tab/tiny",
+    "result": {
+      "samples_equally_weighted": {
+        "average_precision_score": 0.1196705272075548,
+        "binary_accuracy": 0.9077225130890052,
+        "calibration_error": 0.007382331891609813,
+        "f1_score": 0.0,
+        "roc_auc_score": 0.5867043008278493
+      },
+      "subjects_equally_weighted": {
+        "average_precision_score": 0.12720786313616217,
+        "binary_accuracy": 0.9015638089919017,
+        "calibration_error": 0.0017290087741243729,
+        "f1_score": 0.0,
+        "roc_auc_score": 0.5844666352531805
+      }
+    },
+    "task": "mortality/in_icu/first_24h",
+    "timestamp": "2025-05-29T20:35:35.270200+00:00",
+    "version": "0.0.12.dev58+gd29f5f0"
+  },
+  "228": {
+    "dataset": "MIMIC-IV",
+    "model": "cehrbert",
+    "result": {
+      "samples_equally_weighted": {
+        "average_precision_score": 0.0,
+        "binary_accuracy": 1.0,
+        "calibration_error": 9.760544539321675e-07,
+        "f1_score": 0.0,
+        "roc_auc_score": NaN
+      },
+      "subjects_equally_weighted": {
+        "average_precision_score": 0.0,
+        "binary_accuracy": 1.0,
+        "calibration_error": 9.762779108055582e-07,
+        "f1_score": 0.0,
+        "roc_auc_score": NaN
+      }
+    },
+    "task": "abnormal_lab/cbc/anemia/first_24h",
+    "timestamp": "2025-05-30T00:39:08.304198+00:00",
+    "version": "0.0.12.dev58+gd29f5f0"
+  },
+  "229": {
+    "dataset": "MIMIC-IV",
+    "model": "genhpf",
+    "result": {
+      "samples_equally_weighted": {
+        "average_precision_score": 0.0,
+        "binary_accuracy": 1.0,
+        "calibration_error": 7.483233239927266e-06,
+        "f1_score": 0.0,
+        "roc_auc_score": NaN
+      },
+      "subjects_equally_weighted": {
+        "average_precision_score": 0.0,
+        "binary_accuracy": 1.0,
+        "calibration_error": 7.483343419910715e-06,
+        "f1_score": 0.0,
+        "roc_auc_score": NaN
+      }
+    },
+    "task": "abnormal_lab/cbc/anemia/first_24h",
+    "timestamp": "2025-05-30T09:32:02.791340+00:00",
+    "version": "0.0.12.dev58+gd29f5f0"
+  },
+  "230": {
+    "dataset": "MIMIC-IV",
+    "model": "meds_tab/tiny",
+    "result": {
+      "samples_equally_weighted": {
+        "average_precision_score": 0.0,
+        "binary_accuracy": 1.0,
+        "calibration_error": 0.002318506594747305,
+        "f1_score": 0.0,
+        "roc_auc_score": NaN
+      },
+      "subjects_equally_weighted": {
+        "average_precision_score": 0.0,
+        "binary_accuracy": 1.0,
+        "calibration_error": 0.002318506594747305,
+        "f1_score": 0.0,
+        "roc_auc_score": NaN
+      }
+    },
+    "task": "abnormal_lab/cbc/anemia/first_24h",
+    "timestamp": "2025-05-29T21:14:00.424020+00:00",
+    "version": "0.0.12.dev58+gd29f5f0"
+  },
+  "259": {
+    "dataset": "MIMIC-IV",
+    "model": "meds_tab/tiny",
+    "result": {
+      "samples_equally_weighted": {
+        "average_precision_score": 0.8232505191599611,
+        "binary_accuracy": 0.6593511450381679,
+        "calibration_error": 0.0666700065127357,
+        "f1_score": 0.7411167512690355,
+        "roc_auc_score": 0.7224700356141368
+      },
+      "subjects_equally_weighted": {
+        "average_precision_score": 0.8255185001164502,
+        "binary_accuracy": 0.6602129719264279,
+        "calibration_error": 0.06857134855662728,
+        "f1_score": 0.7437956204379562,
+        "roc_auc_score": 0.7199006542779118
+      }
+    },
+    "task": "abnormal_lab/cbc/anemia/first_24h",
+    "timestamp": "2025-10-17T17:49:30.408849+00:00",
+    "version": "0.0.15.dev5+g14303bc87"
+  }
+}

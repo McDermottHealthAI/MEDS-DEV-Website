@@ -1,201 +1,127 @@
-# MHAL-template
+# MEDS-DEV Website
 
-[![Python 3.12+](https://img.shields.io/badge/-Python_3.12+-blue?logo=python&logoColor=white)](https://www.python.org/downloads/release/python-3100/)
-[![PyPI - Version](https://img.shields.io/pypi/v/package_name)](https://pypi.org/project/package_name/)
-[![Documentation Status](https://readthedocs.org/projects/package_name/badge/?version=latest)](https://package_name.readthedocs.io/en/latest/?badge=latest)
-[![Tests](https://github.com/McDermottHealthAI/MHAL-template/actions/workflows/tests.yaml/badge.svg)](https://github.com/McDermottHealthAI/MHAL-template/actions/workflows/tests.yaml)
-[![Test Coverage](https://codecov.io/github/McDermottHealthAI/MHAL-template/graph/badge.svg?token=BV119L5JQJ)](https://codecov.io/github/McDermottHealthAI/MHAL-template)
-[![Code Quality](https://github.com/McDermottHealthAI/MHAL-template/actions/workflows/code-quality-main.yaml/badge.svg)](https://github.com/McDermottHealthAI/MHAL-template/actions/workflows/code-quality-main.yaml)
-[![Contributors](https://img.shields.io/github/contributors/McDermottHealthAI/MHAL-template.svg)](https://github.com/McDermottHealthAI/package_name/graphs/contributors)
-[![Pull Requests](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)](https://github.com/McDermottHealthAI/package_name/pulls)
-[![License](https://img.shields.io/badge/License-MIT-green.svg?labelColor=gray)](https://github.com/McDermottHealthAI/package_name#license)
+A leaderboard website for the [MEDS-DEV](https://github.com/Medical-Event-Data-Standard/MEDS-DEV) benchmark,
+including results submitted from [Ask-MEDS](https://github.com/McDermottHealthAI/Ask-MEDS). It is a static
+Vite + React + TypeScript site in [`web/`](web/), deployed to GitHub Pages. It reads MEDS-DEV's published data
+in the browser, so new results appear without rebuilding the site.
 
-A minimal python package/project template for McDermott Health AI Lab research projects.
+## How results get here
 
-## Quick Setup
+````text
+Ask-MEDS "Submit to the MEDS-DEV leaderboard"     anyone else
+        │  (opens a prefilled issue)                  │
+        ▼                                             ▼
+  MEDS-DEV issue, label `result-submission`, title "[Result Submission] …", ```json``` block
+        │                                             │
+        │  upload_benchmark_result.yaml               └──► shown here as PENDING while the issue is open
+        ▼                                                  (GitHub REST API, read in the browser)
+  _results/<issue>/result.json  ──aggregate──►  _web/results/all_results.json
+                                                       │
+                                                       └──► shown here as ACCEPTED
 
-This template contains the following files:
+  web/local-results/*.json (dev server) or files dropped on the page ──► shown here as LOCAL
+````
 
-```pycon
->>> print_directory(
-...     Path("."),
-...     config=PrintConfig(
-...         ignore_regex=(
-...             "^(\\.git|.*\\.gitkeep|\\.venv|\\.pytest_cache|.*__pycache__|.*\\.egg-info"
-...             "|node_modules|\\.ruff_cache|\\.claude"
-...             ")$"
-...         )
-...     ),
-... )
-├── .github
-│   ├── actions
-│   │   └── setup
-│   │       └── action.yaml
-│   ├── dependabot.yml
-│   ├── workflows
-│   │   ├── code-quality-main.yaml
-│   │   ├── code-quality-pr.yaml
-│   │   ├── python-build.yaml
-│   │   └── tests.yaml
-│   └── zizmor.yml
-├── .gitignore
-├── .pre-commit-config.yaml
-├── .python-version
-├── AGENTS.md
-├── CLAUDE.md
-├── CONTRIBUTORS.md
-├── LICENSE
-├── README.md
-├── conftest.py
-├── pyproject.toml
-├── src
-│   └── package_name
-│       └── __init__.py
-├── tests
-└── uv.lock
+| Source   | Where it is read from                                                                          | Badge     |
+| -------- | ---------------------------------------------------------------------------------------------- | --------- |
+| accepted | `raw.githubusercontent.com/Medical-Event-Data-Standard/MEDS-DEV/_web/results/all_results.json` | none      |
+| pending  | `api.github.com/repos/Medical-Event-Data-Standard/MEDS-DEV/issues?labels=result-submission`    | `pending` |
+| local    | `web/local-results/*.json` (dev server only), or JSON files dropped onto the page              | `local`   |
 
+The entity registry (`_web/entities/{datasets,tasks,models}.json`) is loaded too, to flag names that MEDS-DEV
+does not register. MEDS-DEV accepts such results, because it only checks names for results made with its
+current release.
+
+- **Ask-MEDS results** are recognized by `version: "unearth-ai-…"` or `model: "meds_tab/medsboost"` and get an
+    `Ask-MEDS` badge.
+- **Demo datasets** (`MIMIC-IV-demo`, …) get their own tab, so they are never ranked against the full dataset.
+- **Pending and local results** get their own leaderboard rows (`model [pending]`), so they never mix with an
+    accepted model's score.
+- **Ranking:** each task is ranked separately, with ties sharing a rank. The leaderboard is ordered by mean
+    rank. A task where a model has no result, or only `NaN`, counts as last place on that task.
+
+## Quick start
+
+You need Node.js 20.19+ or 22.12+.
+
+```bash
+cd web
+npm install
+npm run dev   # http://localhost:5173
+npm test      # unit tests (vitest)
+npm run build # typecheck + production build into web/dist
 ```
 
-Many of these files are standard, and others are less so. See below for some explanation of these files.
+## Debugging
 
-To use this template, simply click the "Use this template" button above to create a new repository initialized
-from this repository; next, you will need to change the following aspects of the new repository:
+- **Status bar.** Each data source has a pill showing its state (✓ ok, ⚠ loaded with warnings, ✕ failed), its
+    row count and its load time. A failing source never blocks the others.
+- **Debug panel.** Press `d` or click *Debug*. It shows:
+    - the exact URL each source was loaded from, plus any errors and warnings;
+    - submission issues that could not be read, and why;
+    - rows with validation problems, and names MEDS-DEV does not register;
+    - the resolved configuration;
+    - *Copy diagnostics*, which copies all of the above as JSON for a bug report.
+- **Result drawer.** Click any heatmap cell or table row. It shows where the result came from (issue, file,
+    `_results/<issue>/result.json`), all of its metrics, any problems, and the raw JSON.
+- **Browser console.** `__MEDS_DEV__` holds the config, every loaded row (`__MEDS_DEV__.data.rows`), the
+    current matrix and `reload()`. The pure helpers are under `__MEDS_DEV__.normalize` and
+    `__MEDS_DEV__.leaderboard`. Source maps ship with the build.
+- **URL parameters.** These point the page at other data. The view state (dataset, metric, weighting, sources)
+    is also kept in the URL, so a link reproduces exactly what you see.
 
-- Rename the `package_name` directory in `src/` to your desired package name.
-- Update the `pyproject.toml` file with your package name, author information, and other metadata.
-- Update the `README.md` file to point to the correct badge links for your new repository, then update the
-    rest of the file with information relevant to your project. You will want to find and replace both
-    `package_name` and `MHAL-template` with your new package / repository name.
-- Set-up trusted publishing on PyPI for your new package name pointing to the output repository.
-- Set-up appropriate tokens for CodeCov or other services (if necessary) within your repository.
-- Optionally, update the `LICENSE`, `CONTRIBUTING.md`, and `AGENTS.md` files with information relevant to
-    your project.
-- Update `AGENTS.md` with any project-specific conventions (e.g., domain-specific naming rules,
-    special test fixtures, or additional build steps). Update the `known-first-party` value in the
-    `[tool.ruff.lint.isort]` section of `pyproject.toml`.
+| Parameter            | Effect                                                                     |
+| -------------------- | -------------------------------------------------------------------------- |
+| `?data=fixtures`     | offline sample data from `web/src/fixtures/` (pending/local are synthetic) |
+| `?ref=<branch>`      | read results and entities from another MEDS-DEV branch than `_web`         |
+| `?repo=<owner/name>` | read from a fork of MEDS-DEV                                               |
+| `?results=<url>`     | load `all_results.json` from any URL                                       |
+| `?issues=<url>`      | load the pending-issue list from any URL                                   |
+| `?pending=0`         | skip the GitHub API (unauthenticated limit: 60 requests/hour per IP)       |
+| `?debug=1`           | open the debug panel on load                                               |
 
-> [!WARNING]
-> Note there is no folder in this repository template for `data` -- this is because _you should not put data in your code repository_. Datasets (public or private) should be stored outside of the repository (even if your repository is private) to avoid risking leakage of sensitive data, unnecessary bloat in your code repository, and over specialization to a particular data resource. Similarly, API keys or other "Secrets" for your project should also not be committed to your `git` repository or pushed to GitHub. Note that this applies to the underlying `git` repository as well as the online `github` -- if something is in your `git` commit history, it can be found through the published repository even if it is not on the main branch; in the event that you accidentally commit data or a secret variable, you need to [purge](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/removing-sensitive-data-from-a-repository) that commit from your `git` history (and/or from your repository) in addition to any other steps you need to take depending on what was added to a repository and/or exposed.
+- **Preview an Ask-MEDS result before submitting it.** Put the result JSON shown by Ask-MEDS into
+    `web/local-results/` while `npm run dev` runs; the page reloads when a file is saved there. On the deployed
+    site, drag the file onto the page instead (it is kept in that browser's localStorage until cleared in the
+    debug panel). See [`web/local-results/README.md`](web/local-results/README.md).
 
-## Documentation
+## Code layout
 
-### Python Build System: `uv`
+```text
+web/
+├── localResultsPlugin.ts   dev-server endpoint /__local-results.json for web/local-results/
+├── vite.config.ts          BASE_PATH (GitHub Pages), build info (commit SHA) for the footer and debug panel
+├── local-results/          your local result files (git-ignored) + examples/
+└── src/
+    ├── data/               pure, unit-tested data layer
+    │   ├── config.ts       URLs + query-string overrides
+    │   ├── normalize.ts    raw JSON → ResultRow (validation, Ask-MEDS/demo detection, lenient NaN parsing)
+    │   ├── sources.ts      loading accepted / pending / local / entity registry
+    │   ├── leaderboard.ts  model × task matrix, per-task ranks, mean rank
+    │   ├── fixtures.ts     offline data for ?data=fixtures and tests
+    │   └── data.test.ts
+    ├── components/         Leaderboard (heatmap), ResultsTable, ResultDrawer, DebugPanel, StatusBar, DropZone
+    └── App.tsx
+```
 
-This project uses [`uv`](https://docs.astral.sh/uv/) as its sole Python package manager. `uv` is a
-fast Rust-based tool from [Astral](https://astral.sh) (the same team behind `ruff`) that replaces
-`pip`, `pip-tools`, `virtualenv`, and `pyenv` with one tool and a single, consistent workflow.
+The Python package in `src/` is the lab template's scaffold. It is kept for data tooling, such as checking a
+result JSON with MEDS-DEV's own rules, and keeps the Python CI and pre-commit setup working.
 
-Why we standardize on `uv` across the lab:
+## Deployment
 
-- **Reproducible environments.** `uv.lock` pins exact versions of every transitive dependency, so
-    collaborators and CI install the identical environment.
-- **Fast.** Dependency resolution and installs run in seconds, not minutes.
-- **Modern defaults.** Lockfile-first, `pyproject.toml`-native; `uv` also installs the right Python
-    interpreter for you based on `.python-version`, so you don't need a separate Python-version
-    manager.
-- **One tool, one workflow** across all of our research repos, which keeps onboarding fast.
+[`.github/workflows/deploy-pages.yaml`](.github/workflows/deploy-pages.yaml) builds and tests `web/` on every
+pull request. On `main` it also deploys `web/dist` to GitHub Pages. One-time setup: in *Settings → Pages*, set
+*Source* to *GitHub Actions*.
 
-The shortest path to install `uv` is `curl -LsSf https://astral.sh/uv/install.sh | sh` (Linux/macOS)
-or `brew install uv`. See the [install guide](https://docs.astral.sh/uv/getting-started/installation/)
-for other platforms, and see [`CONTRIBUTORS.md`](CONTRIBUTORS.md#build-system-uv) for the commands
-you'll use day-to-day.
+## Notes on the live data
 
-### Linting / Code Style
+- `_web/results/all_results.json` contains bare `NaN` values in 19 of its 32 results. They were written before
+    MEDS-DEV sanitized them, and the aggregator keeps existing entries as they are. That is not valid JSON, so the
+    site parses the file leniently: `NaN` and `Infinity` become `null`, as MEDS-DEV does itself. The *Accepted
+    results* pill shows a warning when this happens.
+- Three accepted results use the task `readmission/general_hospital/30d`, which is no longer in MEDS-DEV's task
+    registry. They are shown with an `unregistered task` badge.
 
-For linting and code style we use [`ruff`](https://docs.astral.sh/ruff/) following the
-[Python Google Style Guide](https://google.github.io/styleguide/pyguide.html). Formatting and lint
-fixes happen automatically on commit via [`pre-commit`](https://pre-commit.com/) hooks, configured
-in [`.pre-commit-config.yaml`](.pre-commit-config.yaml). See
-[`CONTRIBUTORS.md`](CONTRIBUTORS.md#code-style) for install steps and the full list of hooks
-(which includes more than just ruff — secret scanning, dependency hygiene, workflow security, etc.).
+## Contributing
 
-### Testing
-
-We use [`pytest`](https://docs.pytest.org/en/stable/) plus
-[`doctest`](https://docs.python.org/3/library/doctest.html), with
-[`pytest-cov`](https://github.com/pytest-dev/pytest-cov) reporting coverage to
-[codecov.io](https://about.codecov.io/) for the README badge and PR-level coverage diffs. Run
-`uv run pytest -v` to execute the full suite locally; see
-[`CONTRIBUTORS.md`](CONTRIBUTORS.md#testing) for the full setup and conventions.
-
-#### Testing Style and Doctests
-
-While conventional wisdom in the software engineering community is to avoid doctests, I disagree. I feel that
-doctests are an excellent way (provided appropriate APIs are written, tools are used, and the kinds of tests
-included are appropriate) to ensure that code examples in docstrings and markdown documentation remains
-accurate and reliable. This is especially important in research code, where the audience may be less
-experienced programmers and more likely to copy-paste code examples from documentation. To this end, I
-recommend, in general, writing conventional unit tests that validate a function or class's API as doctests
-wherever possible. If such a test would be excessively long, complex, or unclear, then it should be written as
-a standalone unit test in a `tests/**/test_*.py` file.
-
-> [!NOTE]
-> Note that when embedding doctests in markdown files, you must still use the `>>>` and `...` prompts, and you
-> must ensure there is a new line separating the final output line from the `\`\`\`\` closing the code block.
-> Tag the block `pycon` rather than `python`: a doctest is a console session, not a Python module, so
-> the `mdformat` hook cannot parse it as `python` and skips it with a warning. `pytest` collects
-> doctests from the raw file text, so the tag does not affect test collection.
-> See above for an example.
-
-Note that you can make doctests much easier to write and read (by omitting common setup or import code) by
-using a [`conftest.py`](conftest.py) file to define common fixtures and add imports to the
-[doctest namespace](https://docs.pytest.org/en/stable/how-to/doctest.html#doctest-namespace-fixture).
-See the linked example for how to enable this functionality.
-
-> [!NOTE]
-> Note that the linked [`conftest.py`](conftest.py) file is located in the root directory, _not_ the root test
-> directory (`tests/`). This is because we want the fixtures and imports to be available to doctests in
-> non-test files (e.g., docstrings in the main package and markdown documentation files).
-
-#### Additional Testing Packages
-
-Beyond the default packages, you may also want to use:
-
-- [`pytest-doctestplus`](https://github.com/scientific-python/pytest-doctestplus) for advanced doctest
-    support.
-- [`hypothesis`](https://hypothesis.readthedocs.io/en/latest/) for property-based testing.
-- [`pretty-print-directory`](https://github.com/mmcdermott/pretty-print-directory) for easy
-    visualization of directory structures in tests (especially doctests).
-- [`yaml_to_disk`](https://github.com/mmcdermott/yaml_to_disk) to easily initialize a temporary directory
-    structure from a YAML string in tests (especially doctests).
-- [`pytest-codeblocks`](https://github.com/nschloe/pytest-codeblocks) to enable testing shell codeblocks as
-    well as python codeblocks in markdown files; however, this would make it more challenging to have
-    non-tested codeblocks in markdown files, so there are tradeoffs.
-
-### Additional Files
-
-#### `README.md`
-
-This file contains the main documentation for your project, and should be kept up to date.
-
-#### `LICENSE`
-
-This file contains the license for your project. Often, [The MIT License](https://opensource.org/license/mit)
-is a good choice for research projects.
-
-#### `CONTRIBUTORS.md`
-
-This is the **source of truth** for build, test, code-style, and PR-workflow conventions. Both
-human contributors and AI agents (via `AGENTS.md`) are pointed at this file. The included guide in
-the template is a good starting point — keep it up to date as your project's conventions evolve.
-
-#### `AGENTS.md` and `CLAUDE.md`
-
-`AGENTS.md` provides AI coding agents (Claude Code, Cursor, Copilot, Codex CLI, Gemini CLI, and
-others) with a short pointer to `CONTRIBUTORS.md` plus a handful of agent-specific reminders
-(use `gh` not the GitHub MCP, doctest namespace pre-population, TDD encouragement, what not to do).
-`CLAUDE.md` is a symlink to `AGENTS.md` so Claude Code picks up the same instructions via its
-native path. See the "AI-Assisted Development" section of [`CONTRIBUTORS.md`](CONTRIBUTORS.md) for
-one-time setup instructions covering Claude Code, the `gh` CLI, and recommended MCP servers for
-web search and library documentation.
-
-### Repository management
-
-This repository lives within the
-[McDermott Health AI Lab GitHub Organization](https://github.com/McDermottHealthAI), which sets
-default issue labels and (in time) issue templates that propagate to new repos. Use those labels
-on new issues so filings stay searchable and consistent. All changes to `main` go through pull
-requests; see the "Pull Request Workflow" section of [`CONTRIBUTORS.md`](CONTRIBUTORS.md) for the
-expected flow (closing keywords, CI watching, comment replies, merge-vs-rebase policy). Versioning
-follows semantic versioning, managed through `git` tags (e.g., `git tag 0.0.1`) — `setuptools-scm`
-reads the tag and stamps the package version automatically.
+See [`CONTRIBUTORS.md`](CONTRIBUTORS.md).
