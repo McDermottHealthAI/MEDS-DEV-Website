@@ -46,7 +46,17 @@ export interface Overview {
   tasks: TaskInfo[];
   models: ModelInfo[];
   cell: (task: string, dataset: string) => CoverageCell;
-  totals: { accepted: number; pending: number; local: number; supportedPairs: number; coveredPairs: number };
+  totals: {
+    accepted: number;
+    pending: number;
+    local: number;
+    supportedPairs: number;
+    coveredPairs: number;
+    /** Distinct model × task × dataset combinations with an accepted result. */
+    coveredTriples: number;
+    /** Supported task × dataset pairs times registered models: every combination a model could be run on. */
+    supportedTriples: number;
+  };
 }
 
 const rec = (x: unknown): Record<string, unknown> =>
@@ -165,9 +175,14 @@ export function buildOverview(registry: Registry, rows: ResultRow[]): Overview {
       local: rows.filter((r) => r.source === "local").length,
       supportedPairs,
       coveredPairs,
+      coveredTriples: new Set(accepted.map((r) => `${r.model}\u0000${r.task}\u0000${r.dataset}`)).size,
+      supportedTriples: supportedPairs * models.filter((m) => m.registered).length,
     },
   };
 }
+
+/** A count with thousand separators, the same in every browser locale: 20678 -> "20,678". */
+export const formatCount = (n: number) => n.toLocaleString("en-US");
 
 /**
  * A fixed color slot per model (categorical palette, assigned in a stable order: registered models
