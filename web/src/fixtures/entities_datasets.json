@@ -1,4 +1,60 @@
 {
+  "ALOTT": {
+    "name": "ALOTT",
+    "children": [],
+    "data": {
+      "type": "dataset",
+      "entity": {
+        "metadata": {
+          "description": "A MEDS version of the EMR tables of the ALOTT bedside-EMR database.",
+          "links": [
+            "https://github.com/rvandewater/ALOTT_MEDS",
+            "https://physionet.org/content/alott/1.0.0/",
+            "https://doi.org/10.13026/sbq5-dy17"
+          ],
+          "access_policy": "public_with_approval"
+        }
+      },
+      "refs": "@article{PhysioNet-alott-1.0.0,\n  author = {Lawrence, John and Rayo, Mike and Huerta, Timothy},\n  title = {{ALarms, Outcomes Telemetry with Timing (ALOTT): a Bedside-EMR Database}},\n  journal = {{PhysioNet}},\n  year = {2025},\n  month = mar,\n  note = {Version 1.0.0},\n  doi = {10.13026/sbq5-dy17},\n  url = {https://doi.org/10.13026/sbq5-dy17},\n}\n\n@software{van_de_Water_ALOTT_MEDS_ETL_2025,\n  author = {van de Water, Robin Philippus},\n  license = {MIT},\n  month = apr,\n  title = {{ALOTT\\_MEDS ETL}},\n  url = {https://github.com/rvandewater/ALOTT_MEDS},\n  version = {0.2.0},\n  year = {2025},\n}\n"
+    }
+  },
+  "AUMCdb": {
+    "name": "AUMCdb",
+    "children": [],
+    "data": {
+      "type": "dataset",
+      "entity": {
+        "metadata": {
+          "description": "A MEDS version of AUMCdb.",
+          "links": [
+            "https://github.com/prockenschaub/AUMCdb_MEDS",
+            "https://lifesciences.datastations.nl/dataset.xhtml?persistentId=doi:10.17026/dans-22u-f8vd",
+            "https://journals.lww.com/ccmjournal/fulltext/2021/06000/sharing_icu_patient_data_responsibly_under_the.16.aspx"
+          ]
+        }
+      },
+      "refs": "@article{thoralSharingICUPatient2021,\n  title = {Sharing {{ICU Patient Data Responsibly Under}} the {{Society}} of {{Critical Care Medicine}}/{{European Society}} of {{Intensive Care Medicine Joint Data Science Collaboration}}: {{The Amsterdam University Medical Centers Database}} ({{AmsterdamUMCdb}}) {{Example}}*},\n  shorttitle = {Sharing {{ICU Patient Data Responsibly Under}} the {{Society}} of {{Critical Care Medicine}}/{{European Society}} of {{Intensive Care Medicine Joint Data Science Collaboration}}},\n  author = {Thoral, Patrick J. and Peppink, Jan M. and Driessen, Ronald H. and Sijbrands, Eric J. G. and Kompanje, Erwin J. O. and Kaplan, Lewis and Bailey, Heatherlee and Kesecioglu, Jozef and Cecconi, Maurizio and Churpek, Matthew and Clermont, Gilles and {van der Schaar}, Mihaela and Ercole, Ari and Girbes, Armand R. J. and Elbers, Paul W. G.},\n  year = 2021,\n  month = jun,\n  journal = {Critical Care Medicine},\n  volume = {49},\n  number = {6},\n  pages = {e563-e577},\n  issn = {0090-3493},\n  doi = {10.1097/CCM.0000000000004916},\n  urldate = {2022-04-29},\n  abstract = {OBJECTIVES: Critical care medicine is a natural environment for machine learning approaches to improve outcomes for critically ill patients as admissions to ICUs generate vast amounts of data. However, technical, legal, ethical, and privacy concerns have so far limited the critical care medicine community from making these data readily available. The Society of Critical Care Medicine and the European Society of Intensive Care Medicine have identified ICU patient data sharing as one of the priorities under their Joint Data Science Collaboration. To encourage ICUs worldwide to share their patient data responsibly, we now describe the development and release of Amsterdam University Medical Centers Database (AmsterdamUMCdb), the first freely available critical care database in full compliance with privacy laws from both the United States and Europe, as an example of the feasibility of sharing complex critical care data. SETTING: University hospital ICU. SUBJECTS: Data from ICU patients admitted between 2003 and 2016. INTERVENTIONS: We used a risk-based deidentification strategy to maintain data utility while preserving privacy. In addition, we implemented contractual and governance processes, and a communication strategy. Patient organizations, supporting hospitals, and experts on ethics and privacy audited these processes and the database. MEASUREMENTS AND MAIN RESULTS: AmsterdamUMCdb contains approximately 1 billion clinical data points from 23,106 admissions of 20,109 patients. The privacy audit concluded that reidentification is not reasonably likely, and AmsterdamUMCdb can therefore be considered as anonymous information, both in the context of the U.S. Health Insurance Portability and Accountability Act and the European General Data Protection Regulation. The ethics audit concluded that responsible data sharing imposes minimal burden, whereas the potential benefit is tremendous. CONCLUSIONS: Technical, legal, ethical, and privacy challenges related to responsible data sharing can be addressed using a multidisciplinary approach. A risk-based deidentification strategy, that complies with both U.S. and European privacy regulations, should be the preferred approach to releasing ICU patient data. This supports the shared Society of Critical Care Medicine and European Society of Intensive Care Medicine vision to Patrick J. Thoral, MD1},\n  langid = {english},\n  keywords = {_tablet},\n}\n"
+    }
+  },
+  "CDSL": {
+    "name": "CDSL",
+    "children": [],
+    "data": {
+      "type": "dataset",
+      "entity": {
+        "metadata": {
+          "description": "A MEDS version of the COVID Data for Shared Learning (CDSL) database.",
+          "links": [
+            "https://github.com/rvandewater/CDSL_MEDS",
+            "https://physionet.org/content/covid-data-shared-learning/1.0.0/",
+            "https://doi.org/10.13026/1176-6c44"
+          ],
+          "access_policy": "public_with_approval"
+        }
+      },
+      "refs": "@misc{PhysioNet-covid-data-shared-learning-1.0.0,\n  author = {Ritor\u00e9, \u00c1lvaro and Oprescu, Andreea M and Estirado Bronchalo, Alberto and Armengol de la Hoz, Miguel \u00c1ngel},\n  title = {{COVID Data for Shared Learning (CDSL): A comprehensive, multimodal COVID-19 dataset from HM Hospitales}},\n  publisher = {PhysioNet},\n  year = {2024},\n  note = {Version 1.0.0},\n  doi = {10.13026/1176-6c44},\n  url = {https://doi.org/10.13026/1176-6c44},\n}\n\n@software{van_de_Water_CDSL_MEDS_ETL,\n  author = {van de Water, Robin Philippus},\n  doi = {10.5281/zenodo.23676596},\n  license = {MIT},\n  title = {{CDSL\\_MEDS ETL}},\n  url = {https://github.com/rvandewater/CDSL_MEDS},\n  version = {0.2.0},\n  year = {2026},\n}\n"
+    }
+  },
   "EHRShot": {
     "name": "EHRShot",
     "children": [],
@@ -9,9 +65,30 @@
           "description": "EHRShot dataset from Stanford Medicine.",
           "links": [
             "https://som-shahlab.github.io/ehrshot-website/docs/"
-          ]
+          ],
+          "access_policy": "public_with_approval"
         }
       }
+    }
+  },
+  "HIRID": {
+    "name": "HIRID",
+    "children": [],
+    "data": {
+      "type": "dataset",
+      "entity": {
+        "metadata": {
+          "description": "A MEDS version of HiRID, a high time-resolution dataset of ICU admissions at the Bern University Hospital, built with MEDS-Extract from the pure-config HIRID_MEDS pipeline.",
+          "links": [
+            "https://github.com/rvandewater/HIRID_MEDS",
+            "https://physionet.org/content/hirid/1.1.1/",
+            "https://doi.org/10.13026/nkwc-js72",
+            "https://doi.org/10.1038/s41591-020-0789-4"
+          ],
+          "access_policy": "public_with_approval"
+        }
+      },
+      "refs": "@misc{PhysioNet-hirid-1.1.1,\n  author = {Faltys, Martin and Zimmermann, Marc and Lyu, Xinrui and H{\\\"u}ser, Matthias and Hyland, Stephanie and R{\\\"a}tsch, Gunnar and Merz, Tobias},\n  title = {{HiRID, a high time-resolution ICU dataset}},\n  howpublished = {PhysioNet},\n  year = {2021},\n  month = feb,\n  note = {Version 1.1.1},\n  doi = {10.13026/nkwc-js72},\n  url = {https://doi.org/10.13026/nkwc-js72},\n}\n\n@article{hylandEarlyPredictionCirculatory2020,\n  author = {Hyland, Stephanie L. and Faltys, Martin and H{\\\"u}ser, Matthias and Lyu, Xinrui and Gumbsch, Thomas and Esteban, Crist{\\'o}bal and Bock, Christian and Horn, Max and Moor, Michael and Rieck, Bastian and Zimmermann, Marc and Bodenham, Dean and Borgwardt, Karsten and R{\\\"a}tsch, Gunnar and Merz, Tobias M.},\n  title = {{Early prediction of circulatory failure in the intensive care unit using machine learning}},\n  journal = {Nature Medicine},\n  volume = {26},\n  number = {3},\n  pages = {364--373},\n  year = {2020},\n  month = mar,\n  doi = {10.1038/s41591-020-0789-4},\n  url = {https://doi.org/10.1038/s41591-020-0789-4},\n}\n\n@software{van_de_Water_HIRID_MEDS_ETL_2025,\n  author = {van de Water, Robin Philippus},\n  doi = {10.5281/zenodo.17370178},\n  license = {MIT},\n  month = oct,\n  title = {{HIRID\\_MEDS ETL}},\n  url = {https://github.com/rvandewater/HIRID_MEDS},\n  year = {2025},\n}\n"
     }
   },
   "INSPECT": {
@@ -27,10 +104,49 @@
             "https://doi.org/10.71718/aqrb-et67",
             "https://arxiv.org/abs/2311.10798",
             "https://github.com/Medical-Event-Data-Standard/meds_etl"
-          ]
+          ],
+          "access_policy": "public_with_approval"
         }
       },
       "refs": "@inproceedings{huang2023inspect,\n  author = {Huang, Shih-Cheng and Huo, Zepeng and Steinberg, Ethan and Chiang, Chia-Chun and Langlotz, Curtis and Lungren, Matthew P. and Yeung, Serena and Shah, Nigam and Fries, Jason Alan},\n  title = {{INSPECT}: A Multimodal Dataset for Patient Outcome Prediction of Pulmonary Embolisms},\n  booktitle = {Advances in Neural Information Processing Systems},\n  volume = {36},\n  year = {2023},\n  note = {Datasets and Benchmarks Track},\n  url = {https://arxiv.org/abs/2311.10798},\n}\n\n@misc{inspect_dataset,\n  title = {{INSPECT}: A Multimodal Dataset for Pulmonary Embolism Diagnosis and Prognosis},\n  howpublished = {Stanford AIMI Shared Datasets},\n  doi = {10.71718/aqrb-et67},\n  url = {https://doi.org/10.71718/aqrb-et67},\n}\n"
+    }
+  },
+  "INSPIRE": {
+    "name": "INSPIRE",
+    "children": [],
+    "data": {
+      "type": "dataset",
+      "entity": {
+        "metadata": {
+          "description": "A MEDS version of INSPIRE.",
+          "links": [
+            "https://github.com/rvandewater/INSPIRE_MEDS",
+            "https://physionet.org/content/inspire/"
+          ],
+          "access_policy": "public_with_approval"
+        }
+      },
+      "refs": "@article{limINSPIREPubliclyAvailable2024,\n  title = {{{INSPIRE}}, a Publicly Available Research Dataset for Perioperative Medicine},\n  author = {Lim, Leerang and Lee, Hyeonhoon and Jung, Chul-Woo and Sim, Dayeon and Borrat, Xavier and Pollard, Tom J. and Celi, Leo A. and Mark, Roger G. and Vistisen, Simon T. and Lee, Hyung-Chul},\n  year = {2024},\n  month = jun,\n  journal = {Scientific Data},\n  volume = {11},\n  number = {1},\n  pages = {655},\n  issn = {2052-4463},\n  doi = {10.1038/s41597-024-03517-4}\n}\n\n@misc{vanDeWaterINSPIREMEDS2025,\n  title = {{{INSPIRE_MEDS ETL}}},\n  author = {van de Water, Robin Philippus},\n  year = {2025},\n  month = feb,\n  howpublished = {Zenodo},\n  doi = {10.5281/zenodo.14891940},\n  url = {https://doi.org/10.5281/zenodo.14891940}\n}\n"
+    }
+  },
+  "MC-MED": {
+    "name": "MC-MED",
+    "children": [],
+    "data": {
+      "type": "dataset",
+      "entity": {
+        "metadata": {
+          "description": "A MEDS version of MC-MED (Multimodal Clinical Monitoring in the Emergency Department), built with MEDS-Extract from the pure-config MC-MED-MEDS pipeline, with its ICD code metadata enriched by suMEDS.",
+          "links": [
+            "https://github.com/rvandewater/MC_MED_MEDS",
+            "https://physionet.org/content/mc-med/1.0.1/",
+            "https://doi.org/10.13026/wvyw-g663",
+            "https://doi.org/10.1038/s41597-025-05419-5"
+          ],
+          "access_policy": "public_with_approval"
+        }
+      },
+      "refs": "@misc{PhysioNet-mc-med-1.0.1,\n  author = {Kansal, Aman and Chen, Emma and Jin, Tom and Rajpurkar, Pranav and Kim, David},\n  title = {{Multimodal Clinical Monitoring in the Emergency Department (MC-MED)}},\n  howpublished = {PhysioNet},\n  year = {2025},\n  month = sep,\n  note = {Version 1.0.1},\n  doi = {10.13026/wvyw-g663},\n  url = {https://doi.org/10.13026/wvyw-g663},\n}\n\n@article{kansalMCMEDMultimodalClinical2025,\n  author = {Kansal, Aman and Chen, Emma and Jin, Boyang Tom and Rajpurkar, Pranav and Kim, David A.},\n  title = {{MC-MED, multimodal clinical monitoring in the emergency department}},\n  journal = {Scientific Data},\n  volume = {12},\n  number = {1},\n  year = {2025},\n  month = jul,\n  doi = {10.1038/s41597-025-05419-5},\n  url = {https://doi.org/10.1038/s41597-025-05419-5},\n}\n\n@software{van_de_Water_MC_MED_MEDS_ETL_2026,\n  author = {van de Water, Robin Philippus},\n  license = {MIT},\n  title = {{MC\\_MED\\_MEDS ETL}},\n  url = {https://github.com/rvandewater/MC_MED_MEDS},\n  year = {2026},\n}\n"
     }
   },
   "MIMIC-IV": {
@@ -47,10 +163,88 @@
             "https://doi.org/10.13026/kpb9-mt58",
             "https://doi.org/10.1038/s41597-022-01899-x",
             "https://physionet.org/content/mimic-iv-demo/2.2/"
-          ]
+          ],
+          "access_policy": "public_with_approval"
         }
       },
       "refs": "@article{johnson2023mimic,\n  title={MIMIC-IV, a freely accessible electronic health record dataset},\n  author={Johnson, Alistair EW and Bulgarelli, Lucas and Shen, Lu and Gayles, Alvin and Shammout, Ayad and Horng, Steven and Pollard, Tom J and Hao, Sicheng and Moody, Benjamin and Gow, Brian and others},\n  journal={Scientific data},\n  volume={10},\n  number={1},\n  pages={1},\n  year={2023},\n  publisher={Nature Publishing Group UK London}\n}\n\n@misc{PhysioNet-mimiciv-3.1,\n  author = {Johnson, Alistair and Bulgarelli, Lucas and Pollard, Tom and Gow, Brian and Moody, Benjamin and Horng, Steven and Celi, Leo Anthony and Mark, Roger},\n  title = {{MIMIC-IV}},\n  howpublished = {PhysioNet},\n  year = {2024},\n  month = oct,\n  note = {Version 3.1},\n  doi = {10.13026/kpb9-mt58},\n  url = {https://doi.org/10.13026/kpb9-mt58},\n}\n\n@software{McDermott_MIMIC_IV_MEDS,\n  author = {McDermott, Matthew and Xu, Justin},\n  doi = {10.5281/zenodo.17535579},\n  license = {MIT},\n  title = {{MIMIC-IV MEDS: An ETL pipeline to extract MIMIC-IV data into the MEDS format}},\n  url = {https://github.com/Medical-Event-Data-Standard/MIMIC_IV_MEDS},\n}\n"
+    }
+  },
+  "NWICU": {
+    "name": "NWICU",
+    "children": [],
+    "data": {
+      "type": "dataset",
+      "entity": {
+        "metadata": {
+          "description": "A MEDS version of the Northwestern ICU (NWICU) database.",
+          "links": [
+            "https://github.com/rvandewater/NWICU_MEDS",
+            "https://physionet.org/content/nwicu-northwestern-icu/0.1.0/",
+            "https://doi.org/10.13026/s84w-1829"
+          ],
+          "access_policy": "public_with_approval"
+        }
+      },
+      "refs": "@article{PhysioNet-nwicu-northwestern-icu-0.1.0,\n  author = {Moukheiber, Dana and Temps, William and Molgi, Bhadrappa and Li, Yikuan and Lu, Alice and Nannapaneni, Prasanth and Chahin, Abdulrahman and Hao, Sicheng and {Torres Fabregas}, Felipe and Celi, Leo Anthony and Wong, Adrian and Lloyd, Maxwell and {Borrat Frigola}, Xavier and Lee, Hyung-Chul and Schneider, Daniel and Pollard, Tom and Luo, Yuan and Kho, Abel and Mark, Roger},\n  title = {{Northwestern ICU (NWICU) database}},\n  journal = {{PhysioNet}},\n  year = {2024},\n  month = nov,\n  note = {Version 0.1.0},\n  doi = {10.13026/s84w-1829},\n  url = {https://doi.org/10.13026/s84w-1829},\n}\n\n@software{van_de_Water_NWICU_MEDS_ETL_2025,\n  author = {van de Water, Robin Philippus},\n  doi = {10.5281/zenodo.14892134},\n  license = {MIT},\n  month = feb,\n  title = {{NWICU\\_MEDS ETL}},\n  url = {https://github.com/rvandewater/NWICU_MEDS},\n  year = {2025},\n}\n"
+    }
+  },
+  "PICdb": {
+    "name": "PICdb",
+    "children": [],
+    "data": {
+      "type": "dataset",
+      "entity": {
+        "metadata": {
+          "description": "A MEDS version of the Paediatric Intensive Care (PIC) database.",
+          "links": [
+            "https://github.com/rvandewater/PICdb_MEDS",
+            "https://physionet.org/content/picdb/1.1.0/",
+            "https://doi.org/10.13026/32x9-wv38"
+          ],
+          "access_policy": "public_with_approval"
+        }
+      },
+      "refs": "@article{PhysioNet-picdb-1.1.0,\n  author = {Li, H. and Zeng, X. and Yu, G.},\n  title = {{Paediatric Intensive Care database}},\n  journal = {{PhysioNet}},\n  year = {2020},\n  note = {Version 1.1.0},\n  doi = {10.13026/32x9-wv38},\n  url = {https://doi.org/10.13026/32x9-wv38},\n}\n\n@article{Zeng2020PIC,\n  author = {Zeng, X. and Yu, G. and Lu, Y. and others},\n  title = {{PIC, a paediatric-specific intensive care database}},\n  journal = {Scientific Data},\n  volume = {7},\n  pages = {14},\n  year = {2020},\n  doi = {10.1038/s41597-020-0355-4},\n}\n\n@software{van_de_Water_PICdb_MEDS_ETL_2026,\n  author = {van de Water, Robin Philippus},\n  doi = {10.5281/zenodo.23676597},\n  license = {MIT},\n  month = oct,\n  title = {{PICdb\\_MEDS ETL}},\n  url = {https://github.com/rvandewater/PICdb_MEDS},\n  version = {0.2.0},\n  year = {2026},\n}\n"
+    }
+  },
+  "SICdb": {
+    "name": "SICdb",
+    "children": [],
+    "data": {
+      "type": "dataset",
+      "entity": {
+        "metadata": {
+          "description": "A MEDS version of the Salzburg Intensive Care database (SICdb), built with MEDS-Extract from the pure-config SICdb_MEDS pipeline.",
+          "links": [
+            "https://github.com/rvandewater/SICdb_MEDS",
+            "https://physionet.org/content/sicdb/1.0.8/",
+            "https://doi.org/10.13026/8m72-6j83",
+            "https://doi.org/10.1038/s41597-024-03164-9"
+          ],
+          "access_policy": "public_with_approval"
+        }
+      },
+      "refs": "@misc{PhysioNet-sicdb-1.0.8,\n  author = {Rodemund, Niklas and Kokoefer, Andreas and Wernly, Bernhard and Cozowicz, Crispiana},\n  title = {{Salzburg Intensive Care database (SICdb), a freely accessible intensive care database}},\n  howpublished = {PhysioNet},\n  year = {2024},\n  month = sep,\n  note = {Version 1.0.8},\n  doi = {10.13026/8m72-6j83},\n  url = {https://doi.org/10.13026/8m72-6j83},\n}\n\n@article{rodemundHarnessingBigData2024,\n  author = {Rodemund, Niklas and Wernly, Bernhard and Jung, Christian and Cozowicz, Crispiana and Kok{\\\"o}fer, Andreas},\n  title = {{Harnessing Big Data in Critical Care: Exploring a New European Dataset}},\n  journal = {Scientific Data},\n  volume = {11},\n  number = {1},\n  pages = {320},\n  year = {2024},\n  month = mar,\n  doi = {10.1038/s41597-024-03164-9},\n  url = {https://doi.org/10.1038/s41597-024-03164-9},\n}\n\n@software{van_de_Water_SICdb_MEDS_ETL_2025,\n  author = {van de Water, Robin Philippus},\n  doi = {10.5281/zenodo.14893939},\n  license = {MIT},\n  month = feb,\n  title = {{SICdb\\_MEDS ETL}},\n  url = {https://github.com/rvandewater/SICdb_MEDS},\n  year = {2025},\n}\n"
+    }
+  },
+  "Zigong": {
+    "name": "Zigong",
+    "children": [],
+    "data": {
+      "type": "dataset",
+      "entity": {
+        "metadata": {
+          "description": "A MEDS version of the Zigong Fourth People's Hospital ICU infection database (PhysioNet release 1.1), built with MEDS-Extract from the pure-config Zigong-MEDS 0.5.0 pipeline.",
+          "links": [
+            "https://github.com/rvandewater/ZIGONG_MEDS",
+            "https://physionet.org/content/icu-infection-zigong-fourth/1.1/",
+            "https://doi.org/10.13026/xpt9-z726"
+          ],
+          "access_policy": "public_with_approval"
+        }
+      },
+      "refs": "@article{PhysioNet-icu-infection-zigong-fourth-1.1,\n  author = {Xu, Ping and Chen, Lin and Zhang, Zhongheng},\n  title = {{Critical care database comprising patients with infection at Zigong Fourth People's Hospital}},\n  journal = {{PhysioNet}},\n  year = {2022},\n  note = {Version 1.1},\n  doi = {10.13026/xpt9-z726},\n  url = {https://doi.org/10.13026/xpt9-z726},\n}\n\n@article{Xu2022Zigong,\n  author = {Xu, Ping and Chen, Lin and Zhu, Yuanfang and Yu, Shuai and Chen, Rangui and Huang, Wenbin and Wu, Fuli and Zhang, Zhongheng},\n  title = {{Critical Care Database Comprising Patients With Infection}},\n  journal = {Frontiers in Public Health},\n  volume = {10},\n  year = {2022},\n  doi = {10.3389/fpubh.2022.852410},\n}\n\n@software{van_de_Water_Zigong_MEDS_ETL,\n  author = {van de Water, Robin Philippus},\n  license = {MIT},\n  title = {{Zigong\\_MEDS ETL}},\n  url = {https://github.com/rvandewater/ZIGONG_MEDS},\n  version = {0.5.0},\n  year = {2026},\n}\n"
     }
   },
   "eICU": {
@@ -64,7 +258,8 @@
           "links": [
             "https://github.com/Medical-Event-Data-Standard/eICU_MEDS",
             "https://physionet.org/content/eicu-crd/"
-          ]
+          ],
+          "access_policy": "public_with_approval"
         }
       },
       "refs": "@article{pollardEICUCollaborativeResearch2018,\n  title = {The {{eICU Collaborative Research Database}}, a Freely Available Multi-Center Database for Critical Care Research},\n  author = {Pollard, Tom J. and Johnson, Alistair E. W. and Raffa, Jesse D. and Celi, Leo A. and Mark, Roger G. and Badawi, Omar},\n  year = {2018},\n  month = sep,\n  journal = {Scientific Data},\n  volume = {5},\n  number = {1},\n  pages = {180178},\n  issn = {2052-4463},\n  doi = {10.1038/sdata.2018.178}\n}\n"

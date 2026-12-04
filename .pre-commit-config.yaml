@@ -138,8 +138,9 @@ repos:
     rev: v2.4.3
     hooks:
       - id: codespell
-        # Generated lockfiles hold hashes that read as misspellings.
-        exclude: "package-lock\\.json$"
+        # Generated lockfiles hold hashes that read as misspellings; web/src/fixtures/ holds verbatim
+        # copies of MEDS-DEV data (e.g. author names in BibTeX), which are not ours to respell.
+        exclude: "(package-lock\\.json|^web/src/fixtures/.*)$"
         args:
           - --skip=*.ipynb,*.bib,*.svg,pyproject.toml
           - --ignore-words-list=ehr,crate,infarction

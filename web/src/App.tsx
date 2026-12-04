@@ -1,36 +1,53 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { DebugPanel } from "./components/DebugPanel";
 import { DropZone, readDropped, type DroppedFile } from "./components/DropZone";
-import { PapersView } from "./components/PapersView";
-import benchmarksYaml from "./content/benchmarks.yaml?raw";
+import { HomePage } from "./components/HomePage";
+import { Footer, Navbar, PAGES, type Page } from "./components/Layout";
 import { Leaderboard } from "./components/Leaderboard";
+import { PapersView } from "./components/PapersView";
 import { ResultDrawer } from "./components/ResultDrawer";
 import { ResultsTable } from "./components/ResultsTable";
-import { StatusBar } from "./components/StatusBar";
-import { newResultIssueUrl, resolveConfig } from "./data/config";
+import benchmarksYaml from "./content/benchmarks.yaml?raw";
+import { resolveConfig } from "./data/config";
 import { fixtureFetcher } from "./data/fixtures";
 import * as leaderboard from "./data/leaderboard";
 import { DEFAULT_METRIC, DEFAULT_WEIGHTING, buildMatrix, datasetsOf, metricCatalog } from "./data/leaderboard";
 import * as normalize from "./data/normalize";
+import { buildOverview, modelColors } from "./data/overview";
 import { checkCuratedNames, parseCurated } from "./data/papers";
 import { httpFetcher, loadAll, withApiCache, type LoadResult } from "./data/sources";
 import type { ResultRow, SourceKind } from "./data/types";
 
 const ALL_SOURCES: SourceKind[] = ["accepted", "pending", "local"];
+const SOURCE_HELP: Record<SourceKind, string> = {
+  accepted: "Validated and stored by MEDS-DEV's submission workflow",
+  pending: "Open submission issues on MEDS-DEV, not yet accepted",
+  local: "Files in web/local-results/ (dev server) or dropped on this page; not submitted",
+};
 /** Parsed once: the file is bundled at build time. */
 const CURATED = parseCurated(benchmarksYaml);
 
+function readParam(name: string): string | null {
+  return new URLSearchParams(location.search).get(name);
+}
+
+function writeParams(update: Record<string, string | null>) {
+  const q = new URLSearchParams(location.search);
+  for (const [k, v] of Object.entries(update)) {
+    if (v === null) q.delete(k);
+    else q.set(k, v);
+  }
+  const s = q.toString();
+  history.replaceState(null, "", `${location.pathname}${s ? `?${s}` : ""}${location.hash}`);
+}
+
 /** View state lives in the query string, so a link reproduces exactly what you were looking at. */
 function useQueryState(name: string, initial: string): [string, (v: string) => void] {
-  const [value, setValue] = useState(() => new URLSearchParams(location.search).get(name) ?? initial);
+  const [value, setValue] = useState(() => readParam(name) ?? initial);
   const set = useCallback(
     (v: string) => {
       setValue(v);
-      const q = new URLSearchParams(location.search);
-      if (v === initial) q.delete(name);
-      else q.set(name, v);
-      const s = q.toString();
-      history.replaceState(null, "", `${location.pathname}${s ? `?${s}` : ""}${location.hash}`);
+      writeParams({ [name]: v === initial ? null : v });
     },
     [name, initial],
   );
@@ -45,27 +62,31 @@ export function App() {
   const [debugOpen, setDebugOpen] = useState(cfg.debug);
   const [selected, setSelected] = useState<ResultRow | null>(null);
 
-  const [view, setView] = useQueryState("view", "leaderboard");
+  const [viewParam, setView] = useQueryState("view", "home");
+  const page: Page = PAGES.some(([p]) => p === viewParam) ? (viewParam as Page) : "home";
   const [dataset, setDataset] = useQueryState("dataset", "");
   const [weighting, setWeighting] = useQueryState("weighting", DEFAULT_WEIGHTING);
   const [metric, setMetric] = useQueryState("metric", DEFAULT_METRIC);
   const [sourcesParam, setSourcesParam] = useQueryState("sources", ALL_SOURCES.join(","));
   const sources = useMemo(() => new Set(sourcesParam.split(",") as SourceKind[]), [sourcesParam]);
 
-  const reload = useCallback(async (force = false) => {
-    setLoading(true);
-    const fetcher = cfg.fixtures ? fixtureFetcher(cfg, 150) : withApiCache(httpFetcher, sessionStorage, { force });
-    const res = await loadAll(cfg, { fetcher, dropped, devServer: import.meta.env.DEV });
-    setData(res);
-    setLoading(false);
-    console.info(`[meds-dev] loaded ${res.rows.length} results`, res.statuses);
-  }, [cfg, dropped]);
+  const reload = useCallback(
+    async (force = false) => {
+      setLoading(true);
+      const fetcher = cfg.fixtures ? fixtureFetcher(cfg, 150) : withApiCache(httpFetcher, sessionStorage, { force });
+      const res = await loadAll(cfg, { fetcher, dropped, devServer: import.meta.env.DEV });
+      setData(res);
+      setLoading(false);
+      console.info(`[meds-dev] loaded ${res.rows.length} results`, res.statuses);
+    },
+    [cfg, dropped],
+  );
 
   useEffect(() => {
     void reload();
   }, [reload]);
 
-  // `d` toggles the debug panel (when not typing in a field).
+  // `d` toggles the debug panel (when not typing in a field); Escape closes the result drawer.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement;
@@ -77,12 +98,31 @@ export function App() {
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
+  const navigate = useCallback(
+    (p: Page, ds?: string) => {
+      setView(p);
+      if (ds) setDataset(ds);
+      window.scrollTo({ top: 0 });
+    },
+    [setView, setDataset],
+  );
+
   const rows = useMemo(() => (data?.rows ?? []).filter((r) => sources.has(r.source)), [data, sources]);
   const datasets = useMemo(() => datasetsOf(rows), [rows]);
   const activeDataset = datasets.includes(dataset) ? dataset : (datasets.find((d) => d === "MIMIC-IV") ?? datasets[0] ?? "");
   const datasetRows = useMemo(() => rows.filter((r) => r.dataset === activeDataset), [rows, activeDataset]);
   const catalog = useMemo(() => metricCatalog(datasetRows), [datasetRows]);
   const matrix = useMemo(() => buildMatrix(datasetRows, weighting, metric), [datasetRows, weighting, metric]);
+  // One color per model across every page: registered models plus any model seen in any source
+  // (an Ask-MEDS model with only pending or local results still gets its own color).
+  const colors = useMemo(() => {
+    if (!data) return new Map<string, string>();
+    const known = buildOverview(data.registry, data.rows).models;
+    const extra = [...new Set(data.rows.map((r) => r.model))]
+      .filter((m) => !known.some((k) => k.name === m))
+      .map((name) => ({ name, registered: false }));
+    return modelColors([...known, ...extra]);
+  }, [data]);
   const contentProblems = useMemo(
     () => [...CURATED.problems, ...(data ? checkCuratedNames(CURATED.curated, data.registry) : [])],
     [data],
@@ -91,9 +131,20 @@ export function App() {
   // Everything in one place for the browser console: `__MEDS_DEV__.data.rows`, `__MEDS_DEV__.reload()`, ...
   useEffect(() => {
     Object.assign(window, {
-      __MEDS_DEV__: { config: cfg, data, matrix, curated: CURATED.curated, contentProblems, view: { dataset: activeDataset, weighting, metric, sources: [...sources] }, reload, normalize, leaderboard, build: __BUILD_INFO__ },
+      __MEDS_DEV__: {
+        config: cfg,
+        data,
+        matrix,
+        curated: CURATED.curated,
+        contentProblems,
+        view: { page, dataset: activeDataset, weighting, metric, sources: [...sources] },
+        reload,
+        normalize,
+        leaderboard,
+        build: __BUILD_INFO__,
+      },
     });
-  }, [cfg, data, matrix, contentProblems, activeDataset, weighting, metric, sources, reload]);
+  }, [cfg, data, matrix, contentProblems, page, activeDataset, weighting, metric, sources, reload]);
 
   const toggleSource = (s: SourceKind) => {
     const next = new Set(sources);
@@ -102,135 +153,160 @@ export function App() {
     setSourcesParam(ALL_SOURCES.filter((x) => next.has(x)).join(","));
   };
   const counts = (s: SourceKind) => data?.rows.filter((r) => r.source === s).length ?? 0;
+  const modelsShown = new Set(datasetRows.map((r) => r.model)).size;
+  const tasksShown = new Set(datasetRows.map((r) => r.task)).size;
+
+  const debug = debugOpen && data && (
+    <div className="container margin-vert--md">
+      <DebugPanel
+        cfg={cfg}
+        data={data}
+        dropped={dropped}
+        contentProblems={contentProblems}
+        loading={loading}
+        onReload={() => void reload(true)}
+        onClearDropped={() => {
+          localStorage.removeItem("meds-dev:dropped");
+          setDropped([]);
+        }}
+        onClose={() => setDebugOpen(false)}
+        onSelect={setSelected}
+      />
+    </div>
+  );
 
   return (
-    <div className="app">
-      <header className="header">
-        <div>
-          <h1>MEDS-DEV Leaderboard</h1>
-          <p className="subtitle">
-            Results from the <a href={`https://github.com/${cfg.repo}`}>MEDS-DEV</a> benchmark, including results
-            submitted from Ask-MEDS.{" "}
-            <a href={newResultIssueUrl(cfg.repo)} target="_blank" rel="noreferrer">
-              Submit a result
-            </a>
-          </p>
-        </div>
-        <div className="header-actions">
-          <button onClick={() => void reload(true)} disabled={loading} title="Refetch everything, including the cached GitHub API response">
-            {loading ? "Loading…" : "Reload data"}
-          </button>
-          <button className={debugOpen ? "active" : ""} onClick={() => setDebugOpen((o) => !o)} title="Toggle with the d key">
-            Debug
-          </button>
-        </div>
-      </header>
+    <div className="site">
+      <Navbar page={page} onNavigate={navigate} statuses={data?.statuses ?? []} onOpenDebug={() => setDebugOpen(true)} repo={cfg.repo} />
 
       {cfg.fixtures && (
-        <div className="banner">
-          Fixture mode (<code>?data=fixtures</code>): offline sample data. Pending and local Ask-MEDS results are
-          synthetic.
+        <div className="announcement">
+          Fixture mode (<code>?data=fixtures</code>): offline sample data; pending and local Ask-MEDS results are synthetic.
         </div>
       )}
 
-      <StatusBar statuses={data?.statuses ?? []} loading={loading && !data} onOpenDebug={() => setDebugOpen(true)} />
+      <div className="site-main">
+        {debug}
 
-      {debugOpen && data && (
-        <DebugPanel
-          cfg={cfg}
-          data={data}
-          dropped={dropped}
-          contentProblems={contentProblems}
-          onClearDropped={() => {
-            localStorage.removeItem("meds-dev:dropped");
-            setDropped([]);
-          }}
-          onClose={() => setDebugOpen(false)}
-          onSelect={setSelected}
-        />
-      )}
-
-      <nav className="views" role="tablist" aria-label="View">
-        {[
-          ["leaderboard", "Leaderboard"],
-          ["papers", "Benchmarks & papers"],
-        ].map(([v, label]) => (
-          <button key={v} role="tab" aria-selected={view === v} className={view === v ? "view-tab active" : "view-tab"} onClick={() => setView(v)}>
-            {label}
-          </button>
-        ))}
-      </nav>
-
-      {view === "papers" ? (
-        data && <PapersView curated={CURATED.curated} registry={data.registry} rows={data.rows} repo={cfg.repo} />
-      ) : (
-      <>
-      <section className="controls" aria-label="Filters">
-        <div className="tabs" role="tablist" aria-label="Dataset">
-          {datasets.map((d) => (
-            <button key={d} role="tab" aria-selected={d === activeDataset} className={d === activeDataset ? "tab active" : "tab"} onClick={() => setDataset(d)}>
-              {d}
-              {normalize.isDemoDataset(d) && <span className="badge demo">demo</span>}
-              {data?.registry.loaded && !data.registry.datasets.has(d) && <span className="badge unregistered">unregistered</span>}
-            </button>
+        {page === "home" &&
+          (data ? (
+            <HomePage registry={data.registry} rows={data.rows} repo={cfg.repo} colors={colors} onNavigate={navigate} />
+          ) : (
+            <div className="container margin-vert--xl muted">Loading MEDS-DEV…</div>
           ))}
-        </div>
-        <div className="filter-row">
-          <label>
-            Metric{" "}
-            <select value={metric} onChange={(e) => setMetric(e.target.value)}>
-              {[...new Set([...(catalog.get(weighting) ?? []), metric])].map((m) => (
-                <option key={m} value={m}>
-                  {m} {leaderboard.higherIsBetter(m) ? "↑" : "↓"}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label>
-            Weighting{" "}
-            <select value={weighting} onChange={(e) => setWeighting(e.target.value)}>
-              {[...new Set([...catalog.keys(), weighting])].map((w) => (
-                <option key={w} value={w}>
-                  {w}
-                </option>
-              ))}
-            </select>
-          </label>
-          <fieldset className="sources">
-            <legend>Show</legend>
-            {ALL_SOURCES.map((s) => (
-              <label key={s}>
-                <input type="checkbox" checked={sources.has(s)} onChange={() => toggleSource(s)} /> {s} ({counts(s)})
-              </label>
-            ))}
-          </fieldset>
-          <DropZone
-            onAdd={(files) => {
-              const next = [...dropped.filter((d) => !files.some((f) => f.name === d.name)), ...files];
-              localStorage.setItem("meds-dev:dropped", JSON.stringify(next));
-              setDropped(next);
-            }}
-          />
-        </div>
-      </section>
 
-      {!data ? null : datasetRows.length === 0 ? (
-        <p className="empty">No results for the selected sources. Check the status bar above, or open the debug panel.</p>
-      ) : (
-        <>
-          <Leaderboard matrix={matrix} metric={metric} weighting={weighting} onSelect={setSelected} />
-          <ResultsTable rows={datasetRows} weighting={weighting} metric={metric} onSelect={setSelected} />
-        </>
-      )}
-      </>
-      )}
+        {page === "leaderboard" && (
+          <main className="container margin-vert--lg">
+            <h1>Leaderboard</h1>
+            <div className="alert alert--warning margin-bottom--md" role="note">
+              <strong>Work in progress.</strong> MEDS-DEV results, while in principle reproducible, are not yet finalized.
+            </div>
+            <p>
+              {datasetRows.length} results across {modelsShown} models and {tasksShown} tasks on <strong>{activeDataset || "…"}</strong>.
+              Pending and local results (e.g. from Ask-MEDS) get their own rows and are marked.
+            </p>
+
+            <ul className="tabs dataset-tabs" role="tablist" aria-label="Dataset">
+              {datasets.map((d) => (
+                <li
+                  key={d}
+                  role="tab"
+                  tabIndex={0}
+                  aria-selected={d === activeDataset}
+                  className={`tabs__item${d === activeDataset ? " tabs__item--active" : ""}`}
+                  onClick={() => setDataset(d)}
+                  onKeyDown={(e) => e.key === "Enter" && setDataset(d)}
+                >
+                  {d}
+                  {normalize.isDemoDataset(d) && <span className="badge badge--demo">demo</span>}
+                  {data?.registry.loaded && !data.registry.datasets.has(d) && <span className="badge badge--unregistered">unregistered</span>}
+                </li>
+              ))}
+            </ul>
+
+            <div className="filters">
+              <label className="field">
+                <span className="field__label">Metric</span>
+                <select value={metric} onChange={(e) => setMetric(e.target.value)}>
+                  {[...new Set([...(catalog.get(weighting) ?? []), metric])].map((m) => (
+                    <option key={m} value={m}>
+                      {m} {leaderboard.higherIsBetter(m) ? "↑" : "↓"}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="field">
+                <span className="field__label">Weighting</span>
+                <select value={weighting} onChange={(e) => setWeighting(e.target.value)}>
+                  {[...new Set([...catalog.keys(), weighting])].map((w) => (
+                    <option key={w} value={w}>
+                      {w}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <div className="field">
+                <span className="field__label">Results</span>
+                <ul className="pills">
+                  {ALL_SOURCES.map((s) => (
+                    <li
+                      key={s}
+                      className={`pills__item${sources.has(s) ? " pills__item--active" : ""}`}
+                      title={SOURCE_HELP[s]}
+                      role="checkbox"
+                      aria-checked={sources.has(s)}
+                      tabIndex={0}
+                      onClick={() => toggleSource(s)}
+                      onKeyDown={(e) => e.key === "Enter" && toggleSource(s)}
+                    >
+                      {s} ({counts(s)})
+                    </li>
+                  ))}
+                </ul>
+              </div>
+              <div className="field field--end">
+                <DropZone
+                  onAdd={(files) => {
+                    const next = [...dropped.filter((d) => !files.some((f) => f.name === d.name)), ...files];
+                    localStorage.setItem("meds-dev:dropped", JSON.stringify(next));
+                    setDropped(next);
+                  }}
+                />
+              </div>
+            </div>
+
+            {!data ? (
+              <p className="muted">Loading…</p>
+            ) : datasetRows.length === 0 ? (
+              <div className="alert alert--info">No results for the selected sources. The navbar status dot and the debug panel (d) say what loaded.</div>
+            ) : (
+              <>
+                <Leaderboard matrix={matrix} metric={metric} weighting={weighting} colors={colors} onSelect={setSelected} />
+                <ResultsTable rows={datasetRows} weighting={weighting} metric={metric} colors={colors} onSelect={setSelected} />
+              </>
+            )}
+          </main>
+        )}
+
+        {page === "papers" && (
+          <main className="container margin-vert--lg">
+            <h1>Benchmarks &amp; papers</h1>
+            <p>
+              Published benchmarks whose tasks MEDS-DEV covers, the papers its tasks come from, and the papers behind its
+              models and datasets.
+            </p>
+            {data ? (
+              <PapersView curated={CURATED.curated} registry={data.registry} rows={data.rows} repo={cfg.repo} />
+            ) : (
+              <p className="muted">Loading…</p>
+            )}
+          </main>
+        )}
+      </div>
 
       {selected && <ResultDrawer row={selected} repo={cfg.repo} onClose={() => setSelected(null)} />}
 
-      <footer className="footer">
-        Data: <code>{cfg.repo}</code> branch <code>{cfg.webRef}</code> · loaded {data ? new Date(data.loadedAt).toLocaleTimeString() : "…"} ·
-        build <code>{__BUILD_INFO__.sha.slice(0, 7)}</code> · press <kbd>d</kbd> for debug
-      </footer>
+      <Footer repo={cfg.repo} webRef={cfg.webRef} loadedAt={data?.loadedAt} onOpenDebug={() => setDebugOpen(true)} />
     </div>
   );
 }

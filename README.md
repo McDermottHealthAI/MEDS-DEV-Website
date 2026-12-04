@@ -5,6 +5,14 @@ including results submitted from [Ask-MEDS](https://github.com/McDermottHealthAI
 Vite + React + TypeScript site in [`web/`](web/), deployed to GitHub Pages. It reads MEDS-DEV's published data
 in the browser, so new results appear without rebuilding the site.
 
+It looks like the [MEDS website](https://medical-event-data-standard.github.io): it uses the same CSS framework
+(Infima, which Docusaurus is built on), the same colors and the MEDS logo. It has three pages:
+
+- **Overview** (the landing page): counts of datasets, tasks, models and results, and a grid of every task
+    against every dataset showing which models have results there.
+- **Leaderboard** (`?view=leaderboard`): tasks × models for one dataset and metric, plus every result.
+- **Benchmarks & papers** (`?view=papers`): see [below](#benchmarks--papers-tab).
+
 ## How results get here
 
 ````text
@@ -54,9 +62,10 @@ npm run build # typecheck + production build into web/dist
 
 ## Debugging
 
-- **Status bar.** Each data source has a pill showing its state (✓ ok, ⚠ loaded with warnings, ✕ failed), its
-    row count and its load time. A failing source never blocks the others.
-- **Debug panel.** Press `d` or click *Debug*. It shows:
+- **Data status.** The dot in the navbar is green when every source loaded, amber with warnings and red when a
+    source failed; hover it for a per-source summary. A failing source never blocks the others.
+- **Debug panel.** Press `d`, click the data status, or use the link in the footer. It has *Reload data* and
+    shows:
     - the exact URL each source was loaded from, plus any errors and warnings;
     - submission issues that could not be read, and why;
     - rows with validation problems, and names MEDS-DEV does not register;
@@ -68,7 +77,7 @@ npm run build # typecheck + production build into web/dist
     current matrix and `reload()`. The pure helpers are under `__MEDS_DEV__.normalize` and
     `__MEDS_DEV__.leaderboard`. Source maps ship with the build.
 - **GitHub API rate limit.** Pending submissions come from the unauthenticated GitHub API (60 requests/hour
-    per IP). Responses are cached for 5 minutes in sessionStorage; the pill then says *cached*. *Reload data*
+    per IP). Responses are cached for 5 minutes in sessionStorage; the debug panel then says *cached*. *Reload data*
     refetches. A rate-limit error names the time it resets.
 - **URL parameters.** These point the page at other data. The view state (dataset, metric, weighting, sources)
     is also kept in the URL, so a link reproduces exactly what you see.
@@ -80,7 +89,7 @@ npm run build # typecheck + production build into web/dist
 | `?repo=<owner/name>` | read from a fork of MEDS-DEV                                               |
 | `?results=<url>`     | load `all_results.json` from any URL                                       |
 | `?issues=<url>`      | load the pending-issue list from any URL                                   |
-| `?view=papers`       | open the Benchmarks & papers tab                                           |
+| `?view=leaderboard`  | open the Leaderboard page (`?view=papers`: Benchmarks & papers)            |
 | `?pending=0`         | skip the GitHub API (unauthenticated limit: 60 requests/hour per IP)       |
 | `?debug=1`           | open the debug panel on load                                               |
 
@@ -91,7 +100,7 @@ npm run build # typecheck + production build into web/dist
 
 ## Benchmarks & papers tab
 
-A second tab (`?view=papers`) shows which published benchmarks MEDS-DEV covers and where its tasks, models
+The Benchmarks & papers page (`?view=papers`) shows which published benchmarks MEDS-DEV covers and where its tasks, models
 and datasets come from:
 
 - **Benchmark suites** (EHRSHOT, INSPECT, FoMoH): each paper's tasks, with their definitions from the paper
@@ -121,11 +130,12 @@ web/
     │   ├── normalize.ts    raw JSON → ResultRow (validation, Ask-MEDS/demo detection, lenient NaN parsing)
     │   ├── sources.ts      loading accepted / pending / local / entity registry
     │   ├── leaderboard.ts  model × task matrix, per-task ranks, mean rank
+    │   ├── overview.ts     landing page: task × dataset coverage, model colors
     │   ├── papers.ts       BibTeX reader, entity papers, benchmarks.yaml parsing and checks
     │   ├── fixtures.ts     offline data for ?data=fixtures and tests
     │   └── data.test.ts
     ├── content/            benchmarks.yaml (curated benchmark → MEDS-DEV task mapping)
-    ├── components/         Leaderboard (heatmap), PapersView, ResultsTable, ResultDrawer, DebugPanel, StatusBar, DropZone
+    ├── components/         Layout (navbar, footer), HomePage, Leaderboard, PapersView, ResultsTable, ResultDrawer, DebugPanel, DropZone
     └── App.tsx
 ```
 
@@ -143,7 +153,7 @@ pull request. On `main` it also deploys `web/dist` to GitHub Pages. One-time set
 - Until 2026-12-04, `_web/results/all_results.json` held bare `NaN` values (not valid JSON) in 19 of its 32
     results, written before MEDS-DEV sanitized them. Re-running MEDS-DEV's *Aggregate Benchmark Results*
     workflow rebuilt it as strict JSON. The site still parses leniently (`NaN`/`Infinity` → `null`, as MEDS-DEV
-    does) and shows a warning on the *Accepted results* pill if bad values ever come back.
+    does) and shows a warning (amber data status, details in the debug panel) if bad values ever come back.
 - Three accepted results use the task `readmission/general_hospital/30d`, which is no longer in MEDS-DEV's task
     registry. They are shown with an `unregistered task` badge.
 

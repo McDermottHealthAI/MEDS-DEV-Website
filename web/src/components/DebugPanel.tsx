@@ -24,6 +24,8 @@ export function DebugPanel({
   data,
   dropped,
   contentProblems,
+  loading,
+  onReload,
   onClearDropped,
   onClose,
   onSelect,
@@ -33,6 +35,8 @@ export function DebugPanel({
   dropped: DroppedFile[];
   /** Problems in src/content/benchmarks.yaml (parse errors, unknown MEDS-DEV names). */
   contentProblems: string[];
+  loading: boolean;
+  onReload: () => void;
   onClearDropped: () => void;
   onClose: () => void;
   onSelect: (r: ResultRow) => void;
@@ -58,10 +62,15 @@ export function DebugPanel({
       <div className="card-head">
         <h2>Debug</h2>
         <div className="header-actions">
-          <button onClick={() => void navigator.clipboard.writeText(JSON.stringify(diagnostics, null, 2))}>
+          <button className="button button--sm button--primary" onClick={onReload} disabled={loading} title="Refetch every source, bypassing the GitHub API cache">
+            {loading ? "Loading…" : "Reload data"}
+          </button>
+          <button className="button button--sm button--secondary" onClick={() => void navigator.clipboard.writeText(JSON.stringify(diagnostics, null, 2))}>
             Copy diagnostics
           </button>
-          <button onClick={onClose}>Close</button>
+          <button className="button button--sm button--secondary" onClick={onClose}>
+            Close
+          </button>
         </div>
       </div>
       <p className="muted">

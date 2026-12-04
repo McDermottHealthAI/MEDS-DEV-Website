@@ -72,7 +72,11 @@ export function DropZone({ onAdd }: { onAdd: (files: DroppedFile[]) => void }) {
 
   return (
     <>
-      <button onClick={() => input.current?.click()} title="Preview result JSON files (e.g. from Ask-MEDS) as local results">
+      <button
+        className="button button--outline button--secondary button--sm drop-button"
+        onClick={() => input.current?.click()}
+        title="Preview result JSON files (e.g. from Ask-MEDS) as local results; or drag them onto the page"
+      >
         Add local result…
       </button>
       <input
