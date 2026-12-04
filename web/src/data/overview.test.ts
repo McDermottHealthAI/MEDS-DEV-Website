@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { resolveConfig } from "./config";
 import { fixtureFetcher } from "./fixtures";
-import { MODEL_SLOTS, buildOverview, modelColors } from "./overview";
+import { MODEL_SLOTS, buildOverview, formatCount, modelColors } from "./overview";
 import { loadAll } from "./sources";
 
 const load = async () => {
@@ -38,6 +38,14 @@ describe("buildOverview", () => {
     expect(o.totals.coveredPairs).toBe(3);
     expect(o.totals.supportedPairs).toBeGreaterThan(o.totals.coveredPairs);
   });
+
+  it("counts model × task × dataset combinations: benchmarked, and possible for registered models", async () => {
+    const { registry, rows } = await load();
+    const o = buildOverview(registry, rows);
+    const triples = new Set(rows.filter((r) => r.source === "accepted" && !r.isDemo).map((r) => `${r.model}|${r.task}|${r.dataset}`));
+    expect(o.totals.coveredTriples).toBe(triples.size);
+    expect(o.totals.supportedTriples).toBe(o.totals.supportedPairs * o.models.filter((m) => m.registered).length);
+  });
 });
 
 describe("modelColors", () => {
@@ -52,5 +60,13 @@ describe("modelColors", () => {
       ["b", MODEL_SLOTS[1]],
       ["zeta", MODEL_SLOTS[2]],
     ]);
+  });
+});
+
+describe("formatCount", () => {
+  it("adds thousand separators", () => {
+    expect(formatCount(20678)).toBe("20,678");
+    expect(formatCount(1234567)).toBe("1,234,567");
+    expect(formatCount(32)).toBe("32");
   });
 });

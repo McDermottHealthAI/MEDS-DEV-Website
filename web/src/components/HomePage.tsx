@@ -1,6 +1,6 @@
 import { Fragment, useMemo, useState } from "react";
 import { newResultIssueUrl } from "../data/config";
-import { buildOverview, type CoverageCell, type Overview } from "../data/overview";
+import { buildOverview, formatCount, type CoverageCell, type Overview } from "../data/overview";
 import type { Registry, ResultRow } from "../data/types";
 import { ASK_MEDS } from "../content/links";
 import { AskMedsLink } from "./AskMedsLink";
@@ -20,7 +20,7 @@ function shortTask(name: string): string {
 function Stat({ value, label, sub }: { value: number | string; label: string; sub?: string }) {
   return (
     <div className="col stat">
-      <div className="stat__value">{value}</div>
+      <div className="stat__value">{typeof value === "number" ? formatCount(value) : value}</div>
       <div className="stat__label">{label}</div>
       {sub && <div className="stat__sub">{sub}</div>}
     </div>
@@ -171,15 +171,24 @@ export function HomePage({
         <section className="stats-band">
           <div className="container">
             <div className="row">
-              <Stat value={registered.datasets} label="Datasets" sub={`${withResults(o.datasets)} with results`} />
-              <Stat value={registered.tasks} label="Tasks" sub={`${withResults(o.tasks.filter((t) => t.registered))} with results`} />
-              <Stat value={registered.models} label="Models" sub={`${withResults(o.models)} with results`} />
+              <Stat value={registered.datasets} label="Datasets" sub={`${formatCount(withResults(o.datasets))} with results`} />
+              <Stat value={registered.tasks} label="Tasks" sub={`${formatCount(withResults(o.tasks.filter((t) => t.registered)))} with results`} />
+              <Stat value={registered.models} label="Models" sub={`${formatCount(withResults(o.models))} with results`} />
               <Stat
                 value={o.totals.accepted}
                 label="Accepted results"
-                sub={unaccepted ? `+ ${o.totals.pending} pending, ${o.totals.local} local` : "from submitted issues"}
+                sub={unaccepted ? `+ ${formatCount(o.totals.pending)} pending, ${formatCount(o.totals.local)} local` : "from submitted issues"}
               />
-              <Stat value={`${o.totals.coveredPairs}/${o.totals.supportedPairs}`} label="Task × dataset pairs" sub="benchmarked / supported" />
+              <Stat
+                value={`${formatCount(o.totals.coveredPairs)}/${formatCount(o.totals.supportedPairs)}`}
+                label="Task × dataset pairs"
+                sub="benchmarked / supported"
+              />
+              <Stat
+                value={`${formatCount(o.totals.coveredTriples)}/${formatCount(o.totals.supportedTriples)}`}
+                label="Model × task × dataset"
+                sub="benchmarked / possible"
+              />
             </div>
           </div>
         </section>
