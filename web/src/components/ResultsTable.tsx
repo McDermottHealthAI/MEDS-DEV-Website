@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { metricValue } from "../data/leaderboard";
 import type { ResultRow } from "../data/types";
 import { RowBadges, fmt } from "./Badges";
+import { ModelPill } from "./ModelPill";
 
 type Col = "issue" | "task" | "model" | "value" | "version" | "timestamp";
 
@@ -10,11 +11,13 @@ export function ResultsTable({
   rows,
   weighting,
   metric,
+  colors,
   onSelect,
 }: {
   rows: ResultRow[];
   weighting: string;
   metric: string;
+  colors: Map<string, string>;
   onSelect: (row: ResultRow) => void;
 }) {
   const [sort, setSort] = useState<{ col: Col; desc: boolean }>({ col: "timestamp", desc: true });
@@ -74,7 +77,7 @@ export function ResultsTable({
                   <code>{r.task}</code>
                 </td>
                 <td>
-                  <code>{r.model}</code>
+                  <ModelPill name={r.model} color={colors.get(r.model)} />
                 </td>
                 <td className="num">{fmt(metricValue(r, weighting, metric), 4)}</td>
                 <td>

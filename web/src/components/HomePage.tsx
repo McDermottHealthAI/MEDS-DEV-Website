@@ -1,0 +1,312 @@
+import { Fragment, useMemo, useState } from "react";
+import { newResultIssueUrl } from "../data/config";
+import { buildOverview, type CoverageCell, type Overview } from "../data/overview";
+import type { Registry, ResultRow } from "../data/types";
+import { DOCS } from "./Layout";
+import { ModelPill } from "./ModelPill";
+
+const prettyCategory = (c: string) => c.replace(/_/g, " ");
+/** `abnormal_lab/cbc/anemia/first_24h` -> `cbc → anemia (first_24h)` within its category. */
+function shortTask(name: string): string {
+  const parts = name.split("/").slice(1);
+  if (!parts.length) return name;
+  const last = parts.at(-1) as string;
+  const body = parts.length > 1 ? parts.slice(0, -1).join(" → ") : last;
+  return parts.length > 1 ? `${body.replace(/_/g, " ")} (${last.replace(/_/g, " ")})` : body.replace(/_/g, " ");
+}
+
+function Stat({ value, label, sub }: { value: number | string; label: string; sub?: string }) {
+  return (
+    <div className="col stat">
+      <div className="stat__value">{value}</div>
+      <div className="stat__label">{label}</div>
+      {sub && <div className="stat__sub">{sub}</div>}
+    </div>
+  );
+}
+
+interface Hover {
+  x: number;
+  y: number;
+  task: string;
+  dataset: string;
+  cell: CoverageCell;
+}
+
+function CoverageGrid({
+  o,
+  colors,
+  onOpen,
+}: {
+  o: Overview;
+  colors: Map<string, string>;
+  onOpen: (dataset: string) => void;
+}) {
+  const [hover, setHover] = useState<Hover | null>(null);
+  const categories = [...new Set(o.tasks.map((t) => t.category))];
+  return (
+    <div className="coverage">
+      <div className="table-scroll">
+        <table className="coverage__table">
+          <thead>
+            <tr>
+              <th className="coverage__corner">Task \ Dataset</th>
+              {o.datasets.map((d) => (
+                <th key={d.name} className="coverage__dataset" title={d.description ?? d.name}>
+                  <span>{d.name}</span>
+                  {!d.registered && <span className="badge badge--unregistered">unregistered</span>}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {categories.map((cat) => (
+              <Fragment key={cat}>
+                <tr className="group-row">
+                  <th colSpan={o.datasets.length + 1}>{prettyCategory(cat)}</th>
+                </tr>
+                {o.tasks
+                  .filter((t) => t.category === cat)
+                  .map((t) => (
+                    <tr key={t.name}>
+                      <th className="coverage__task" scope="row" title={t.name}>
+                        {shortTask(t.name)}
+                        {!t.registered && (
+                          <span className="badge badge--unregistered" title="Not in MEDS-DEV's current task registry">
+                            removed
+                          </span>
+                        )}
+                      </th>
+                      {o.datasets.map((d) => {
+                        const c = o.cell(t.name, d.name);
+                        const state = c.accepted ? "covered" : c.supported ? "supported" : "none";
+                        return (
+                          <td
+                            key={d.name}
+                            className={`coverage__cell coverage__cell--${state}`}
+                            onMouseMove={(e) => (state === "none" && !c.unaccepted ? setHover(null) : setHover({ x: e.clientX, y: e.clientY, task: t.name, dataset: d.name, cell: c }))}
+                            onMouseLeave={() => setHover(null)}
+                            onClick={() => (c.accepted || c.unaccepted) && onOpen(d.name)}
+                          >
+                            {c.models.map((m) => (
+                              <span key={m} className="model-dot" style={{ background: colors.get(m) }} aria-label={m} />
+                            ))}
+                            {state === "supported" && <span className="coverage__open" aria-label="supported, no results yet" />}
+                            {c.unaccepted > 0 && <span className="coverage__pending">+{c.unaccepted}</span>}
+                          </td>
+                        );
+                      })}
+                    </tr>
+                  ))}
+              </Fragment>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {hover && (
+        <div className="tooltip" style={{ left: hover.x + 14, top: hover.y + 14 }} role="tooltip">
+          <div className="tt-title">
+            {hover.task} on {hover.dataset}
+          </div>
+          {hover.cell.models.length ? (
+            <div>
+              {hover.cell.accepted} accepted result{hover.cell.accepted === 1 ? "" : "s"}: {hover.cell.models.join(", ")}
+            </div>
+          ) : (
+            <div>{hover.cell.supported ? "Supported, no results yet" : "Not a supported dataset for this task"}</div>
+          )}
+          {hover.cell.unaccepted > 0 && <div>{hover.cell.unaccepted} pending or local (not yet accepted)</div>}
+          {(hover.cell.accepted > 0 || hover.cell.unaccepted > 0) && <div className="muted">Click to open the leaderboard</div>}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** The landing page: what MEDS-DEV covers, and what has been benchmarked so far. */
+export function HomePage({
+  registry,
+  rows,
+  repo,
+  colors,
+  onNavigate,
+}: {
+  registry: Registry;
+  rows: ResultRow[];
+  repo: string;
+  colors: Map<string, string>;
+  onNavigate: (page: "leaderboard" | "papers", dataset?: string) => void;
+}) {
+  const o = useMemo(() => buildOverview(registry, rows), [registry, rows]);
+  const registered = {
+    datasets: o.datasets.filter((d) => d.registered).length,
+    tasks: o.tasks.filter((t) => t.registered).length,
+    models: o.models.filter((m) => m.registered).length,
+  };
+  const withResults = (xs: { results: number }[]) => xs.filter((x) => x.results > 0).length;
+  const unaccepted = o.totals.pending + o.totals.local;
+
+  return (
+    <>
+      <header className="hero hero--primary hero-banner">
+        <div className="container">
+          <h1 className="hero__title">MEDS-DEV</h1>
+          <p className="hero__subtitle">
+            A decentralized, extensible benchmark for reproducible and comparable machine learning on health data in MEDS
+          </p>
+          <div className="hero-buttons">
+            <button className="button button--secondary button--lg" onClick={() => onNavigate("leaderboard")}>
+              View the leaderboard
+            </button>
+            <a className="button button--secondary button--lg" href={newResultIssueUrl(repo)} target="_blank" rel="noreferrer">
+              Submit a result
+            </a>
+          </div>
+        </div>
+      </header>
+
+      <main>
+        <section className="stats-band">
+          <div className="container">
+            <div className="row">
+              <Stat value={registered.datasets} label="Datasets" sub={`${withResults(o.datasets)} with results`} />
+              <Stat value={registered.tasks} label="Tasks" sub={`${withResults(o.tasks.filter((t) => t.registered))} with results`} />
+              <Stat value={registered.models} label="Models" sub={`${withResults(o.models)} with results`} />
+              <Stat
+                value={o.totals.accepted}
+                label="Accepted results"
+                sub={unaccepted ? `+ ${o.totals.pending} pending, ${o.totals.local} local` : "from submitted issues"}
+              />
+              <Stat value={`${o.totals.coveredPairs}/${o.totals.supportedPairs}`} label="Task × dataset pairs" sub="benchmarked / supported" />
+            </div>
+          </div>
+        </section>
+
+        <section className="container margin-vert--xl">
+          <div className="section-head">
+            <div>
+              <h2>What has been benchmarked</h2>
+              <p>
+                Every MEDS-DEV task (rows) on every dataset (columns). A dot is a model with an accepted result; an open
+                circle means the task supports the dataset but nobody has submitted a result yet.
+              </p>
+            </div>
+            <div className="coverage-legend">
+              {o.models.map((m) => (
+                <ModelPill key={m.name} name={m.name} color={colors.get(m.name)} />
+              ))}
+              <span className="legend-item">
+                <span className="coverage__open" /> supported, no results
+              </span>
+              <span className="legend-item">
+                <span className="coverage__pending">+1</span> pending or local
+              </span>
+            </div>
+          </div>
+          {registry.loaded ? (
+            <CoverageGrid o={o} colors={colors} onOpen={(d) => onNavigate("leaderboard", d)} />
+          ) : (
+            <div className="alert alert--warning">MEDS-DEV's entity registry did not load; open the debug panel (d).</div>
+          )}
+        </section>
+
+        <section className="container margin-vert--xl">
+          <div className="row">
+            <div className="col col--4">
+              <h3>
+                <a href={`${DOCS}/datasets`} target="_blank" rel="noreferrer">
+                  Datasets
+                </a>
+              </h3>
+              <ul className="entity-list">
+                {o.datasets
+                  .filter((d) => d.registered)
+                  .map((d) => (
+                    <li key={d.name} title={d.description}>
+                      <strong>{d.name}</strong>{" "}
+                      <span className="muted">
+                        · {d.supportedTasks} task{d.supportedTasks === 1 ? "" : "s"}
+                        {d.results ? ` · ${d.results} results` : ""}
+                      </span>
+                      {d.accessPolicy && <span className="badge badge--policy">{d.accessPolicy.replace(/_/g, " ")}</span>}
+                    </li>
+                  ))}
+              </ul>
+            </div>
+            <div className="col col--4">
+              <h3>
+                <a href={`${DOCS}/tasks`} target="_blank" rel="noreferrer">
+                  Tasks
+                </a>
+              </h3>
+              <ul className="entity-list">
+                {[...new Set(o.tasks.filter((t) => t.registered).map((t) => t.category))].map((cat) => (
+                  <Fragment key={cat}>
+                    <li className="entity-group">{prettyCategory(cat)}</li>
+                    {o.tasks
+                      .filter((t) => t.registered && t.category === cat)
+                      .map((t) => (
+                        <li key={t.name} title={`${t.name}\n\n${t.description ?? ""}`}>
+                          {shortTask(t.name)}{" "}
+                          <span className="muted">
+                            · {t.supportedDatasets.length} datasets{t.results ? ` · ${t.results} results` : ""}
+                          </span>
+                        </li>
+                      ))}
+                  </Fragment>
+                ))}
+              </ul>
+              <p>
+                <button className="button button--link padding-horiz--none" onClick={() => onNavigate("papers")}>
+                  Which published benchmarks do these cover? →
+                </button>
+              </p>
+            </div>
+            <div className="col col--4">
+              <h3>
+                <a href={`${DOCS}/models`} target="_blank" rel="noreferrer">
+                  Models
+                </a>
+              </h3>
+              <ul className="entity-list">
+                {o.models.map((m) => (
+                  <li key={m.name}>
+                    <ModelPill name={m.name} color={colors.get(m.name)} />{" "}
+                    <span className="muted">
+                      {m.results} result{m.results === 1 ? "" : "s"}
+                      {!m.registered && " · not registered in MEDS-DEV"}
+                    </span>
+                    {m.description && <div className="entity-desc">{m.description.split(/(?<=\.)\s/)[0]}</div>}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </div>
+        </section>
+
+        <section className="container margin-bottom--xl">
+          <div className="featured">
+            <div className="featured__eyebrow">From Ask-MEDS to the leaderboard</div>
+            <h2>Submit a result in three steps</h2>
+            <ol className="steps">
+              <li>
+                <strong>Run</strong> a MEDS-DEV task on your MEDS dataset, e.g. with Ask-MEDS's <em>Bring an ACES config</em>.
+              </li>
+              <li>
+                <strong>Submit</strong> with <em>Submit to the MEDS-DEV leaderboard</em> (or the issue form): it opens a
+                prefilled <em>Benchmark Result Submission</em> issue on MEDS-DEV.
+              </li>
+              <li>
+                <strong>Appear here</strong> as <em>pending</em> right away, and as an accepted result once MEDS-DEV's
+                workflow has validated it.
+              </li>
+            </ol>
+            <a className="button button--primary button--lg" href={newResultIssueUrl(repo)} target="_blank" rel="noreferrer">
+              Open the submission form
+            </a>
+          </div>
+        </section>
+      </main>
+    </>
+  );
+}

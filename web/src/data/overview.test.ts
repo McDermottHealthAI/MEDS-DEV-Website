@@ -1,0 +1,56 @@
+import { describe, expect, it } from "vitest";
+import { resolveConfig } from "./config";
+import { fixtureFetcher } from "./fixtures";
+import { MODEL_SLOTS, buildOverview, modelColors } from "./overview";
+import { loadAll } from "./sources";
+
+const load = async () => {
+  const cfg = resolveConfig("");
+  return loadAll(cfg, { fetcher: fixtureFetcher(cfg), dropped: [], devServer: true });
+};
+
+describe("buildOverview", () => {
+  it("counts registered entities and accepted results, and keeps names only seen in results", async () => {
+    const { registry, rows } = await load();
+    const o = buildOverview(registry, rows);
+    expect(o.datasets.filter((d) => d.registered)).toHaveLength(14);
+    expect(o.tasks.filter((t) => t.registered)).toHaveLength(8);
+    expect(o.models.filter((m) => m.registered).map((m) => m.name)).toEqual(["cehrbert", "genhpf", "meds_tab/tiny", "random_predictor"]);
+    // The removed readmission task still has accepted results, so it is listed, flagged.
+    expect(o.tasks.find((t) => t.name === "readmission/general_hospital/30d")).toMatchObject({ registered: false, results: 3 });
+    // MIMIC-IV has every accepted fixture result, so it leads the columns.
+    expect(o.datasets[0]).toMatchObject({ name: "MIMIC-IV", results: 10 });
+    expect(o.totals).toMatchObject({ accepted: 10, pending: 3, local: 1 });
+  });
+
+  it("knows per task and dataset whether the task is supported, and which models have results", async () => {
+    const { registry, rows } = await load();
+    const o = buildOverview(registry, rows);
+    expect(o.cell("mortality/in_icu/first_24h", "MIMIC-IV")).toEqual({
+      supported: true,
+      models: ["cehrbert", "genhpf", "meds_tab/tiny"],
+      accepted: 3,
+      // The synthetic pending Ask-MEDS result on MIMIC-IV.
+      unaccepted: 1,
+    });
+    expect(o.cell("mortality/in_icu/first_24h", "AUMCdb")).toMatchObject({ supported: true, models: [] });
+    expect(o.cell("mortality/in_icu/first_24h", "eICU")).toMatchObject({ supported: false, models: [] });
+    expect(o.totals.coveredPairs).toBe(3);
+    expect(o.totals.supportedPairs).toBeGreaterThan(o.totals.coveredPairs);
+  });
+});
+
+describe("modelColors", () => {
+  it("gives registered models the first slots, in name order, and is stable under filtering", () => {
+    const all = modelColors([
+      { name: "zeta", registered: false },
+      { name: "b", registered: true },
+      { name: "a", registered: true },
+    ]);
+    expect([...all]).toEqual([
+      ["a", MODEL_SLOTS[0]],
+      ["b", MODEL_SLOTS[1]],
+      ["zeta", MODEL_SLOTS[2]],
+    ]);
+  });
+});

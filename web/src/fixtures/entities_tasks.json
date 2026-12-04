@@ -22,7 +22,16 @@
       "entity": {
         "metadata": {
           "description": "This task predicts whether the patient will have elevated _creatinine_ values within the next 24 hours, given the first 24 hours of their admission to the _hospital_. To be included, 1) patients must have at least one measurement for _creatinine_ within the next 24 hours after their admission to the hospital, 2) patients must not have shown elevated _creatinine_ values previously, and 3) their length of stay in the hospital must be at least 48 hours.",
-          "links": []
+          "links": [],
+          "supported_datasets": [
+            "ALOTT",
+            "CDSL",
+            "HIRID",
+            "MIMIC-IV",
+            "SICdb",
+            "Zigong",
+            "eICU"
+          ]
         }
       }
     }
@@ -35,7 +44,16 @@
       "entity": {
         "metadata": {
           "description": "This task predicts whether the patient will have low _sodium_ values (hyponatremia) within the next 24 hours, given the first 24 hours of their admission to the _hospital_. To be included, 1) patients must have at least one measurement for _sodium_ within the next 24 hours after their admission to the hospital, 2) patients must not have shown low _sodium_ values previously, and 3) their length of stay in the hospital must be at least 48 hours.",
-          "links": []
+          "links": [],
+          "supported_datasets": [
+            "ALOTT",
+            "CDSL",
+            "HIRID",
+            "MIMIC-IV",
+            "SICdb",
+            "Zigong",
+            "eICU"
+          ]
         }
       }
     }
@@ -48,7 +66,16 @@
       "entity": {
         "metadata": {
           "description": "This task predicts whether the patient will have low _bicarbonate_ values (metabolic acidosis) within the next 24 hours, given the first 24 hours of their admission to the hospital. To be included, 1) patients must have at least one measurement for _bicarbonate_ within the next 24 hours after their admission to the hospital, 2) patients must not have shown low _bicarbonate_ values previously, and 3) their length of stay in the hospital must be at least 48 hours.",
-          "links": []
+          "links": [],
+          "supported_datasets": [
+            "ALOTT",
+            "CDSL",
+            "HIRID",
+            "MIMIC-IV",
+            "SICdb",
+            "Zigong",
+            "eICU"
+          ]
         }
       }
     }
@@ -61,7 +88,16 @@
       "entity": {
         "metadata": {
           "description": "This task predicts whether the patient will have low _hemoglobin_ values (anemia) within the next 24 hours, given the first 24 hours of their admission to the _hospital_. To be included, 1) patients must have at least one measurement for _hemoglobin_ within the next 24 hours after their admission to the hospital, 2) patients must not have shown low _hemoglobin_ values previously, and 3) their length of stay in the hospital must be at least 48 hours.",
-          "links": []
+          "links": [],
+          "supported_datasets": [
+            "ALOTT",
+            "CDSL",
+            "HIRID",
+            "MIMIC-IV",
+            "SICdb",
+            "Zigong",
+            "eICU"
+          ]
         }
       }
     }
@@ -74,7 +110,16 @@
       "entity": {
         "metadata": {
           "description": "This task predicts whether the patient will have high _WBC_ values (leukocytosis) within the next 24 hours, given the first 24 hours of their admission to the _hospital_. To be included, 1) patients must have at least one measurement for _WBC_ within the next 24 hours after their admission to the hospital, 2) patients must not have shown high _WBC_ values previously, and 3) their length of stay in the hospital must be at least 48 hours.",
-          "links": []
+          "links": [],
+          "supported_datasets": [
+            "ALOTT",
+            "CDSL",
+            "HIRID",
+            "MIMIC-IV",
+            "SICdb",
+            "Zigong",
+            "eICU"
+          ]
         }
       }
     }
@@ -87,7 +132,16 @@
       "entity": {
         "metadata": {
           "description": "This task predicts whether the patient will have low _platelets_ values (thrombocytopenia) within the next 24 hours, given the first 24 hours of their admission to the hospital. To be included, 1) patients must have at least one measurement for _platelets_ within the next 24 hours after their admission to the hospital, 2) patients must not have shown low _platelets_ values previously, and 3) their length of stay in the hospital must be at least 48 hours.",
-          "links": []
+          "links": [],
+          "supported_datasets": [
+            "ALOTT",
+            "CDSL",
+            "HIRID",
+            "MIMIC-IV",
+            "SICdb",
+            "Zigong",
+            "eICU"
+          ]
         }
       }
     }
@@ -100,7 +154,13 @@
       "entity": {
         "metadata": {
           "description": "This task predicts whether the patient will have low _MAP_ values (hypotension) within the next 24 hours, given the first 24 hours of their admission to the hospital. To be included, 1) patients must have at least one measurement for _MAP_ within the next 24 hours after their admission to the hospital, 2) patients must not have shown low _MAP_ values previously, and 3) their length of stay in the hospital must be at least 48 hours.",
-          "links": []
+          "links": [],
+          "supported_datasets": [
+            "HIRID",
+            "MIMIC-IV",
+            "SICdb",
+            "eICU"
+          ]
         }
       }
     }
@@ -131,7 +191,16 @@
       "entity": {
         "metadata": {
           "description": "This file specifies the base configuration for the prediction of in ICU mortality, leveraging only the first 24 hours of data after ICU admission, with a 24 hour gap between the input window and the target window. Patients who die or are discharged from the ICU in the gap window are excluded. Patients who die in the same hospital stay but in a subsequent ICU stay are **not** positive labels for this task. Note that this task is in-**ICU** mortality, not in-**hospital** mortality or **30-day** mortality, which are different tasks. Note that this task is predicting the outcome for a patient's entire ICU admission, not just the first 24 hours or the subsequent 24 hours after the trigger event. Imminent mortality (on various time-scales) are different tasks.",
-          "links": []
+          "links": [],
+          "supported_datasets": [
+            "AUMCdb",
+            "CDSL",
+            "HIRID",
+            "MIMIC-IV",
+            "PICdb",
+            "SICdb",
+            "Zigong"
+          ]
         }
       }
     }
