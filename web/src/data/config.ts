@@ -1,7 +1,8 @@
 /**
  * Where the data comes from. Every URL can be overridden from the page's query string, which is the
  * main debugging lever: e.g. `?ref=my-branch`, `?results=http://localhost:8000/all_results.json`,
- * `?data=fixtures` (offline), `?pending=0` (skip the GitHub API), `?debug=1` (open the debug panel).
+ * `?data=fixtures` (offline), `?pending=0` (skip the GitHub API), `?debug=1` (open the debug panel),
+ * `?stats=<url>` (another dataset-stats snapshot), `?statslive=0` (only the snapshot, no per-file refresh).
  */
 
 export interface DataConfig {
@@ -15,6 +16,10 @@ export interface DataConfig {
   pendingUrl: string;
   /** Served by the Vite dev server from `web/local-results/` (see `localResultsPlugin.ts`). */
   localUrl: string;
+  /** The MEDS website's snapshot of the datasets' `meds_summary_stats` files (dataset pages). */
+  statsSnapshotUrl: string;
+  /** Also load the current version of each ETL's stats file (off with fixtures). */
+  statsLive: boolean;
   /** Use the bundled fixtures in `src/fixtures/` instead of the network. */
   fixtures: boolean;
   pending: boolean;
@@ -28,6 +33,9 @@ export const SUBMISSION_LABEL = "result-submission";
 export const SUBMISSION_TITLE_PREFIX = "[Result Submission]";
 
 const RAW = "https://raw.githubusercontent.com";
+/** Kept here (not imported from datasetStats.ts) so the config has no dependencies. */
+export const DEFAULT_STATS_SNAPSHOT_URL =
+  "https://raw.githubusercontent.com/Medical-Event-Data-Standard/medical-event-data-standard.github.io/main/static/data/etl_summary_stats.snapshot.json";
 
 /** Resolves the configuration from a query string such as `window.location.search`. */
 export function resolveConfig(search: string, baseUrl = "/"): DataConfig {
@@ -52,6 +60,8 @@ export function resolveConfig(search: string, baseUrl = "/"): DataConfig {
       q.get("issues") ??
       `https://api.github.com/repos/${repo}/issues?labels=${SUBMISSION_LABEL}&state=open&per_page=100`,
     localUrl: `${baseUrl}__local-results.json`,
+    statsSnapshotUrl: q.get("stats") ?? DEFAULT_STATS_SNAPSHOT_URL,
+    statsLive: q.get("data") !== "fixtures" && flag("statslive", true),
     fixtures: q.get("data") === "fixtures",
     pending: flag("pending", true),
     debug: flag("debug", false),

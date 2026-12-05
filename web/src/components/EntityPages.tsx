@@ -1,10 +1,14 @@
 import { Fragment, useMemo, useState, type ReactNode } from "react";
 import { ASK_MEDS } from "../content/links";
-import { buildOverview, categoryLabel, formatCount, groupByCategory } from "../data/overview";
+import { buildOverview, categoryLabel, formatCount, groupByCategory, plainText } from "../data/overview";
 import { ASK_MEDS_MODELS } from "../data/normalize";
 import { bibLink, entityPapers, shortAuthors, type EntityPapers } from "../data/papers";
 import { newTaskUrl } from "../data/tasks";
+import type { DataConfig } from "../data/config";
+import { datasetLinks, statsForDataset, type EtlStatsEntry } from "../data/datasetStats";
+import { formatCompact } from "../data/statsFormat";
 import type { Registry, ResultRow } from "../data/types";
+import { distribution, useDatasetStats } from "./DatasetStats";
 import { AskMedsLink } from "./AskMedsLink";
 import { DOCS } from "./Layout";
 import { ModelPill } from "./ModelPill";
@@ -15,13 +19,12 @@ type Navigate = (page: "leaderboard", dataset?: string) => void;
 /** Opens a task's own page (`?view=task&task=<name>`). */
 export type OpenTask = (task: string) => void;
 
-/** Markdown emphasis (`_x_`, `**x**`) and backticks as plain text: descriptions come from MEDS-DEV YAML. */
-export const plain = (s: string) => s.replace(/(\*\*|__|[*_`])([^*_`]+)\1/g, "$2").trim();
+export { plainText as plain };
 
 function Description({ text }: { text?: string }) {
   const [open, setOpen] = useState(false);
   if (!text) return <p className="muted">No description in MEDS-DEV yet.</p>;
-  const t = plain(text);
+  const t = plainText(text);
   if (t.length <= 320) return <p>{t}</p>;
   return (
     <p>
@@ -131,19 +134,98 @@ export function useEntities(registry: Registry, rows: ResultRow[], repo: string)
   }, [registry, rows, repo]);
 }
 
+/** The datasets side by side: size from their summary statistics, and what MEDS-DEV has on them. */
+function DatasetSizes({
+  datasets,
+  registry,
+  cfg,
+  onOpenDataset,
+}: {
+  datasets: { name: string; supportedTasks: number; results: number }[];
+  registry: Registry;
+  cfg: DataConfig;
+  onOpenDataset: (name: string) => void;
+}) {
+  const stats = useDatasetStats(cfg);
+  const entries = stats.state === "ok" ? stats.data.entries : [];
+  const rows = datasets.map((d) => {
+    const full: EtlStatsEntry | undefined = statsForDataset(entries, { name: d.name, links: datasetLinks(registry.raw?.datasets, d.name) }).full;
+    const e = distribution(full ?? ({} as EtlStatsEntry), "events");
+    return { d, c: full?.stats?.counts, median: e && !e.suppressed ? e.p50 : null };
+  });
+  rows.sort((a, b) => (b.c?.events ?? -1) - (a.c?.events ?? -1) || a.d.name.localeCompare(b.d.name));
+  const n = (v: number | null | undefined) => (v === null || v === undefined ? <span className="muted">–</span> : formatCompact(v));
+  return (
+    <section className="card dataset-sizes">
+      <div className="card-head">
+        <h2>Size</h2>
+        {stats.state === "loading" && <span className="muted small">Loading summary statistics…</span>}
+        {stats.state === "error" && <span className="muted small">Summary statistics did not load: {stats.error}</span>}
+      </div>
+      <div className="table-scroll">
+        <table className="stats-table">
+          <thead>
+            <tr>
+              <th>Dataset</th>
+              <th className="num">Subjects</th>
+              <th className="num">Events</th>
+              <th className="num">Unique codes</th>
+              <th className="num">Events per subject</th>
+              <th className="num">Tasks</th>
+              <th className="num">Results</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map(({ d, c, median }) => (
+              <tr key={d.name}>
+                <td>
+                  <a
+                    href={`?view=dataset&dataset=${encodeURIComponent(d.name)}`}
+                    onClick={(e) => {
+                      e.preventDefault();
+                      onOpenDataset(d.name);
+                    }}
+                  >
+                    {d.name}
+                  </a>
+                </td>
+                <td className="num">{n(c?.subjects)}</td>
+                <td className="num">{n(c?.events)}</td>
+                <td className="num">{n(c?.uniqueCodes)}</td>
+                <td className="num">{n(median)}</td>
+                <td className="num">{formatCount(d.supportedTasks)}</td>
+                <td className="num">{d.results ? formatCount(d.results) : <span className="muted">–</span>}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {stats.state === "ok" && (
+        <p className="muted small margin-bottom--none">
+          Events per subject is the median. From the datasets&rsquo; <code>meds_summary_stats</code> files; a dash means
+          none is published.
+        </p>
+      )}
+    </section>
+  );
+}
+
 export function DatasetsPage({
   registry,
   rows,
-  repo,
+  cfg,
   onNavigate,
   onOpenTask,
+  onOpenDataset,
 }: {
   registry: Registry;
   rows: ResultRow[];
-  repo: string;
+  cfg: DataConfig;
   onNavigate: Navigate;
   onOpenTask: OpenTask;
+  onOpenDataset: (name: string) => void;
 }) {
+  const { repo } = cfg;
   const { o, papers } = useEntities(registry, rows, repo);
   const [q, setQ] = useState("");
   const tasksFor = (d: string) => o.tasks.filter((t) => t.supportedDatasets.includes(d)).map((t) => t.name);
@@ -158,11 +240,23 @@ export function DatasetsPage({
         setQuery={setQ}
         count={o.datasets.length}
       />
+      <DatasetSizes datasets={shown} registry={registry} cfg={cfg} onOpenDataset={onOpenDataset} />
       <div className="row">
         {shown.map((d) => (
           <EntityCard
             key={d.name}
-            title={d.name}
+            title={
+              <a
+                className="heading-link"
+                href={`?view=dataset&dataset=${encodeURIComponent(d.name)}`}
+                onClick={(e) => {
+                  e.preventDefault();
+                  onOpenDataset(d.name);
+                }}
+              >
+                {d.name}
+              </a>
+            }
             badges={
               <>
                 {d.accessPolicy && <span className="badge badge--policy">{d.accessPolicy.replace(/_/g, " ")}</span>}
@@ -171,13 +265,16 @@ export function DatasetsPage({
             }
             footer={
               <>
+                <button className="button button--sm button--primary" onClick={() => onOpenDataset(d.name)}>
+                  Open dataset
+                </button>
                 {d.results > 0 && (
-                  <button className="button button--sm button--primary" onClick={() => onNavigate("leaderboard", d.name)}>
+                  <button className="button button--sm button--secondary" onClick={() => onNavigate("leaderboard", d.name)}>
                     {d.results} results on the leaderboard
                   </button>
                 )}
                 {d.registered && (
-                  <a className="button button--sm button--secondary" href={sourceUrl(repo, "dataset", d.name)} target="_blank" rel="noreferrer">
+                  <a className="button button--sm button--outline button--secondary" href={sourceUrl(repo, "dataset", d.name)} target="_blank" rel="noreferrer">
                     MEDS-DEV source
                   </a>
                 )}

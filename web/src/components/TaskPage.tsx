@@ -226,6 +226,7 @@ export function TaskPage({
   colors,
   onBack,
   onLeaderboard,
+  onOpenDataset,
 }: {
   task: string;
   registry: Registry;
@@ -234,6 +235,7 @@ export function TaskPage({
   colors: Map<string, string>;
   onBack: () => void;
   onLeaderboard: (dataset: string) => void;
+  onOpenDataset: (name: string) => void;
 }) {
   const { repo } = cfg;
   const { o, papers } = useEntities(registry, rows, repo);
@@ -297,9 +299,9 @@ export function TaskPage({
         <strong>{info.supportedDatasets.length}</strong> supported dataset{info.supportedDatasets.length === 1 ? "" : "s"}
         <span className="chips">
           {info.supportedDatasets.map((d) => (
-            <span key={d} className="chip">
+            <button key={d} className="chip chip--link" title={`${d}: open the dataset's page`} onClick={() => onOpenDataset(d)}>
               {d}
-            </span>
+            </button>
           ))}
         </span>
       </div>

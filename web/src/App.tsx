@@ -12,6 +12,7 @@ import { ResultDrawer } from "./components/ResultDrawer";
 import { ResultsTable } from "./components/ResultsTable";
 import { TaskPage } from "./components/TaskPage";
 import { StylePanel } from "./components/StylePanel";
+import { DatasetPage } from "./components/DatasetPage";
 import benchmarksYaml from "./content/benchmarks.yaml?raw";
 import { resolveConfig } from "./data/config";
 import { fixtureFetcher } from "./data/fixtures";
@@ -48,8 +49,10 @@ export function App() {
   // A task's own page (`?view=task&task=<name>`) is not a navbar tab: the Tasks tab stays highlighted.
   const [taskParam, setTaskParam] = useQueryState("task", "");
   const taskPage = viewParam === "task" && taskParam ? taskParam : null;
-  const page: Page = taskPage ? "tasks" : PAGES.some(([p]) => p === viewParam) ? (viewParam as Page) : "home";
   const [dataset, setDataset] = useQueryState("dataset", "");
+  // A dataset's own page (`?view=dataset&dataset=<name>`); the Datasets tab stays highlighted.
+  const datasetPage = viewParam === "dataset" && dataset ? dataset : null;
+  const page: Page = taskPage ? "tasks" : datasetPage ? "datasets" : PAGES.some(([p]) => p === viewParam) ? (viewParam as Page) : "home";
   const [weighting, setWeighting] = useQueryState("weighting", DEFAULT_WEIGHTING);
   const [metric, setMetric] = useQueryState("metric", DEFAULT_METRIC);
   const [sourcesParam, setSourcesParam] = useQueryState("sources", ALL_SOURCES.join(","));
@@ -106,6 +109,16 @@ export function App() {
       setView(p);
       setTaskParam("");
       if (ds) setDataset(ds);
+      window.scrollTo({ top: 0 });
+    },
+    [setView, setTaskParam, setDataset],
+  );
+  const openDataset = useCallback(
+    (name: string) => {
+      setView("dataset");
+      setTaskParam("");
+      setDataset(name);
+      setSelected(null);
       window.scrollTo({ top: 0 });
     },
     [setView, setTaskParam, setDataset],
@@ -207,14 +220,26 @@ export function App() {
         {!data && <LoadingScreen statuses={progress} error={loadError} onRetry={() => void reload(true)} />}
 
         {page === "home" && data && (
-          <HomePage registry={data.registry} rows={data.rows} repo={cfg.repo} colors={colors} onNavigate={navigate} />
+          <HomePage registry={data.registry} rows={data.rows} repo={cfg.repo} colors={colors} onNavigate={navigate} onOpenDataset={openDataset} />
         )}
 
-        {page === "datasets" && data && (
-          <DatasetsPage registry={data.registry} rows={data.rows} repo={cfg.repo} onNavigate={navigate} onOpenTask={openTask} />
+        {page === "datasets" && !datasetPage && data && (
+          <DatasetsPage registry={data.registry} rows={data.rows} cfg={cfg} onNavigate={navigate} onOpenTask={openTask} onOpenDataset={openDataset} />
         )}
         {page === "tasks" && !taskPage && data && (
           <TasksPage registry={data.registry} rows={data.rows} repo={cfg.repo} onNavigate={navigate} onOpenTask={openTask} />
+        )}
+        {datasetPage && data && (
+          <DatasetPage
+            name={datasetPage}
+            registry={data.registry}
+            rows={data.rows}
+            cfg={cfg}
+            colors={colors}
+            onBack={() => navigate("datasets")}
+            onLeaderboard={(d) => navigate("leaderboard", d)}
+            onOpenTask={openTask}
+          />
         )}
         {taskPage && data && (
           <TaskPage
@@ -225,6 +250,7 @@ export function App() {
             colors={colors}
             onBack={() => navigate("tasks")}
             onLeaderboard={(ds) => navigate("leaderboard", ds)}
+            onOpenDataset={openDataset}
           />
         )}
         {page === "models" && data && (

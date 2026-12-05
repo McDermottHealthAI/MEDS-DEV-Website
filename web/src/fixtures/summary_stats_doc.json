@@ -1,0 +1,137 @@
+{
+ "_comment": "SYNTHETIC: a made-up meds_summary_stats document (schema 3), for tests.",
+ "stats_schema_version": 3,
+ "meds_summary_stats_version": "0.1.0",
+ "extracted_at": "2026-02-01",
+ "dataset": {
+  "present": true,
+  "dataset_name": "MIMIC-IV",
+  "dataset_version": "3.1",
+  "etl_name": "MIMIC_IV_MEDS",
+  "etl_version": "0.5.0",
+  "meds_version": "0.4.1"
+ },
+ "config": {
+  "min_cell_size": 20
+ },
+ "counts": {
+  "n_subjects": 12000,
+  "n_measurements": 1200000,
+  "n_unique_codes": 6000,
+  "n_subjects_with_birth": 12000,
+  "n_subjects_with_death": 1000,
+  "n_subjects_with_static": 6000,
+  "numeric": {
+   "n_present": 300000,
+   "n_nan": 0,
+   "n_infinite": 0
+  },
+  "quality": {
+   "n_empty_code": 0,
+   "n_null_code": 0,
+   "n_null_subject_id": 0
+  }
+ },
+ "per_subject": {
+  "n_measurements": {
+   "n": 12000,
+   "mean": 110,
+   "std": 1,
+   "quantiles": {
+    "p5": 10,
+    "p25": 50,
+    "p50": 110,
+    "p75": 200,
+    "p95": 1000
+   }
+  },
+  "n_unique_codes": {
+   "n": 12000,
+   "mean": 40,
+   "std": 1,
+   "quantiles": {
+    "p5": 5,
+    "p25": 20,
+    "p50": 40,
+    "p75": 80,
+    "p95": 200
+   }
+  },
+  "span_days": {
+   "n": 12000,
+   "mean": 100,
+   "std": 1,
+   "quantiles": {
+    "p5": 1,
+    "p25": 10,
+    "p50": 100,
+    "p75": 500,
+    "p95": 2000
+   }
+  },
+  "measurements_per_day": {
+   "n": 11000,
+   "mean": 4,
+   "std": 1,
+   "quantiles": {
+    "p5": 1,
+    "p25": 2,
+    "p50": 4,
+    "p75": 8,
+    "p95": 20
+   }
+  },
+  "follow_up_days": {
+   "n": 11000,
+   "mean": 50,
+   "std": 1,
+   "quantiles": {
+    "p5": 0,
+    "p25": 5,
+    "p50": 50,
+    "p75": 400,
+    "p95": 1500
+   }
+  },
+  "age_years": {
+   "n": 11000,
+   "suppressed": true
+  }
+ },
+ "codes": {
+  "concentration": {
+   "frac_measurements_in_top_10": 0.3,
+   "frac_measurements_in_top_100": 0.6,
+   "frac_measurements_in_top_1000": 0.9,
+   "n_codes_covering_50pct": 50,
+   "n_codes_covering_90pct": 900,
+   "n_codes_covering_99pct": 5000
+  }
+ },
+ "code_metadata": {
+  "present": true,
+  "n_codes": 6100,
+  "n_with_description": 6000,
+  "n_data_codes_missing_from_metadata": 0,
+  "n_metadata_codes_absent_from_data": 100,
+  "ontology": {
+   "present": true,
+   "coverage": {
+    "frac_measurements_mapped": 0.5,
+    "frac_observed_codes_with_parents": 0.4,
+    "n_measurements_mapped": 600000
+   },
+   "by_vocabulary": {
+    "LOINC": {
+     "n_measurements": 400000,
+     "recognized": true
+    },
+    "<suppressed>": {
+     "n_vocabularies": 2,
+     "n_measurements": 1000
+    }
+   },
+   "n_codes_in_multiple_vocabularies": 5
+  }
+ }
+}

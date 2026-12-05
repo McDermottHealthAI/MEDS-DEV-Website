@@ -8,6 +8,7 @@ import allResultsText from "../fixtures/all_results.json?raw";
 import datasets from "../fixtures/entities_datasets.json";
 import models from "../fixtures/entities_models.json";
 import tasks from "../fixtures/entities_tasks.json";
+import statsSnapshot from "../fixtures/etl_summary_stats.snapshot.json";
 import issues from "../fixtures/issues.json";
 import localResult from "../fixtures/local_result.json";
 import taskConfig from "../fixtures/task_config.yaml?raw";
@@ -27,6 +28,7 @@ export function fixtureFetcher(cfg: DataConfig, delayMs = 0): Fetcher {
     [cfg.entitiesUrls.models]: models,
     [cfg.pendingUrl]: issues,
     [cfg.localUrl]: { files: [{ name: "fixture_ask_meds_result.json", data: localResult }] },
+    [cfg.statsSnapshotUrl]: statsSnapshot,
   };
   return async (url, note) => {
     if (delayMs) await new Promise((r) => setTimeout(r, delayMs));
