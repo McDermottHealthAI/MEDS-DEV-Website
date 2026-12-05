@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type ReactNode, type SyntheticEvent } from "react";
+import { useEffect, useMemo, useState, type SyntheticEvent } from "react";
 import { ASK_MEDS } from "../content/links";
 import { newResultIssueUrl, type DataConfig } from "../data/config";
 import { fixtureFigureUrl, fixtureTextFetcher } from "../data/fixtures";
@@ -18,6 +18,8 @@ import {
 } from "../data/tasks";
 import type { Registry, ResultRow } from "../data/types";
 import { AskMedsLink } from "./AskMedsLink";
+import { EditLink, ViewLink } from "./FileLinks";
+import { ReadmeDetails } from "./Markdown";
 import { Refs, plain, taskLabel, useEntities } from "./EntityPages";
 import { ModelPill } from "./ModelPill";
 
@@ -48,28 +50,6 @@ function useText(fetchText: TextFetcher, url: string, enabled: boolean): Loaded 
 function useOpened(): [boolean, (e: SyntheticEvent<HTMLDetailsElement>) => void] {
   const [opened, setOpened] = useState(false);
   return [opened, (e) => e.currentTarget.open && setOpened(true)];
-}
-
-function EditLink({ file, children = "Edit on GitHub" }: { file: RepoFile; children?: ReactNode }) {
-  return (
-    <a
-      className="button button--sm button--outline button--primary"
-      href={file.edit}
-      target="_blank"
-      rel="noreferrer"
-      title={`Opens ${file.path} in GitHub's editor. Without write access, GitHub forks MEDS-DEV and opens a pull request with your change.`}
-    >
-      {children}
-    </a>
-  );
-}
-
-function ViewLink({ file }: { file: RepoFile }) {
-  return (
-    <a className="button button--sm button--secondary" href={file.blob} target="_blank" rel="noreferrer">
-      View on GitHub
-    </a>
-  );
 }
 
 /** Monospace text with line numbers. */
@@ -403,18 +383,7 @@ export function TaskPage({
           <p className="muted">This task is no longer in MEDS-DEV, so it has no config on main.</p>
         )}
         {readmes.map((r) => (
-          <details key={r.folder} className="disclosure">
-            <summary>
-              <strong>README</strong> <code>{r.path}</code>
-            </summary>
-            <div className="disclosure__body">
-              <div className="file-actions">
-                <ViewLink file={r} />
-                <EditLink file={r} />
-              </div>
-              <pre className="readme-text">{r.text}</pre>
-            </div>
-          </details>
+          <ReadmeDetails key={r.folder} file={r} text={r.text} />
         ))}
       </section>
     </main>

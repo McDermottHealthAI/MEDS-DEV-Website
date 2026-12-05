@@ -1,5 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useQueryState } from "./queryState";
+import { scrollToHash, useQueryState, writeParams } from "./queryState";
+import { ApiView } from "./components/ApiView";
+import { DocsView } from "./components/DocsView";
+import { MarkdownContext } from "./components/Markdown";
 import { DebugPanel } from "./components/DebugPanel";
 import { DropZone, readDropped, type DroppedFile } from "./components/DropZone";
 import { DatasetsPage, ModelsPage, TasksPage } from "./components/EntityPages";
@@ -92,6 +95,13 @@ export function App() {
     void reload();
   }, [reload]);
 
+  // A link with an anchor (`?view=api&module=...#member`) scrolls to it once the page has content.
+  const hasData = Boolean(data);
+  useEffect(() => {
+    if (hasData && location.hash) scrollToHash();
+  }, [hasData]);
+  const markdownSite = useMemo(() => ({ cfg, raw: data?.registry.raw }), [cfg, data]);
+
   // `d` toggles the debug panel (when not typing in a field); Escape closes the result drawer.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -108,6 +118,7 @@ export function App() {
     (p: Page, ds?: string) => {
       setView(p);
       setTaskParam("");
+      writeParams({ page: null, module: null });
       if (ds) setDataset(ds);
       window.scrollTo({ top: 0 });
     },
@@ -214,6 +225,7 @@ export function App() {
         </div>
       )}
 
+      <MarkdownContext.Provider value={markdownSite}>
       <div className="site-main">
         {debug}
 
@@ -350,6 +362,9 @@ export function App() {
           </main>
         )}
 
+        {page === "docs" && data && <DocsView cfg={cfg} />}
+        {page === "api" && data && <ApiView cfg={cfg} />}
+
         {page === "papers" && data && (
           <main className="container margin-vert--lg">
             <h1>Benchmarks &amp; papers</h1>
@@ -364,6 +379,7 @@ export function App() {
           </main>
         )}
       </div>
+      </MarkdownContext.Provider>
 
       {selected && <ResultDrawer row={selected} repo={cfg.repo} onClose={() => setSelected(null)} onOpenTask={openTask} />}
 

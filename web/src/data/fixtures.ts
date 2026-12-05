@@ -1,10 +1,13 @@
 /**
  * Offline data for `?data=fixtures` and the unit tests. `all_results.json` is a 10-result subset of
  * the real public MEDS-DEV aggregate; the issues and the local file are SYNTHETIC Ask-MEDS results.
- * The task page's files for `mortality/in_icu/first_24h` (config, Taskviz figure and tables) are SYNTHETIC.
+ * The task page's files for `mortality/in_icu/first_24h` (config, Taskviz figure and tables) are SYNTHETIC,
+ * and so are the docs and API reference (`docs.json`, `api.json`), which follow the `_web` schema.
  */
 // Imported as text: like the live file, it contains bare NaN values that JSON.parse rejects.
 import allResultsText from "../fixtures/all_results.json?raw";
+import api from "../fixtures/api.json";
+import docs from "../fixtures/docs.json";
 import datasets from "../fixtures/entities_datasets.json";
 import models from "../fixtures/entities_models.json";
 import tasks from "../fixtures/entities_tasks.json";
@@ -29,6 +32,8 @@ export function fixtureFetcher(cfg: DataConfig, delayMs = 0): Fetcher {
     [cfg.pendingUrl]: issues,
     [cfg.localUrl]: { files: [{ name: "fixture_ask_meds_result.json", data: localResult }] },
     [cfg.statsSnapshotUrl]: statsSnapshot,
+    [cfg.docsUrl]: docs,
+    [cfg.apiUrl]: api,
   };
   return async (url, note) => {
     if (delayMs) await new Promise((r) => setTimeout(r, delayMs));

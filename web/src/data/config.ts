@@ -2,7 +2,8 @@
  * Where the data comes from. Every URL can be overridden from the page's query string, which is the
  * main debugging lever: e.g. `?ref=my-branch`, `?results=http://localhost:8000/all_results.json`,
  * `?data=fixtures` (offline), `?pending=0` (skip the GitHub API), `?debug=1` (open the debug panel),
- * `?stats=<url>` (another dataset-stats snapshot), `?statslive=0` (only the snapshot, no per-file refresh).
+ * `?stats=<url>` (another dataset-stats snapshot), `?statslive=0` (only the snapshot, no per-file refresh),
+ * `?docs=<url>` and `?api=<url>` (another docs.json or api.json, e.g. one generated locally).
  */
 
 export interface DataConfig {
@@ -12,6 +13,9 @@ export interface DataConfig {
   webRef: string;
   resultsUrl: string;
   entitiesUrls: { datasets: string; tasks: string; models: string };
+  /** MEDS-DEV's docs pages and API reference (Docs and API views; loaded when the view opens). */
+  docsUrl: string;
+  apiUrl: string;
   /** Open submissions that MEDS-DEV's workflow has not (yet) accepted. */
   pendingUrl: string;
   /** Served by the Vite dev server from `web/local-results/` (see `localResultsPlugin.ts`). */
@@ -25,6 +29,9 @@ export interface DataConfig {
   pending: boolean;
   debug: boolean;
 }
+
+/** The query parameters that configure the data (not the view): links within the site keep them. */
+export const CONFIG_PARAMS = ["data", "ref", "repo", "results", "issues", "pending", "debug", "stats", "statslive", "docs", "api"];
 
 export const DEFAULT_REPO = "Medical-Event-Data-Standard/MEDS-DEV";
 export const DEFAULT_WEB_REF = "_web";
@@ -56,6 +63,8 @@ export function resolveConfig(search: string, baseUrl = "/"): DataConfig {
       tasks: `${web}/entities/tasks.json`,
       models: `${web}/entities/models.json`,
     },
+    docsUrl: q.get("docs") ?? `${web}/entities/docs.json`,
+    apiUrl: q.get("api") ?? `${web}/entities/api.json`,
     pendingUrl:
       q.get("issues") ??
       `https://api.github.com/repos/${repo}/issues?labels=${SUBMISSION_LABEL}&state=open&per_page=100`,

@@ -1,13 +1,14 @@
 import type { ReactNode } from "react";
 import { ASK_MEDS } from "../content/links";
 import type { SourceStatus } from "../data/types";
+import { navigateTo } from "../queryState";
 import { AskMedsLink } from "./AskMedsLink";
 
 /** Links into the MEDS website's MEDS-DEV docs and into the MEDS-DEV repository. */
 export const MEDS_SITE = "https://medical-event-data-standard.github.io";
 export const DOCS = `${MEDS_SITE}/docs/MEDS-DEV`;
 
-export type Page = "home" | "leaderboard" | "datasets" | "tasks" | "models" | "papers";
+export type Page = "home" | "leaderboard" | "datasets" | "tasks" | "models" | "papers" | "docs" | "api";
 export const PAGES: [Page, string][] = [
   ["home", "Overview"],
   ["leaderboard", "Leaderboard"],
@@ -15,6 +16,8 @@ export const PAGES: [Page, string][] = [
   ["tasks", "Tasks"],
   ["models", "Models"],
   ["papers", "Benchmarks & papers"],
+  ["docs", "Docs"],
+  ["api", "API"],
 ];
 
 function External({ href, children, className }: { href: string; children: ReactNode; className?: string }) {
@@ -103,9 +106,6 @@ export function Navbar({
           <AskMedsLink href={ASK_MEDS.home} className="navbar__item navbar__link">
             Ask-MEDS
           </AskMedsLink>
-          <External href={`${DOCS}/intro`} className="navbar__item navbar__link">
-            Docs
-          </External>
           <External href={`https://github.com/${repo}`} className="navbar__item navbar__link">
             GitHub
           </External>
@@ -116,15 +116,16 @@ export function Navbar({
 }
 
 export function Footer({ repo, webRef, loadedAt, onOpenDebug }: { repo: string; webRef: string; loadedAt?: string; onOpenDebug: () => void }) {
+  // Links starting with "?" are this site's own views; the rest open in a new tab.
   const issue = (template: string) => `https://github.com/${repo}/issues/new?template=${template}`;
   const cols: [string, [string, string][]][] = [
     [
       "MEDS-DEV",
       [
-        ["Introduction", `${DOCS}/intro`],
-        ["Datasets", `${DOCS}/datasets`],
-        ["Tasks", `${DOCS}/tasks`],
-        ["Models", `${DOCS}/models`],
+        ["Docs", "?view=docs"],
+        ["Contributing", `?view=docs&page=CONTRIBUTORS.md`],
+        ["Templates", `?view=docs&page=${encodeURIComponent("templates/README.md")}`],
+        ["API reference", "?view=api"],
       ],
     ],
     [
@@ -165,9 +166,22 @@ export function Footer({ repo, webRef, loadedAt, onOpenDebug }: { repo: string; 
                   .filter(([, url]) => url)
                   .map(([label, url]) => (
                     <li key={label} className="footer__item">
-                      <External href={url} className="footer__link-item">
-                        {label}
-                      </External>
+                      {url.startsWith("?") ? (
+                        <a
+                          href={url}
+                          className="footer__link-item"
+                          onClick={(e) => {
+                            e.preventDefault();
+                            navigateTo(url);
+                          }}
+                        >
+                          {label}
+                        </a>
+                      ) : (
+                        <External href={url} className="footer__link-item">
+                          {label}
+                        </External>
+                      )}
                     </li>
                   ))}
                 {links.every(([, url]) => !url) && <li className="footer__item footer__soon">Coming soon</li>}

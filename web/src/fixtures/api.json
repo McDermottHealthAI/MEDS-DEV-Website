@@ -1,0 +1,217 @@
+{
+  "package": "MEDS_DEV",
+  "modules": [
+    {
+      "kind": "module",
+      "path": "MEDS_DEV",
+      "file": "src/MEDS_DEV/__init__.py",
+      "docstring": {
+        "sections": [
+          {
+            "kind": "text",
+            "text": "The MEDS-DEV registries: `DATASETS`, `TASKS` and `MODELS`."
+          }
+        ]
+      },
+      "members": [
+        {
+          "kind": "attribute",
+          "name": "DATASETS",
+          "path": "MEDS_DEV.DATASETS",
+          "lineno": 40,
+          "endlineno": 40,
+          "signature": "DATASETS: dict[str, dict]",
+          "docstring": {
+            "sections": [
+              {
+                "kind": "text",
+                "text": "Every registered dataset, keyed by its folder under `src/MEDS_DEV/datasets/`."
+              }
+            ]
+          },
+          "members": []
+        }
+      ]
+    },
+    {
+      "kind": "module",
+      "path": "MEDS_DEV.results",
+      "file": "src/MEDS_DEV/results/__init__.py",
+      "docstring": null,
+      "members": [
+        {
+          "kind": "class",
+          "name": "Result",
+          "path": "MEDS_DEV.results.Result",
+          "lineno": 12,
+          "endlineno": 60,
+          "signature": "class Result(dataset: str, task: str, model: str)",
+          "docstring": {
+            "sections": [
+              {
+                "kind": "text",
+                "text": "A packaged benchmark result."
+              },
+              {
+                "kind": "attributes",
+                "items": [
+                  {
+                    "name": "dataset",
+                    "annotation": "str",
+                    "description": "The dataset's name."
+                  },
+                  {
+                    "name": "task",
+                    "annotation": "str",
+                    "description": "The task's name."
+                  }
+                ]
+              }
+            ]
+          },
+          "members": [
+            {
+              "kind": "function",
+              "name": "to_json",
+              "path": "MEDS_DEV.results.Result.to_json",
+              "lineno": 40,
+              "endlineno": 52,
+              "signature": "to_json(self) -> str",
+              "docstring": {
+                "sections": [
+                  {
+                    "kind": "text",
+                    "text": "The result as JSON."
+                  },
+                  {
+                    "kind": "returns",
+                    "items": [
+                      {
+                        "name": null,
+                        "annotation": "str",
+                        "description": "The serialized result."
+                      }
+                    ]
+                  }
+                ]
+              },
+              "members": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "kind": "module",
+      "path": "MEDS_DEV.utils",
+      "file": "src/MEDS_DEV/utils.py",
+      "docstring": {
+        "sections": [
+          {
+            "kind": "text",
+            "text": "Shared helpers for running commands in isolated virtual environments."
+          }
+        ]
+      },
+      "members": [
+        {
+          "kind": "function",
+          "name": "temp_env",
+          "path": "MEDS_DEV.utils.temp_env",
+          "lineno": 80,
+          "endlineno": 118,
+          "signature": "temp_env(cfg: DictConfig, requirements: Path | None) -> Iterator[tuple[Path, dict[str, str]]]",
+          "docstring": {
+            "sections": [
+              {
+                "kind": "text",
+                "text": "Creates a temporary virtual environment and yields it.\n\nSee [`install_venv`](#MEDS_DEV.utils.install_venv)."
+              },
+              {
+                "kind": "parameters",
+                "items": [
+                  {
+                    "name": "cfg",
+                    "annotation": "DictConfig",
+                    "description": "The command's configuration; `do_overwrite` forces a rebuild."
+                  },
+                  {
+                    "name": "requirements",
+                    "annotation": "Path | None",
+                    "description": "A `requirements.txt` to install, or `None`."
+                  }
+                ]
+              },
+              {
+                "kind": "yields",
+                "items": [
+                  {
+                    "name": null,
+                    "annotation": "tuple[Path, dict[str, str]]",
+                    "description": "The environment's directory and its variables."
+                  }
+                ]
+              },
+              {
+                "kind": "raises",
+                "items": [
+                  {
+                    "name": null,
+                    "annotation": "FileNotFoundError",
+                    "description": "If `requirements` does not exist."
+                  }
+                ]
+              },
+              {
+                "kind": "examples",
+                "items": [
+                  {
+                    "kind": "text",
+                    "text": "Without requirements, nothing is installed:"
+                  },
+                  {
+                    "kind": "code",
+                    "text": ">>> with temp_env(cfg, None) as (venv, env):\n...     print(venv.exists())\nTrue"
+                  }
+                ]
+              },
+              {
+                "kind": "admonition",
+                "title": "Note",
+                "text": "The environment is removed on exit."
+              }
+            ]
+          },
+          "members": []
+        },
+        {
+          "kind": "function",
+          "name": "install_venv",
+          "path": "MEDS_DEV.utils.install_venv",
+          "lineno": 30,
+          "endlineno": 60,
+          "signature": "install_venv(venv_dir: Path, requirements: Path) -> None",
+          "docstring": {
+            "sections": [
+              {
+                "kind": "text",
+                "text": "Creates a venv with `uv` and installs `requirements` into it."
+              }
+            ]
+          },
+          "members": []
+        },
+        {
+          "kind": "function",
+          "name": "undocumented",
+          "path": "MEDS_DEV.utils.undocumented",
+          "lineno": null,
+          "endlineno": null,
+          "signature": "undocumented() -> None",
+          "docstring": null,
+          "members": []
+        }
+      ]
+    }
+  ]
+}
