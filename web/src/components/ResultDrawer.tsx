@@ -59,7 +59,7 @@ export function ResultDrawer({
         <dt>Source</dt>
         <dd>
           {row.source}
-          {row.submitter && ` · by @${row.submitter}`}
+          {row.submitter && `, submitted by @${row.submitter}`}
         </dd>
         {row.issueUrl && (
           <>

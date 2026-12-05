@@ -22,6 +22,14 @@ export const TASKVIZ_REPO = "https://github.com/rvandewater/Taskviz";
 /** Task sources are read and edited on MEDS-DEV's default branch. */
 export const SOURCE_REF = "main";
 
+/** A task's name as words within its category: `abnormal_lab/cbc/anemia/first_24h` -> `cbc / anemia (first 24h)`. */
+export function taskLabel(task: string): string {
+  const parts = task.split("/").slice(1);
+  if (parts.length === 0) return task.replace(/_/g, " ");
+  if (parts.length === 1) return parts[0].replace(/_/g, " ");
+  return `${parts.slice(0, -1).join(" / ")} (${parts.at(-1)})`.replace(/_/g, " ");
+}
+
 export interface RepoFile {
   /** Path in the repository. */
   path: string;

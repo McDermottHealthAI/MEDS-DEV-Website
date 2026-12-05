@@ -68,10 +68,23 @@ npm run build # typecheck + production build into web/dist
 
 ## Ask-MEDS links (placeholders)
 
-Ask-MEDS is not public yet, so every Ask-MEDS link on the site is a placeholder, shown as *coming soon*: in the
-navbar, the footer, the landing page, and per dataset (*Open in Ask-MEDS*) and per task (*Run in Ask-MEDS*). They
-are all set in one file, [`web/src/content/links.ts`](web/src/content/links.ts): replace a `null` with a URL (or
-make `runTask` / `openDataset` return one) and the placeholder becomes a link everywhere.
+Ask-MEDS is not public yet, so every Ask-MEDS link on the site is a placeholder: in the navbar, the landing page,
+and per dataset (*Open in Ask-MEDS*) and per task (*Run in Ask-MEDS*). Placeholders are hidden by default (the footer
+says *Coming soon*); the style panel's *Ask-MEDS placeholders* option shows them, marked *soon*. They are all set in
+one file, [`web/src/content/links.ts`](web/src/content/links.ts): replace a `null` with a URL (or make `runTask` /
+`openDataset` return one) and the placeholder becomes a link everywhere.
+
+## Style panel
+
+The *Aa* button at the bottom right opens live style options: the font (system fonts as on the MEDS website, serif
+headings, or IBM Plex), how model labels look (tinted, dot and name, or solid), the size of the headline numbers,
+and whether Ask-MEDS placeholders show. The choice is kept in the browser (`localStorage`). Each option is a
+`data-*` attribute on `<html>` that `styles.css` reads. To remove the panel, set `STYLE_PANEL_ENABLED` to `false`
+in [`web/src/styleOptions.ts`](web/src/styleOptions.ts); the site then uses `DEFAULT_STYLE`. The optional fonts are
+self-hosted (`@fontsource`) and only downloaded when chosen.
+
+The type scale is five sizes (`--fs-xs` to `--fs-xl` in `styles.css`) and two weights; use those rather than new
+sizes.
 
 ## Debugging
 
@@ -160,7 +173,8 @@ web/
     │   ├── fixtures.ts     offline data for ?data=fixtures and tests
     │   └── data.test.ts
     ├── content/            benchmarks.yaml (curated benchmark → MEDS-DEV task mapping)
-    ├── components/         Layout (navbar, footer), HomePage, UpsetPlot, Leaderboard, PapersView, ResultsTable, ResultDrawer, DebugPanel, DropZone
+    ├── components/         Layout (navbar, footer), HomePage, UpsetPlot, Leaderboard, PapersView, ResultsTable, ResultDrawer, DebugPanel, DropZone, StylePanel
+    ├── styleOptions.ts     the style panel's options (STYLE_PANEL_ENABLED turns the panel off)
     └── App.tsx
 ```
 

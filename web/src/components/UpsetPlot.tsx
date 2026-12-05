@@ -1,6 +1,7 @@
 import { useMemo, useState, type FocusEvent, type MouseEvent } from "react";
 import { COUNT_OPTIONS, DEFAULT_UPSET, DIM_LABEL, categoryOf, computeUpset, type Dim, type Intersection, type UpsetOptions } from "../data/upset";
 import type { ResultRow, SourceKind } from "../data/types";
+import { categoryLabel } from "../data/overview";
 import { useQueryState } from "../queryState";
 
 const SOURCE_OPTIONS: { value: string; label: string }[] = [
@@ -77,6 +78,7 @@ export function UpsetPlot({
   const [sort, setSort] = useQueryState("u_sort", DEFAULT_UPSET.sort);
   const [maxSets, setMaxSets] = useQueryState("u_nsets", CAP(DEFAULT_UPSET.maxSets));
   const [maxInts, setMaxInts] = useQueryState("u_nint", CAP(DEFAULT_UPSET.maxIntersections));
+  const [more, setMore] = useState(false);
 
   const sets = (Object.keys(COUNT_OPTIONS) as Dim[]).includes(setsParam as Dim) ? (setsParam as Dim) : DEFAULT_UPSET.sets;
   const countOptions = COUNT_OPTIONS[sets];
@@ -148,7 +150,7 @@ export function UpsetPlot({
   return (
     <div className="upset">
       <div className="filters upset__filters">
-        {select("Sets (rows)", sets, (v) => {
+        {select("Rows", sets, (v) => {
           setSets(v);
           setSelected(null);
           if (!COUNT_OPTIONS[v as Dim].some((c) => c.dims.join("+") === countParam)) setCount(COUNT_OPTIONS[v as Dim][0].dims.join("+"));
@@ -158,7 +160,13 @@ export function UpsetPlot({
           setSelected(null);
         }, countOptions.map((c) => ({ value: c.dims.join("+"), label: c.label })))}
         {select("Results", sourcesParam, setSources, [...SOURCE_OPTIONS, ...(SOURCE_OPTIONS.some((o) => o.value === sourcesParam) ? [] : [{ value: sourcesParam, label: sourcesParam }])])}
-        {select("Task category", category, setCategory, [{ value: "", label: "All categories" }, ...categories.map((c) => ({ value: c, label: c.replace(/_/g, " ") }))])}
+        <button className="link-button upset__more" aria-expanded={more} onClick={() => setMore(!more)}>
+          {more ? "Fewer options" : "More options"}
+        </button>
+      </div>
+      {more && (
+      <div className="filters upset__filters upset__filters--more">
+        {select("Task category", category, setCategory, [{ value: "", label: "All categories" }, ...categories.map((c) => ({ value: c, label: categoryLabel(c) }))])}
         {select("Demo datasets", demo, setDemo, [
           { value: "0", label: "Hide" },
           { value: "1", label: "Show" },
@@ -171,15 +179,15 @@ export function UpsetPlot({
         {select("Rows shown", maxSets, setMaxSets, ["10", "15", "25", "all"].map((v) => ({ value: v, label: v === "all" ? "All sets" : `Top ${v} sets` })))}
         {select("Columns shown", maxInts, setMaxInts, ["15", "30", "50", "all"].map((v) => ({ value: v, label: v === "all" ? "All combinations" : `Top ${v}` })))}
       </div>
+      )}
 
       <p className="upset__caption">
         {result.rows ? (
           <>
-            {plural(result.rows, "result", "results")} · {plural(result.elements, elementOne, countLabel)} across{" "}
+            {plural(result.rows, "result", "results")}: {plural(result.elements, elementOne, countLabel)} across{" "}
             {plural(result.sets.length + result.hiddenSets, setOne, DIM_LABEL[sets].many.toLowerCase())}
-            {result.hiddenSets > 0 && ` (largest ${result.sets.length} shown)`}
-            {result.hiddenIntersections > 0 && ` · ${result.hiddenIntersections} more combinations not shown`}.{" "}
-            <span className="muted">Hover a column for details; click it to list its {countLabel}.</span>
+            {result.hiddenSets > 0 && `, the largest ${result.sets.length} shown`}.
+            {result.hiddenIntersections > 0 && ` ${plural(result.hiddenIntersections, "smaller combination", "smaller combinations")} not shown.`}
           </>
         ) : (
           "No results match these settings."
@@ -275,11 +283,10 @@ export function UpsetPlot({
           </div>
           <ul className="upset__tip-list">
             {tipInt.elements.slice(0, 8).map((e) => (
-              <li key={e.join("\u0000")}>{e.join(" · ")}</li>
+              <li key={e.join("\u0000")}>{e.join(", ")}</li>
             ))}
           </ul>
-          {tipInt.size > 8 && <div className="muted">… and {tipInt.size - 8} more</div>}
-          <div className="muted">{selected === keyOf(tipInt) ? "Click to close the list" : "Click to list them all"}</div>
+          {tipInt.size > 8 && <div className="muted">and {tipInt.size - 8} more</div>}
         </div>
       )}
 
@@ -307,7 +314,7 @@ export function UpsetPlot({
             <p>
               {selectedInt.sets.map((d) => (
                 <button key={d} className="button button--sm button--outline button--primary margin-right--sm" onClick={() => onOpenDataset(d)}>
-                  {d} leaderboard →
+                  {d} leaderboard
                 </button>
               ))}
             </p>
@@ -317,7 +324,7 @@ export function UpsetPlot({
               <li key={e.join("\u0000")}>
                 {e.map((v, k) => (
                   <span key={k}>
-                    {k > 0 && <span className="muted"> · </span>}
+                    {k > 0 && <span className="muted">, </span>}
                     {count.dims[k] === "dataset" ? (
                       <button className="link-button" onClick={() => onOpenDataset(v)} title={`Open the ${v} leaderboard`}>
                         {v}
@@ -333,6 +340,14 @@ export function UpsetPlot({
         </div>
       )}
 
+      <details className="upset__table">
+        <summary>How to read this chart</summary>
+        <p className="upset__howto">
+          Each row is a set, such as a model. Each column is a combination of sets, marked by the dots below it; its bar
+          counts the {countLabel} with results in {how} those sets. The bars on the left give each set&rsquo;s total.
+          Select a column to list its {countLabel}.
+        </p>
+      </details>
       <details className="upset__table">
         <summary>Show as a table</summary>
         <div className="table-scroll">

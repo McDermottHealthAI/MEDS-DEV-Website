@@ -11,6 +11,7 @@ import {
   taskFiles,
   taskReadmes,
   taskContacts,
+  taskLabel,
   taskResultSummary,
 } from "./tasks";
 import type { ResultRow } from "./types";
@@ -187,5 +188,14 @@ describe("fixtures for the task page", () => {
 
     const { registry } = await loadAll(cfg, { fetcher: fixtureFetcher(cfg), dropped: [], devServer: true });
     expect(taskReadmes(registry.raw?.tasks, cfg.repo, TASK).map((r) => r.folder)).toEqual(["mortality/in_icu"]);
+  });
+});
+
+describe("taskLabel", () => {
+  it("reads a task path as words within its category, without arrows", () => {
+    expect(taskLabel("abnormal_lab/cbc/anemia/first_24h")).toBe("cbc / anemia (first 24h)");
+    expect(taskLabel("mortality/in_icu/first_24h")).toBe("in icu (first 24h)");
+    expect(taskLabel("readmission/30d")).toBe("30d");
+    expect(taskLabel("single")).toBe("single");
   });
 });

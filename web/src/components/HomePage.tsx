@@ -1,6 +1,7 @@
 import { Fragment, useMemo, useState } from "react";
 import { newResultIssueUrl } from "../data/config";
-import { buildOverview, formatCount, groupByCategory, type CoverageCell, type Overview } from "../data/overview";
+import { taskLabel } from "../data/tasks";
+import { buildOverview, categoryLabel, formatCount, shortDescription, groupByCategory, type CoverageCell, type Overview } from "../data/overview";
 import { useQueryState, writeParams } from "../queryState";
 import type { Registry, ResultRow } from "../data/types";
 import { ASK_MEDS } from "../content/links";
@@ -8,20 +9,16 @@ import { AskMedsLink } from "./AskMedsLink";
 import { ModelPill } from "./ModelPill";
 import { UpsetPlot } from "./UpsetPlot";
 
-const prettyCategory = (c: string) => c.replace(/_/g, " ");
-/** `abnormal_lab/cbc/anemia/first_24h` -> `cbc → anemia (first_24h)` within its category. */
-function shortTask(name: string): string {
-  const parts = name.split("/").slice(1);
-  if (!parts.length) return name;
-  const last = parts.at(-1) as string;
-  const body = parts.length > 1 ? parts.slice(0, -1).join(" → ") : last;
-  return parts.length > 1 ? `${body.replace(/_/g, " ")} (${last.replace(/_/g, " ")})` : body.replace(/_/g, " ");
-}
+const plural = (n: number, one: string, many = `${one}s`) => `${formatCount(n)} ${n === 1 ? one : many}`;
 
-function Stat({ value, label, sub }: { value: number | string; label: string; sub?: string }) {
+/** A headline number; with `of`, set as "9 of 1,477". */
+function Stat({ value, of, label, sub }: { value: number; of?: number; label: string; sub?: string }) {
   return (
     <div className="col stat">
-      <div className="stat__value">{typeof value === "number" ? formatCount(value) : value}</div>
+      <div className="stat__value">
+        {formatCount(value)}
+        {of !== undefined && <span className="stat__of"> of {formatCount(of)}</span>}
+      </div>
       <div className="stat__label">{label}</div>
       {sub && <div className="stat__sub">{sub}</div>}
     </div>
@@ -79,19 +76,18 @@ function CoverageGrid({
             <button className="link-button" onClick={() => setOpenCats(new Set(groups.map((g) => g.category)))}>
               Expand all
             </button>
-            {" · "}
             <button className="link-button" onClick={() => setOpenCats(new Set())}>
               Collapse all
             </button>
           </span>
         )}
       </div>
-      {!all && withResults.length === 0 && <div className="alert alert--info">No task has results yet: choose "All tasks" to see what is supported.</div>}
+      {!all && withResults.length === 0 && <div className="alert alert--info">No task has results yet. Choose "All tasks" to see what is supported.</div>}
       <div className="table-scroll">
         <table className="coverage__table">
           <thead>
             <tr>
-              <th className="coverage__corner">Task \ Dataset</th>
+              <th className="coverage__corner">Task</th>
               {o.datasets.map((d) => (
                 <th key={d.name} className="coverage__dataset" title={d.description ?? d.name}>
                   <span>{d.name}</span>
@@ -110,14 +106,14 @@ function CoverageGrid({
                         <span className="category-toggle__caret" aria-hidden="true">
                           {folded(cat) ? "▸" : "▾"}
                         </span>
-                        {prettyCategory(cat)}
+                        {categoryLabel(cat)}
                         <span className="category-toggle__count">
-                          {formatCount(items.length)} tasks
-                          {items.some((t) => hasResults(t.name)) && ` · ${formatCount(items.filter((t) => hasResults(t.name)).length)} with results`}
+                          {plural(items.length, "task")}
+                          {items.some((t) => hasResults(t.name)) && `, ${formatCount(items.filter((t) => hasResults(t.name)).length)} with results`}
                         </span>
                       </button>
                     ) : (
-                      prettyCategory(cat)
+                      categoryLabel(cat)
                     )}
                   </th>
                 </tr>
@@ -125,7 +121,7 @@ function CoverageGrid({
                   .map((t) => (
                     <tr key={t.name}>
                       <th className="coverage__task" scope="row" title={t.name}>
-                        {shortTask(t.name)}
+                        {taskLabel(t.name)}
                         {!t.registered && (
                           <span className="badge badge--unregistered" title="Not in MEDS-DEV's current task registry">
                             removed
@@ -170,8 +166,7 @@ function CoverageGrid({
           ) : (
             <div>{hover.cell.supported ? "Supported, no results yet" : "Not a supported dataset for this task"}</div>
           )}
-          {hover.cell.unaccepted > 0 && <div>{hover.cell.unaccepted} pending or local (not yet accepted)</div>}
-          {(hover.cell.accepted > 0 || hover.cell.unaccepted > 0) && <div className="muted">Click to open the leaderboard</div>}
+          {hover.cell.unaccepted > 0 && <div>{hover.cell.unaccepted} pending or local</div>}
         </div>
       )}
     </div>
@@ -230,18 +225,10 @@ export function HomePage({
               <Stat
                 value={o.totals.accepted}
                 label="Accepted results"
-                sub={unaccepted ? `+ ${formatCount(o.totals.pending)} pending, ${formatCount(o.totals.local)} local` : "from submitted issues"}
+                sub={unaccepted ? `${formatCount(unaccepted)} more pending or local` : undefined}
               />
-              <Stat
-                value={`${formatCount(o.totals.coveredPairs)}/${formatCount(o.totals.supportedPairs)}`}
-                label="Task × dataset pairs"
-                sub="benchmarked / supported"
-              />
-              <Stat
-                value={`${formatCount(o.totals.coveredTriples)}/${formatCount(o.totals.supportedTriples)}`}
-                label="Model × task × dataset"
-                sub="benchmarked / possible"
-              />
+              <Stat value={o.totals.coveredPairs} of={o.totals.supportedPairs} label="Task–dataset pairs" sub="with results" />
+              <Stat value={o.totals.coveredTriples} of={o.totals.supportedTriples} label="Model–task–dataset" sub="with results" />
             </div>
           </div>
         </section>
@@ -249,13 +236,8 @@ export function HomePage({
         <section className="container margin-vert--xl">
           <div className="section-head">
             <div>
-              <h2>Which combinations have results</h2>
-              <p>
-                An UpSet plot of every result. Each row is a set, for example a dataset. Each column is a combination of
-                sets, marked by the dots below it, and its bar counts what has results in that combination, for example
-                the task × model pairs run on exactly MIMIC-IV and eICU. The bars on the left give each set's total.
-                Change what the rows and bars mean with the dropdowns.
-              </p>
+              <h2>Shared coverage</h2>
+              <p>Which models, datasets and tasks have results in common.</p>
             </div>
           </div>
           <UpsetPlot rows={rows} colors={colors} onOpenDataset={(d) => onNavigate("leaderboard", d)} />
@@ -264,28 +246,27 @@ export function HomePage({
         <section className="container margin-vert--xl">
           <div className="section-head">
             <div>
-              <h2>What has been benchmarked</h2>
-              <p>
-                Every MEDS-DEV task (rows) on every dataset (columns). A dot is a model with an accepted result; an open
-                circle means the task supports the dataset but nobody has submitted a result yet.
-              </p>
+              <h2>Results by task and dataset</h2>
+              <p>Each dot is a model with an accepted result.</p>
             </div>
             <div className="coverage-legend">
-              {o.models.map((m) => (
-                <ModelPill key={m.name} name={m.name} color={colors.get(m.name)} />
-              ))}
+              {o.models
+                .filter((m) => m.results > 0)
+                .map((m) => (
+                  <ModelPill key={m.name} name={m.name} color={colors.get(m.name)} />
+                ))}
               <span className="legend-item">
-                <span className="coverage__open" /> supported, no results
+                <span className="coverage__open" /> Supported, no results yet
               </span>
               <span className="legend-item">
-                <span className="coverage__pending">+1</span> pending or local
+                <span className="coverage__pending">+1</span> Pending or local
               </span>
             </div>
           </div>
           {registry.loaded ? (
             <CoverageGrid o={o} colors={colors} onOpen={(d) => onNavigate("leaderboard", d)} />
           ) : (
-            <div className="alert alert--warning">MEDS-DEV's entity registry did not load; open the debug panel (d).</div>
+            <div className="alert alert--warning">MEDS-DEV's entity registry did not load. The debug panel (press d) has details.</div>
           )}
         </section>
 
@@ -294,7 +275,7 @@ export function HomePage({
             <div className="col col--4">
               <h3>
                 <button className="link-button heading-link" onClick={() => onNavigate("datasets")}>
-                  Datasets →
+                  Datasets
                 </button>
               </h3>
               <ul className="entity-list">
@@ -304,8 +285,8 @@ export function HomePage({
                     <li key={d.name} title={d.description}>
                       <strong>{d.name}</strong>{" "}
                       <span className="muted">
-                        · {d.supportedTasks} task{d.supportedTasks === 1 ? "" : "s"}
-                        {d.results ? ` · ${d.results} results` : ""}
+                        {plural(d.supportedTasks, "task")}
+                        {d.results ? `, ${plural(d.results, "result")}` : ""}
                       </span>
                       {d.accessPolicy && <span className="badge badge--policy">{d.accessPolicy.replace(/_/g, " ")}</span>}
                     </li>
@@ -315,7 +296,7 @@ export function HomePage({
             <div className="col col--4">
               <h3>
                 <button className="link-button heading-link" onClick={() => onNavigate("tasks")}>
-                  Tasks →
+                  Tasks
                 </button>
               </h3>
               <ul className="entity-list">
@@ -330,11 +311,11 @@ export function HomePage({
                           onNavigate("tasks");
                         }}
                       >
-                        <strong>{prettyCategory(cat)}</strong>
+                        <strong>{categoryLabel(cat)}</strong>
                       </button>{" "}
                       <span className="muted">
-                        · {formatCount(items.length)} task{items.length === 1 ? "" : "s"}
-                        {results ? ` · ${formatCount(results)} results` : ""}
+                        {plural(items.length, "task")}
+                        {results ? `, ${plural(results, "result")}` : ""}
                       </span>
                     </li>
                   );
@@ -342,14 +323,14 @@ export function HomePage({
               </ul>
               <p>
                 <button className="button button--link padding-horiz--none" onClick={() => onNavigate("papers")}>
-                  Which published benchmarks do these cover? →
+                  Published benchmarks these tasks cover
                 </button>
               </p>
             </div>
             <div className="col col--4">
               <h3>
                 <button className="link-button heading-link" onClick={() => onNavigate("models")}>
-                  Models →
+                  Models
                 </button>
               </h3>
               <ul className="entity-list">
@@ -357,10 +338,10 @@ export function HomePage({
                   <li key={m.name}>
                     <ModelPill name={m.name} color={colors.get(m.name)} />{" "}
                     <span className="muted">
-                      {m.results} result{m.results === 1 ? "" : "s"}
-                      {!m.registered && " · not registered in MEDS-DEV"}
+                      {plural(m.results, "result")}
+                      {!m.registered && ", not registered in MEDS-DEV"}
                     </span>
-                    {m.description && <div className="entity-desc">{m.description.split(/(?<=\.)\s/)[0]}</div>}
+                    {m.description && <div className="entity-desc">{shortDescription(m.description)}</div>}
                   </li>
                 ))}
               </ul>
@@ -370,20 +351,11 @@ export function HomePage({
 
         <section className="container margin-bottom--xl">
           <div className="featured">
-            <div className="featured__eyebrow">From Ask-MEDS to the leaderboard</div>
-            <h2>Submit a result in three steps</h2>
+            <h2>Submit a result</h2>
             <ol className="steps">
-              <li>
-                <strong>Run</strong> a MEDS-DEV task on your MEDS dataset, e.g. with Ask-MEDS's <em>Bring an ACES config</em>.
-              </li>
-              <li>
-                <strong>Submit</strong> with <em>Submit to the MEDS-DEV leaderboard</em> (or the issue form): it opens a
-                prefilled <em>Benchmark Result Submission</em> issue on MEDS-DEV.
-              </li>
-              <li>
-                <strong>Appear here</strong> as <em>pending</em> right away, and as an accepted result once MEDS-DEV's
-                workflow has validated it.
-              </li>
+              <li>Run a MEDS-DEV task on your MEDS dataset.</li>
+              <li>Submit the result from Ask-MEDS or with the GitHub issue form.</li>
+              <li>It appears here as pending at once, and as accepted when MEDS-DEV has validated it.</li>
             </ol>
             <div className="hero-buttons">
               <AskMedsLink href={ASK_MEDS.home} className="button button--primary button--lg">

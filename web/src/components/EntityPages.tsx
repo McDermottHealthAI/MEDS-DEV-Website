@@ -1,6 +1,6 @@
 import { Fragment, useMemo, useState, type ReactNode } from "react";
 import { ASK_MEDS } from "../content/links";
-import { buildOverview, formatCount, groupByCategory } from "../data/overview";
+import { buildOverview, categoryLabel, formatCount, groupByCategory } from "../data/overview";
 import { ASK_MEDS_MODELS } from "../data/normalize";
 import { bibLink, entityPapers, shortAuthors, type EntityPapers } from "../data/papers";
 import { newTaskUrl } from "../data/tasks";
@@ -73,11 +73,13 @@ export function Refs({ papers }: { papers?: EntityPapers }) {
 
 function EntityCard({
   title,
+  subtitle,
   badges,
   children,
   footer,
 }: {
   title: ReactNode;
+  subtitle?: ReactNode;
   badges?: ReactNode;
   children: ReactNode;
   footer: ReactNode;
@@ -89,6 +91,7 @@ function EntityCard({
           <h3>
             {title} {badges}
           </h3>
+          {subtitle}
         </div>
         <div className="card__body">{children}</div>
         <div className="card__footer entity-card__footer">{footer}</div>
@@ -109,7 +112,7 @@ function PageHeader({ title, intro, docs, query, setQuery, count }: { title: str
         .
       </p>
       <div className="entity-search">
-        <input className="search" placeholder={`Filter ${count} ${title.toLowerCase()}…`} value={query} onChange={(e) => setQuery(e.target.value)} />
+        <input className="search" type="search" placeholder={`Search ${count} ${title.toLowerCase()}`} value={query} onChange={(e) => setQuery(e.target.value)} aria-label={`Search ${title.toLowerCase()}`} />
       </div>
     </>
   );
@@ -231,29 +234,27 @@ export function TasksPage({
     <main className="container margin-vert--lg">
       <PageHeader
         title="Tasks"
-        intro="Prediction tasks MEDS-DEV defines with ACES, independently of any dataset; each dataset supplies its own predicates."
+        intro="Prediction tasks defined in ACES, independent of any dataset. Each dataset supplies its own predicates."
         docs={`${DOCS}/tasks`}
         query={q}
         setQuery={setQ}
         count={o.tasks.length}
       />
-      <p className="tasks-propose">
-        Click a task for its page: the ACES config, the Taskviz timeline and its results, with links to edit them.{" "}
+      <div className="tasks-propose">
+        {!q && (
+          <span className="category-actions">
+            <button className="link-button" onClick={() => setOpen(new Set(groups.map((g) => g.category)))}>
+              Expand all
+            </button>
+            <button className="link-button" onClick={() => setOpen(new Set())}>
+              Collapse all
+            </button>
+          </span>
+        )}
         <a className="button button--sm button--outline button--primary" href={newTaskUrl(repo)} target="_blank" rel="noreferrer">
-          Propose a new task on GitHub
+          Propose a task
         </a>
-      </p>
-      {!q && (
-        <p className="category-actions">
-          <button className="link-button" onClick={() => setOpen(new Set(groups.map((g) => g.category)))}>
-            Expand all
-          </button>
-          {" · "}
-          <button className="link-button" onClick={() => setOpen(new Set())}>
-            Collapse all
-          </button>
-        </p>
-      )}
+      </div>
       {groups.map(({ category: cat, items }) => (
         <Fragment key={cat}>
           <h2 className="category-title">
@@ -261,10 +262,10 @@ export function TasksPage({
               <span className="category-toggle__caret" aria-hidden="true">
                 {isOpen(cat) ? "▾" : "▸"}
               </span>
-              {cat.replace(/_/g, " ")}
+              {categoryLabel(cat)}
               <span className="category-toggle__count">
                 {formatCount(items.length)} task{items.length === 1 ? "" : "s"}
-                {items.some((t) => t.results > 0) && ` · ${formatCount(items.filter((t) => t.results > 0).length)} with results`}
+                {items.some((t) => t.results > 0) && `, ${formatCount(items.filter((t) => t.results > 0).length)} with results`}
               </span>
             </button>
           </h2>
@@ -285,14 +286,15 @@ export function TasksPage({
                           onOpenTask(t.name);
                         }}
                       >
-                        <code className="entity-code">{t.name}</code>
+                        {taskLabel(t.name)}
                       </a>
                     }
+                    subtitle={<code className="entity-path">{t.name}</code>}
                     badges={!t.registered && <span className="badge badge--unregistered">removed from MEDS-DEV</span>}
                     footer={
                       <>
                         <button className="button button--sm button--primary" onClick={() => onOpenTask(t.name)}>
-                          Details &amp; config
+                          Open task
                         </button>
                         {ds && (
                           <button className="button button--sm button--secondary" onClick={() => onNavigate("leaderboard", ds)}>
@@ -365,7 +367,7 @@ export function ModelsPage({
     <main className="container margin-vert--lg">
       <PageHeader
         title="Models"
-        intro="Model training recipes registered in MEDS-DEV (not pretrained weights): each runs on any MEDS dataset and task."
+        intro="Training recipes registered in MEDS-DEV, not pretrained weights. Each runs on any MEDS dataset and task."
         docs={`${DOCS}/models`}
         query={q}
         setQuery={setQ}

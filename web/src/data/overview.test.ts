@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { resolveConfig } from "./config";
 import { fixtureFetcher } from "./fixtures";
-import { MODEL_SLOTS, buildOverview, formatCount, groupByCategory, modelColors } from "./overview";
+import { MODEL_SLOTS, OTHER_MODEL_COLOR, buildOverview, categoryLabel, shortDescription, formatCount, groupByCategory, modelColors } from "./overview";
 import { loadAll } from "./sources";
 
 const load = async () => {
@@ -61,6 +61,21 @@ describe("modelColors", () => {
       ["zeta", MODEL_SLOTS[2]],
     ]);
   });
+
+  it("gives colors only to models with results, so unused models do not use up the palette", () => {
+    const colors = modelColors([
+      { name: "a", registered: true, results: 0 },
+      { name: "b", registered: true, results: 3 },
+      { name: "c", registered: false, results: 1 },
+      { name: "d", registered: true, results: 2 },
+    ]);
+    expect([...colors]).toEqual([
+      ["b", MODEL_SLOTS[0]],
+      ["d", MODEL_SLOTS[1]],
+      ["c", MODEL_SLOTS[2]],
+      ["a", OTHER_MODEL_COLOR],
+    ]);
+  });
 });
 
 describe("formatCount", () => {
@@ -83,5 +98,26 @@ describe("groupByCategory", () => {
   it("groups objects by a name key", () => {
     const groups = groupByCategory([{ name: "x/1", results: 2 }, { name: "y/1", results: 0 }], (t) => t.name);
     expect(groups.map((g) => [g.category, g.items.length])).toEqual([["x", 1], ["y", 1]]);
+  });
+});
+
+describe("categoryLabel", () => {
+  it("writes a task category in sentence case", () => {
+    expect(categoryLabel("abnormal_lab")).toBe("Abnormal lab");
+    expect(categoryLabel("ICU_mortality")).toBe("ICU mortality");
+    expect(categoryLabel("")).toBe("");
+    expect(categoryLabel("icu_transfer")).toBe("ICU transfer");
+    expect(categoryLabel("in_icu")).toBe("In ICU");
+  });
+});
+
+describe("shortDescription", () => {
+  it("keeps the first sentence, without Markdown, cut at a word when long", () => {
+    expect(shortDescription("The CEHR-BERT model. More text.")).toBe("The CEHR-BERT model.");
+    expect(shortDescription("Uses `meds_tab/large` features. Then more.")).toBe("Uses meds_tab/large features.");
+    expect(shortDescription("MEDS-EIC-AR fine-tuned: upstream pretraining, then a linear head on the hidden state", 40)).toBe(
+      "MEDS-EIC-AR fine-tuned: upstream…",
+    );
+    expect(shortDescription(undefined)).toBe("");
   });
 });

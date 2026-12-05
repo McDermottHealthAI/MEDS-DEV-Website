@@ -1,5 +1,5 @@
 import { Fragment, useMemo, useState } from "react";
-import { formatCount, groupByCategory } from "../data/overview";
+import { categoryLabel, formatCount, groupByCategory } from "../data/overview";
 import {
   COVERAGE,
   bibLink,
@@ -100,14 +100,14 @@ function BenchmarkCard({
         {b.venue && <span className="muted">. {b.venue}</span>}
         {b.code && (
           <>
-            {" · "}
-            <ExtLink href={b.code}>code</ExtLink>
+            {". "}
+            <ExtLink href={b.code}>Code</ExtLink>
           </>
         )}
         {b.website && (
           <>
-            {" · "}
-            <ExtLink href={b.website}>website</ExtLink>
+            {". "}
+            <ExtLink href={b.website}>Website</ExtLink>
           </>
         )}
       </p>
@@ -164,7 +164,7 @@ function BenchmarkCard({
                             <div key={mt}>
                               <code>{mt}</code>
                               {registry.loaded && !registry.tasks.has(mt) && <span className="badge unregistered">unregistered</span>}
-                              <span className="muted"> · {resultsByTask.get(mt) ?? 0} results</span>
+                              <span className="muted"> {formatCount(resultsByTask.get(mt) ?? 0)} results</span>
                             </div>
                           ),
                         )}
@@ -245,21 +245,22 @@ export function PapersView({
         <input
           className="search"
           type="search"
-          placeholder="Search benchmarks, tasks, papers, authors…"
+          placeholder="Search benchmarks, tasks, papers and authors"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           aria-label="Search this page"
         />
         {query && (
           <span className="muted small">
-            {formatCount(benchmarks.length)} benchmark{benchmarks.length === 1 ? "" : "s"} · {formatCount(tasks.length)} task
-            {tasks.length === 1 ? "" : "s"} · {formatCount(entityShown.length)} model{entityShown.length === 1 ? "" : "s"} and datasets
+            {formatCount(benchmarks.length)} benchmark{benchmarks.length === 1 ? "" : "s"}, {formatCount(tasks.length)} task
+            {tasks.length === 1 ? "" : "s"}, {formatCount(entityShown.length)} models and datasets
           </span>
         )}
       </div>
       {nothing && <div className="alert alert--info margin-bottom--md">Nothing on this page matches “{query}”.</div>}
       <nav className="toc" aria-label="On this page">
-        <a href="#benchmarks">Benchmark suites</a> · <a href="#task-sources">Task source papers</a> ·{" "}
+        <a href="#benchmarks">Benchmark suites</a>
+        <a href="#task-sources">Task source papers</a>
         <a href="#entity-papers">Model and dataset papers</a>
       </nav>
 
@@ -297,7 +298,6 @@ export function PapersView({
             <button className="link-button" onClick={() => setOpenCats(new Set(taskGroups.map((g) => g.category)))}>
               Expand all
             </button>
-            {" · "}
             <button className="link-button" onClick={() => setOpenCats(new Set())}>
               Collapse all
             </button>
@@ -324,9 +324,9 @@ export function PapersView({
                     <span className="category-toggle__caret" aria-hidden="true">
                       {catOpen(category) ? "▾" : "▸"}
                     </span>
-                    {category.replace(/_/g, " ")}
+                    {categoryLabel(category)}
                     <span className="category-toggle__count">
-                      {formatCount(items.length)} task{items.length === 1 ? "" : "s"} · {formatCount(items.filter(hasSource).length)} with a source paper
+                      {formatCount(items.length)} task{items.length === 1 ? "" : "s"}, {formatCount(items.filter(hasSource).length)} with a source paper
                     </span>
                   </button>
                 </th>
@@ -350,7 +350,7 @@ export function PapersView({
                       {curatedSources.map((s) => (
                         <div key={s.url}>
                           <ExtLink href={s.url}>{s.title}</ExtLink>
-                          {s.note && <span className="muted"> · {s.note}</span>}
+                          {s.note && <span className="muted"> ({s.note})</span>}
                         </div>
                       ))}
                     </td>
@@ -390,7 +390,7 @@ export function PapersView({
                     <summary>
                       <code>{p.name}</code>{" "}
                       <span className="muted small">
-                        · {formatCount(p.refs.length)} paper{p.refs.length === 1 ? "" : "s"}
+                        {formatCount(p.refs.length)} paper{p.refs.length === 1 ? "" : "s"}
                         {p.links.length > 0 && `, ${formatCount(p.links.length)} link${p.links.length === 1 ? "" : "s"}`}
                       </span>
                     </summary>

@@ -1,12 +1,8 @@
 import { useState } from "react";
-import { formatCount, groupByCategory } from "../data/overview";
+import { categoryLabel, formatCount, groupByCategory } from "../data/overview";
+import { taskLabel } from "../data/tasks";
 
-/** `abnormal_lab/cbc/anemia/first_24h` -> `cbc → anemia (first 24h)`. */
-export const taskLabel = (task: string) => {
-  const parts = task.split("/").slice(1);
-  if (parts.length < 2) return task.replace(/_/g, " ");
-  return `${parts.slice(0, -1).join(" → ")} (${parts.at(-1)})`.replace(/_/g, " ");
-};
+export { taskLabel };
 
 /**
  * A list of tasks that stays small: up to `inline` tasks are shown as chips; more are folded into
@@ -23,7 +19,7 @@ export function TaskGroups({
 }) {
   const [open, setOpen] = useState<Set<string>>(new Set());
   const chip = (t: string) => (
-    <button key={t} className="chip chip--link" title={`${t}: open the task's page`} onClick={() => onOpenTask(t)}>
+    <button key={t} className="chip chip--link" title={t} onClick={() => onOpenTask(t)}>
       {taskLabel(t)}
     </button>
   );
@@ -48,18 +44,18 @@ export function TaskGroups({
             aria-expanded={open.has(g.category)}
             onClick={() => toggle(g.category)}
           >
-            {g.category.replace(/_/g, " ")} <span className="chip__count">{formatCount(g.items.length)}</span>
+            {categoryLabel(g.category)} <span className="chip__count">{formatCount(g.items.length)}</span>
           </button>
         ))}
         <button className="link-button task-groups__all" onClick={() => setOpen(allOpen ? new Set() : new Set(groups.map((g) => g.category)))}>
-          {allOpen ? "hide all" : "show all"}
+          {allOpen ? "Hide all" : "Show all"}
         </button>
       </div>
       {groups
         .filter((g) => open.has(g.category))
         .map((g) => (
           <div key={g.category} className="task-groups__open">
-            <div className="task-groups__title">{g.category.replace(/_/g, " ")}</div>
+            <div className="task-groups__title">{categoryLabel(g.category)}</div>
             <span className="chips">{g.items.map(chip)}</span>
           </div>
         ))}
