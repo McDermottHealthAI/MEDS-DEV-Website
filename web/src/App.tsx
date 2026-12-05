@@ -20,7 +20,7 @@ import * as leaderboard from "./data/leaderboard";
 import { DEFAULT_METRIC, DEFAULT_WEIGHTING, buildMatrix, datasetsOf, metricCatalog } from "./data/leaderboard";
 import * as normalize from "./data/normalize";
 import { buildOverview, modelColors } from "./data/overview";
-import { checkCuratedNames, parseCurated } from "./data/papers";
+import { checkBenchmarkTags, checkCuratedNames, parseCurated } from "./data/papers";
 import { httpFetcher, loadAll, withApiCache, type LoadResult } from "./data/sources";
 import type { ResultRow, SourceKind, SourceStatus } from "./data/types";
 
@@ -153,7 +153,10 @@ export function App() {
     return modelColors([...known, ...extra]);
   }, [data]);
   const contentProblems = useMemo(
-    () => [...CURATED.problems, ...(data ? checkCuratedNames(CURATED.curated, data.registry) : [])],
+    () => [
+      ...CURATED.problems,
+      ...(data ? [...checkCuratedNames(CURATED.curated, data.registry), ...checkBenchmarkTags(CURATED.curated, data.registry)] : []),
+    ],
     [data],
   );
 

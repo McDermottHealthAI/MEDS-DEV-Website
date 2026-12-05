@@ -3,7 +3,20 @@ import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { resolveConfig } from "./config";
 import { fixtureFetcher } from "./fixtures";
-import { bibLink, checkCuratedNames, coverageCounts, entityPapers, parseBibtex, parseCurated, searchBenchmark, shortAuthors, textMatch } from "./papers";
+import {
+  benchmarkTags,
+  bibLink,
+  checkBenchmarkTags,
+  checkCuratedNames,
+  coverageCounts,
+  entityPapers,
+  parseBibtex,
+  parseCurated,
+  searchBenchmark,
+  shortAuthors,
+  textMatch,
+} from "./papers";
+import type { Registry } from "./types";
 import { loadAll } from "./sources";
 
 describe("parseBibtex", () => {
@@ -105,6 +118,59 @@ describe("the shipped benchmarks.yaml", () => {
     const known = curated.benchmarks.flatMap((b) => b.meds_dev_datasets).filter((d) => !["MIMIC-IV", "eICU", "EHRShot", "INSPECT"].includes(d));
     expect(known).toEqual([]);
     expect(checkCuratedNames(curated, registry)).toEqual([]);
+    expect(checkBenchmarkTags(curated, registry)).toEqual([]);
+  });
+});
+
+describe("benchmark tags (a task's metadata.benchmarks in MEDS-DEV)", () => {
+  const task = (benchmarks?: unknown) => ({ data: { type: "task", entity: { metadata: { description: "d", benchmarks } } } });
+  const tasks = {
+    "lab/b": task(["ehrshot"]),
+    "lab/a": task(["ehrshot", "fomoh", "ehrshot"]),
+    "los/x": task(["nope"]),
+    "los/y": task("ehrshot"),
+    "los/z": task(),
+    mortality: { data: { type: "task" }, children: ["los/z"] },
+  };
+  const registry: Registry = {
+    loaded: true,
+    datasets: new Set(),
+    tasks: new Set(["lab/a", "lab/b", "los/x", "los/y", "los/z"]),
+    models: new Set(),
+    raw: { datasets: {}, tasks, models: {} },
+  };
+
+  it("collects each benchmark's tasks from the tags", () => {
+    expect(benchmarkTags(registry.raw)).toEqual(
+      new Map([
+        ["ehrshot", ["lab/a", "lab/b"]],
+        ["fomoh", ["lab/a"]],
+        ["nope", ["los/x"]],
+      ]),
+    );
+    expect(benchmarkTags(undefined)).toEqual(new Map());
+  });
+
+  it("reports where the tags and benchmarks.yaml disagree", () => {
+    const { curated } = parseCurated(`
+benchmarks:
+  - id: ehrshot
+    name: EHRSHOT
+    title: t
+    url: https://example.org
+    tasks:
+      - {name: A, status: equivalent, meds_dev_tasks: [lab/a]}
+      - {name: B, status: related, meds_dev_tasks: [lab/b]}
+      - {name: Z, status: equivalent, meds_dev_tasks: [los/z]}
+      - {name: Dev, status: in_development, meds_dev_tasks: [not/released/yet]}
+  - {id: fomoh, name: FoMoH, title: t, url: https://example.org, tasks: [{name: A, status: in_development, meds_dev_tasks: [lab/a]}]}
+`);
+    expect(checkBenchmarkTags(curated, registry)).toEqual([
+      'MEDS-DEV tags "los/x" with benchmark "nope", which benchmarks.yaml does not describe',
+      'EHRSHOT: MEDS-DEV tags "lab/b" with "ehrshot", but no task here maps to it as equivalent or in_development',
+      'EHRSHOT: "los/z" implements a task of the benchmark, but MEDS-DEV does not tag it with "ehrshot" (metadata.benchmarks)',
+    ]);
+    expect(checkBenchmarkTags(curated, { ...registry, loaded: false })).toEqual([]);
   });
 });
 

@@ -2,6 +2,7 @@ import { Fragment, useMemo, useState } from "react";
 import { categoryLabel, formatCount, groupByCategory } from "../data/overview";
 import {
   COVERAGE,
+  benchmarkTags,
   bibLink,
   coverageCounts,
   entityPapers,
@@ -59,6 +60,7 @@ function Citation({ e }: { e: BibEntry }) {
 function BenchmarkCard({
   b,
   tasks,
+  tagged,
   query,
   registry,
   resultsByTask,
@@ -66,6 +68,8 @@ function BenchmarkCard({
   b: Benchmark;
   /** The tasks to list: all of them, or those matching the search. */
   tasks: BenchmarkTask[];
+  /** The MEDS-DEV tasks tagged with this benchmark (`metadata.benchmarks`). */
+  tagged: string[];
   query: string;
   registry: Registry;
   resultsByTask: Map<string, number>;
@@ -123,6 +127,19 @@ function BenchmarkCard({
             ))
           : <span className="muted">none yet</span>}
       </p>
+      {registry.loaded && (
+        <p>
+          MEDS-DEV tasks tagged <code>{b.id}</code>:{" "}
+          {tagged.length
+            ? tagged.map((t) => (
+                <Fragment key={t}>
+                  <code>{t}</code>
+                  <span className="muted"> ({formatCount(resultsByTask.get(t) ?? 0)} results)</span>{" "}
+                </Fragment>
+              ))
+            : <span className="muted">none yet</span>}
+        </p>
+      )}
       {/* Folded by default; a search opens it on the matching tasks. Remounts when the search starts or ends. */}
       <details className="fold" key={query ? "search" : "browse"} open={Boolean(query)}>
         <summary>
@@ -211,7 +228,9 @@ export function PapersView({
   const [query, setQuery] = useState("");
   const [openCats, setOpenCats] = useState<Set<string>>(new Set());
   const taskLinks = new Map(papers.filter((p) => p.kind === "task").map((p) => [p.name, p.links]));
-  const benchesFor = (t: string) => curated.benchmarks.filter((b) => b.tasks.some((bt) => bt.meds_dev_tasks.includes(t)));
+  const tags = useMemo(() => benchmarkTags(registry.raw), [registry]);
+  const benchesFor = (t: string) =>
+    curated.benchmarks.filter((b) => tags.get(b.id)?.includes(t) || b.tasks.some((bt) => bt.meds_dev_tasks.includes(t)));
   const sourcesOf = (t: string) => ({ links: taskLinks.get(t) ?? [], curatedSources: curated.task_sources[t] ?? [] });
   const hasSource = (t: string) => {
     const { links, curatedSources } = sourcesOf(t);
@@ -269,11 +288,20 @@ export function PapersView({
         <p className="muted">
           Published benchmarks, their tasks, and how each maps to MEDS-DEV's released tasks:{" "}
           {(Object.keys(COVERAGE) as Coverage[]).map((c) => `${MARK[c]} ${LABEL[c]}: ${COVERAGE[c]}`).join("; ")}. Curated in{" "}
-          <code>web/src/content/benchmarks.yaml</code>.
+          <code>web/src/content/benchmarks.yaml</code>; the tasks of a benchmark are those MEDS-DEV tags with its id in their{" "}
+          <code>metadata.benchmarks</code>.
         </p>
         {benchmarks.length ? (
           benchmarks.map(({ b, tasks: shownTasks }) => (
-            <BenchmarkCard key={b.id} b={b} tasks={shownTasks} query={query} registry={registry} resultsByTask={resultsByTask} />
+            <BenchmarkCard
+              key={b.id}
+              b={b}
+              tasks={shownTasks}
+              tagged={tags.get(b.id) ?? []}
+              query={query}
+              registry={registry}
+              resultsByTask={resultsByTask}
+            />
           ))
         ) : (
           <p className="empty">{query ? "No benchmark matches the search." : "No benchmarks listed yet."}</p>

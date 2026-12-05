@@ -7,6 +7,10 @@
  * - curated: `src/content/benchmarks.yaml` in this repo, mapping prior benchmark suites (and the papers
  *   MEDS-DEV tasks come from) to MEDS-DEV's tasks and datasets. It is checked against MEDS-DEV's registry
  *   so a renamed or removed task shows up as a problem instead of a dead link.
+ *
+ * Which MEDS-DEV tasks belong to a benchmark comes from MEDS-DEV itself: a task lists the ids of the
+ * benchmarks it implements in its `metadata.benchmarks` (e.g. `[ehrshot, fomoh]`), and `benchmarkTags`
+ * collects them. `checkBenchmarkTags` reports where those tags and the curated mapping disagree.
  */
 import { parse as parseYaml } from "yaml";
 import type { Registry } from "./types";
@@ -314,4 +318,48 @@ export function searchBenchmark(b: Benchmark, q: string): { show: boolean; tasks
   if (textMatch(q, b.name, b.title, b.authors, b.summary, b.venue, ...b.meds_dev_datasets)) return { show: true, tasks: b.tasks };
   const tasks = b.tasks.filter((t) => textMatch(q, t.name, t.category, t.definition, t.note, ...t.meds_dev_tasks));
   return { show: tasks.length > 0, tasks };
+}
+
+// ---------------------------------------------------------------------------------------------------
+// Benchmark tags in MEDS-DEV's registry
+
+/** The statuses under which a MEDS-DEV task implements a benchmark's task, so MEDS-DEV tags it with the benchmark. */
+const IMPLEMENTS: readonly Coverage[] = ["equivalent", "in_development"];
+
+/**
+ * The MEDS-DEV tasks of each benchmark, by benchmark id: every task whose `metadata.benchmarks` lists the
+ * id, sorted by name.
+ */
+export function benchmarkTags(raw: Registry["raw"]): Map<string, string[]> {
+  const out = new Map<string, string[]>();
+  for (const [name, node] of Object.entries(rec(raw?.tasks)).sort(([a], [b]) => a.localeCompare(b))) {
+    const metadata = rec(rec(rec(rec(node).data).entity).metadata);
+    for (const id of new Set(strList(metadata.benchmarks))) out.set(id, [...(out.get(id) ?? []), name]);
+  }
+  return out;
+}
+
+/**
+ * Where MEDS-DEV's benchmark tags and the curated mapping disagree (empty until the registry loads): a tag
+ * naming a benchmark `benchmarks.yaml` does not describe, a tagged task that no benchmark task maps to as
+ * equivalent or in development, and a registered task mapped that way but not tagged.
+ */
+export function checkBenchmarkTags(c: Curated, reg: Registry): string[] {
+  if (!reg.loaded) return [];
+  const problems: string[] = [];
+  const tags = benchmarkTags(reg.raw);
+  const ids = new Set(c.benchmarks.map((b) => b.id));
+  for (const [id, tasks] of tags)
+    if (!ids.has(id))
+      problems.push(`MEDS-DEV tags ${tasks.map((t) => `"${t}"`).join(", ")} with benchmark "${id}", which benchmarks.yaml does not describe`);
+  for (const b of c.benchmarks) {
+    const tagged = new Set(tags.get(b.id) ?? []);
+    const mapped = new Set(b.tasks.filter((t) => IMPLEMENTS.includes(t.status)).flatMap((t) => t.meds_dev_tasks));
+    for (const t of tagged)
+      if (!mapped.has(t)) problems.push(`${b.name}: MEDS-DEV tags "${t}" with "${b.id}", but no task here maps to it as equivalent or in_development`);
+    for (const t of mapped)
+      if (reg.tasks.has(t) && !tagged.has(t))
+        problems.push(`${b.name}: "${t}" implements a task of the benchmark, but MEDS-DEV does not tag it with "${b.id}" (metadata.benchmarks)`);
+  }
+  return problems;
 }

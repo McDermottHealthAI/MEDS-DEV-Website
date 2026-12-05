@@ -164,14 +164,19 @@ dataset's papers); the search box filters all of them at once and opens what mat
     and how each maps to MEDS-DEV. A mapping is *equivalent* or *related* to a released task, *in development*
     (on MEDS-DEV's `dev` branch or in an open PR), or *missing*. Hand-curated in
     [`web/src/content/benchmarks.yaml`](web/src/content/benchmarks.yaml); the file's header documents its
-    format. Entries show *mapping unverified* until a maintainer sets `verified: true`.
+    format. Entries show *mapping unverified* until a maintainer sets `verified: true`. Which MEDS-DEV tasks
+    belong to a benchmark comes from MEDS-DEV itself: each task lists the benchmark ids it implements in its
+    `metadata.benchmarks` (e.g. `[ehrshot, fomoh]`), and each benchmark card lists the tasks tagged with its `id`.
 - **Task source papers**: every released MEDS-DEV task, with the papers in its `metadata.links` plus
     `task_sources` from `benchmarks.yaml`, and its number of accepted results.
 - **Model and dataset papers**: read from each entity's `refs.bib` and links in MEDS-DEV, so this list updates
     itself.
 
 Every MEDS-DEV name in `benchmarks.yaml` is checked against the published registry. The debug panel lists
-unknown names, and flags *in development* tasks once they are released, so their status can be updated.
+unknown names, and flags *in development* tasks once they are released, so their status can be updated. It also
+lists where MEDS-DEV's `metadata.benchmarks` tags and the file disagree: a tag naming a benchmark the file does
+not describe, a tagged task that no benchmark task maps to as *equivalent* or *in development*, and a released task
+mapped that way but not tagged.
 `npm test` fails if the shipped file has problems.
 
 ## Code layout

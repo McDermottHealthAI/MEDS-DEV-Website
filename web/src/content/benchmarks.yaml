@@ -5,7 +5,7 @@
 # `npm test` fails on them for the names in the bundled fixtures.
 #
 # benchmarks:                      prior benchmark suites
-#   - id: short-id                 unique, lowercase
+#   - id: short-id                 unique, lowercase; the id MEDS-DEV tasks list in metadata.benchmarks
 #     name: Display name
 #     title: Full paper title
 #     authors: "First et al."
@@ -29,6 +29,11 @@
 #         meds_dev_tasks: [MEDS-DEV task names, for every status but missing]
 #         link: Where an in_development task lives (PR or dev-branch file; optional)
 #         note: Optional explanation of the mapping
+#
+# Which MEDS-DEV tasks belong to a benchmark comes from MEDS-DEV: a task lists the ids of the benchmarks it
+# implements in its `metadata.benchmarks` (e.g. `benchmarks: [ehrshot, fomoh]`). Every MEDS-DEV task mapped
+# here as equivalent or in_development should carry its benchmark's id there, and no other task should; the
+# debug panel lists disagreements, and lists tags naming an id this file does not describe.
 #
 # task_sources:                    papers a MEDS-DEV task's definition comes from
 #   <meds-dev task name>:
