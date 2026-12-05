@@ -3,7 +3,9 @@ import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { resolveConfig } from "./config";
 import { fixtureFetcher } from "./fixtures";
+import benchmarkTasks from "../fixtures/entities_tasks_benchmarks.json";
 import {
+  benchmarkMembers,
   benchmarkTags,
   bibLink,
   checkBenchmarkTags,
@@ -108,16 +110,44 @@ describe("parseCurated", () => {
 });
 
 describe("the shipped benchmarks.yaml", () => {
-  it("parses without problems and only names registered MEDS-DEV entities", async () => {
+  it("parses without problems and only names registered MEDS-DEV datasets", async () => {
     const text = readFileSync(resolve(import.meta.dirname, "../content/benchmarks.yaml"), "utf8");
     const { curated, problems } = parseCurated(text);
     expect(problems).toEqual([]);
     const cfg = resolveConfig("");
     const { registry } = await loadAll(cfg, { fetcher: fixtureFetcher(cfg), dropped: [], devServer: false });
-    // The fixture registry has the real task and model names, and these datasets.
-    const known = curated.benchmarks.flatMap((b) => b.meds_dev_datasets).filter((d) => !["MIMIC-IV", "eICU", "EHRShot", "INSPECT"].includes(d));
-    expect(known).toEqual([]);
+    const unknown = curated.benchmarks.flatMap((b) => b.meds_dev_datasets).filter((d) => !registry.datasets.has(d));
+    expect(unknown).toEqual([]);
+  });
+
+  it("only names registered MEDS-DEV tasks, and agrees with MEDS-DEV's benchmark tags", async () => {
+    // entities_tasks_benchmarks.json: every MEDS-DEV task this file names or that MEDS-DEV tags with a benchmark,
+    // with its metadata.benchmarks, collated from MEDS-DEV (Medical-Event-Data-Standard/MEDS-DEV#421).
+    const text = readFileSync(resolve(import.meta.dirname, "../content/benchmarks.yaml"), "utf8");
+    const { curated } = parseCurated(text);
+    const cfg = resolveConfig("");
+    const { registry: base } = await loadAll(cfg, { fetcher: fixtureFetcher(cfg), dropped: [], devServer: false });
+    const registry: Registry = {
+      ...base,
+      tasks: new Set([...base.tasks, ...Object.keys(benchmarkTasks)]),
+      raw: { datasets: base.raw?.datasets, models: base.raw?.models, tasks: { ...(base.raw?.tasks as object), ...benchmarkTasks } },
+    };
     expect(checkCuratedNames(curated, registry)).toEqual([]);
+    expect(checkBenchmarkTags(curated, registry)).toEqual([]);
+    const members = benchmarkMembers(curated, registry);
+    expect(members.source).toBe("tags");
+    expect(Object.fromEntries([...members.tasks].map(([id, tasks]) => [id, tasks.length]))).toEqual({ ehrshot: 24, inspect: 7, fomoh: 7 });
+  });
+
+  it("falls back to its equivalent tasks while MEDS-DEV publishes no tags", async () => {
+    const text = readFileSync(resolve(import.meta.dirname, "../content/benchmarks.yaml"), "utf8");
+    const { curated } = parseCurated(text);
+    const cfg = resolveConfig("");
+    const { registry } = await loadAll(cfg, { fetcher: fixtureFetcher(cfg), dropped: [], devServer: false });
+    const members = benchmarkMembers(curated, registry);
+    expect(members.source).toBe("curated");
+    expect(members.tasks.get("inspect")).toContain("readmission/after_ctpa/30d");
+    expect(members.tasks.get("fomoh")).not.toContain("mortality/in_hospital/first_48h");
     expect(checkBenchmarkTags(curated, registry)).toEqual([]);
   });
 });
@@ -151,8 +181,7 @@ describe("benchmark tags (a task's metadata.benchmarks in MEDS-DEV)", () => {
     expect(benchmarkTags(undefined)).toEqual(new Map());
   });
 
-  it("reports where the tags and benchmarks.yaml disagree", () => {
-    const { curated } = parseCurated(`
+  const curatedYaml = `
 benchmarks:
   - id: ehrshot
     name: EHRSHOT
@@ -162,15 +191,33 @@ benchmarks:
       - {name: A, status: equivalent, meds_dev_tasks: [lab/a]}
       - {name: B, status: related, meds_dev_tasks: [lab/b]}
       - {name: Z, status: equivalent, meds_dev_tasks: [los/z]}
-      - {name: Dev, status: in_development, meds_dev_tasks: [not/released/yet]}
-  - {id: fomoh, name: FoMoH, title: t, url: https://example.org, tasks: [{name: A, status: in_development, meds_dev_tasks: [lab/a]}]}
-`);
+      - {name: Gone, status: equivalent, meds_dev_tasks: [not/registered]}
+  - {id: fomoh, name: FoMoH, title: t, url: https://example.org, tasks: [{name: A, status: equivalent, meds_dev_tasks: [lab/a]}]}
+`;
+
+  it("reports where the tags and benchmarks.yaml disagree", () => {
+    const { curated } = parseCurated(curatedYaml);
     expect(checkBenchmarkTags(curated, registry)).toEqual([
       'MEDS-DEV tags "los/x" with benchmark "nope", which benchmarks.yaml does not describe',
-      'EHRSHOT: MEDS-DEV tags "lab/b" with "ehrshot", but no task here maps to it as equivalent or in_development',
-      'EHRSHOT: "los/z" implements a task of the benchmark, but MEDS-DEV does not tag it with "ehrshot" (metadata.benchmarks)',
+      'EHRSHOT: MEDS-DEV tags "lab/b" with "ehrshot", but no paper task lists it as equivalent',
+      'EHRSHOT: "los/z" is listed as equivalent, but MEDS-DEV does not tag it with "ehrshot" (metadata.benchmarks)',
     ]);
     expect(checkBenchmarkTags(curated, { ...registry, loaded: false })).toEqual([]);
+  });
+
+  it("takes each suite's tasks from the tags, from the equivalent mapping while nothing is tagged", () => {
+    const { curated } = parseCurated(curatedYaml);
+    expect(benchmarkMembers(curated, registry)).toEqual({ source: "tags", tasks: benchmarkTags(registry.raw) });
+    const untagged: Registry = { ...registry, raw: { datasets: {}, tasks: { "los/z": task() }, models: {} } };
+    expect(benchmarkMembers(curated, untagged)).toEqual({
+      source: "curated",
+      tasks: new Map([
+        ["ehrshot", ["lab/a", "los/z", "not/registered"]],
+        ["fomoh", ["lab/a"]],
+      ]),
+    });
+    expect(checkBenchmarkTags(curated, untagged)).toEqual([]);
+    expect(benchmarkMembers(curated, { ...registry, loaded: false })).toEqual({ source: "none", tasks: new Map() });
   });
 });
 

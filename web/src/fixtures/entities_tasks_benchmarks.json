@@ -1,0 +1,554 @@
+{
+  "abnormal_lab/blood_chemistry/hyperkalemia/next_result_mild_or_worse": {
+    "children": [],
+    "data": {
+      "entity": {
+        "metadata": {
+          "benchmarks": [
+            "ehrshot"
+          ]
+        }
+      },
+      "type": "task"
+    },
+    "name": "abnormal_lab/blood_chemistry/hyperkalemia/next_result_mild_or_worse"
+  },
+  "abnormal_lab/blood_chemistry/hyperkalemia/next_result_moderate_or_worse": {
+    "children": [],
+    "data": {
+      "entity": {
+        "metadata": {
+          "benchmarks": [
+            "ehrshot"
+          ]
+        }
+      },
+      "type": "task"
+    },
+    "name": "abnormal_lab/blood_chemistry/hyperkalemia/next_result_moderate_or_worse"
+  },
+  "abnormal_lab/blood_chemistry/hyperkalemia/next_result_severe": {
+    "children": [],
+    "data": {
+      "entity": {
+        "metadata": {
+          "benchmarks": [
+            "ehrshot"
+          ]
+        }
+      },
+      "type": "task"
+    },
+    "name": "abnormal_lab/blood_chemistry/hyperkalemia/next_result_severe"
+  },
+  "abnormal_lab/blood_chemistry/hypoglycemia/next_result_mild_or_worse": {
+    "children": [],
+    "data": {
+      "entity": {
+        "metadata": {
+          "benchmarks": [
+            "ehrshot"
+          ]
+        }
+      },
+      "type": "task"
+    },
+    "name": "abnormal_lab/blood_chemistry/hypoglycemia/next_result_mild_or_worse"
+  },
+  "abnormal_lab/blood_chemistry/hypoglycemia/next_result_moderate_or_worse": {
+    "children": [],
+    "data": {
+      "entity": {
+        "metadata": {
+          "benchmarks": [
+            "ehrshot"
+          ]
+        }
+      },
+      "type": "task"
+    },
+    "name": "abnormal_lab/blood_chemistry/hypoglycemia/next_result_moderate_or_worse"
+  },
+  "abnormal_lab/blood_chemistry/hypoglycemia/next_result_severe": {
+    "children": [],
+    "data": {
+      "entity": {
+        "metadata": {
+          "benchmarks": [
+            "ehrshot"
+          ]
+        }
+      },
+      "type": "task"
+    },
+    "name": "abnormal_lab/blood_chemistry/hypoglycemia/next_result_severe"
+  },
+  "abnormal_lab/blood_chemistry/hyponatremia/next_result_mild_or_worse": {
+    "children": [],
+    "data": {
+      "entity": {
+        "metadata": {
+          "benchmarks": [
+            "ehrshot"
+          ]
+        }
+      },
+      "type": "task"
+    },
+    "name": "abnormal_lab/blood_chemistry/hyponatremia/next_result_mild_or_worse"
+  },
+  "abnormal_lab/blood_chemistry/hyponatremia/next_result_moderate_or_worse": {
+    "children": [],
+    "data": {
+      "entity": {
+        "metadata": {
+          "benchmarks": [
+            "ehrshot"
+          ]
+        }
+      },
+      "type": "task"
+    },
+    "name": "abnormal_lab/blood_chemistry/hyponatremia/next_result_moderate_or_worse"
+  },
+  "abnormal_lab/blood_chemistry/hyponatremia/next_result_severe": {
+    "children": [],
+    "data": {
+      "entity": {
+        "metadata": {
+          "benchmarks": [
+            "ehrshot"
+          ]
+        }
+      },
+      "type": "task"
+    },
+    "name": "abnormal_lab/blood_chemistry/hyponatremia/next_result_severe"
+  },
+  "abnormal_lab/cbc/anemia/next_result_mild_or_worse": {
+    "children": [],
+    "data": {
+      "entity": {
+        "metadata": {
+          "benchmarks": [
+            "ehrshot"
+          ]
+        }
+      },
+      "type": "task"
+    },
+    "name": "abnormal_lab/cbc/anemia/next_result_mild_or_worse"
+  },
+  "abnormal_lab/cbc/anemia/next_result_moderate_or_worse": {
+    "children": [],
+    "data": {
+      "entity": {
+        "metadata": {
+          "benchmarks": [
+            "ehrshot"
+          ]
+        }
+      },
+      "type": "task"
+    },
+    "name": "abnormal_lab/cbc/anemia/next_result_moderate_or_worse"
+  },
+  "abnormal_lab/cbc/anemia/next_result_severe": {
+    "children": [],
+    "data": {
+      "entity": {
+        "metadata": {
+          "benchmarks": [
+            "ehrshot"
+          ]
+        }
+      },
+      "type": "task"
+    },
+    "name": "abnormal_lab/cbc/anemia/next_result_severe"
+  },
+  "abnormal_lab/cbc/thrombocytopenia/next_result_mild_or_worse": {
+    "children": [],
+    "data": {
+      "entity": {
+        "metadata": {
+          "benchmarks": [
+            "ehrshot"
+          ]
+        }
+      },
+      "type": "task"
+    },
+    "name": "abnormal_lab/cbc/thrombocytopenia/next_result_mild_or_worse"
+  },
+  "abnormal_lab/cbc/thrombocytopenia/next_result_moderate_or_worse": {
+    "children": [],
+    "data": {
+      "entity": {
+        "metadata": {
+          "benchmarks": [
+            "ehrshot"
+          ]
+        }
+      },
+      "type": "task"
+    },
+    "name": "abnormal_lab/cbc/thrombocytopenia/next_result_moderate_or_worse"
+  },
+  "abnormal_lab/cbc/thrombocytopenia/next_result_severe": {
+    "children": [],
+    "data": {
+      "entity": {
+        "metadata": {
+          "benchmarks": [
+            "ehrshot"
+          ]
+        }
+      },
+      "type": "task"
+    },
+    "name": "abnormal_lab/cbc/thrombocytopenia/next_result_severe"
+  },
+  "icu_transfer/in_hospital/first_24h": {
+    "children": [],
+    "data": {
+      "entity": {
+        "metadata": {
+          "benchmarks": [
+            "ehrshot"
+          ]
+        }
+      },
+      "type": "task"
+    },
+    "name": "icu_transfer/in_hospital/first_24h"
+  },
+  "length_of_stay/hospital/discharge_within_7d_after_48h": {
+    "children": [],
+    "data": {
+      "entity": {
+        "metadata": {}
+      },
+      "type": "task"
+    },
+    "name": "length_of_stay/hospital/discharge_within_7d_after_48h"
+  },
+  "length_of_stay/hospital/shorter_than_7d_after_24h": {
+    "children": [],
+    "data": {
+      "entity": {
+        "metadata": {
+          "benchmarks": [
+            "ehrshot"
+          ]
+        }
+      },
+      "type": "task"
+    },
+    "name": "length_of_stay/hospital/shorter_than_7d_after_24h"
+  },
+  "mortality/fixed_horizon/180d_after_ctpa": {
+    "children": [],
+    "data": {
+      "entity": {
+        "metadata": {
+          "benchmarks": [
+            "inspect"
+          ]
+        }
+      },
+      "type": "task"
+    },
+    "name": "mortality/fixed_horizon/180d_after_ctpa"
+  },
+  "mortality/fixed_horizon/30d_after_ctpa": {
+    "children": [],
+    "data": {
+      "entity": {
+        "metadata": {
+          "benchmarks": [
+            "inspect"
+          ]
+        }
+      },
+      "type": "task"
+    },
+    "name": "mortality/fixed_horizon/30d_after_ctpa"
+  },
+  "mortality/fixed_horizon/365d_after_ctpa": {
+    "children": [],
+    "data": {
+      "entity": {
+        "metadata": {
+          "benchmarks": [
+            "inspect"
+          ]
+        }
+      },
+      "type": "task"
+    },
+    "name": "mortality/fixed_horizon/365d_after_ctpa"
+  },
+  "mortality/in_hospital/first_48h": {
+    "children": [],
+    "data": {
+      "entity": {
+        "metadata": {}
+      },
+      "type": "task"
+    },
+    "name": "mortality/in_hospital/first_48h"
+  },
+  "new_diagnosis/after_ctpa/pulmonary_hypertension_365d": {
+    "children": [],
+    "data": {
+      "entity": {
+        "metadata": {
+          "benchmarks": [
+            "inspect"
+          ]
+        }
+      },
+      "type": "task"
+    },
+    "name": "new_diagnosis/after_ctpa/pulmonary_hypertension_365d"
+  },
+  "new_diagnosis/after_discharge/acute_myocardial_infarction_1y": {
+    "children": [],
+    "data": {
+      "entity": {
+        "metadata": {
+          "benchmarks": [
+            "ehrshot"
+          ]
+        }
+      },
+      "type": "task"
+    },
+    "name": "new_diagnosis/after_discharge/acute_myocardial_infarction_1y"
+  },
+  "new_diagnosis/after_discharge/celiac_disease_1y": {
+    "children": [],
+    "data": {
+      "entity": {
+        "metadata": {
+          "benchmarks": [
+            "ehrshot"
+          ]
+        }
+      },
+      "type": "task"
+    },
+    "name": "new_diagnosis/after_discharge/celiac_disease_1y"
+  },
+  "new_diagnosis/after_discharge/essential_hypertension_1y": {
+    "children": [],
+    "data": {
+      "entity": {
+        "metadata": {
+          "benchmarks": [
+            "ehrshot"
+          ]
+        }
+      },
+      "type": "task"
+    },
+    "name": "new_diagnosis/after_discharge/essential_hypertension_1y"
+  },
+  "new_diagnosis/after_discharge/fomoh/acute_myocardial_infarction_1y": {
+    "children": [],
+    "data": {
+      "entity": {
+        "metadata": {
+          "benchmarks": [
+            "fomoh"
+          ]
+        }
+      },
+      "type": "task"
+    },
+    "name": "new_diagnosis/after_discharge/fomoh/acute_myocardial_infarction_1y"
+  },
+  "new_diagnosis/after_discharge/fomoh/hypertension_1y": {
+    "children": [],
+    "data": {
+      "entity": {
+        "metadata": {
+          "benchmarks": [
+            "fomoh"
+          ]
+        }
+      },
+      "type": "task"
+    },
+    "name": "new_diagnosis/after_discharge/fomoh/hypertension_1y"
+  },
+  "new_diagnosis/after_discharge/fomoh/ischemic_stroke_1y": {
+    "children": [],
+    "data": {
+      "entity": {
+        "metadata": {
+          "benchmarks": [
+            "fomoh"
+          ]
+        }
+      },
+      "type": "task"
+    },
+    "name": "new_diagnosis/after_discharge/fomoh/ischemic_stroke_1y"
+  },
+  "new_diagnosis/after_discharge/fomoh/osteoporosis_1y": {
+    "children": [],
+    "data": {
+      "entity": {
+        "metadata": {
+          "benchmarks": [
+            "fomoh"
+          ]
+        }
+      },
+      "type": "task"
+    },
+    "name": "new_diagnosis/after_discharge/fomoh/osteoporosis_1y"
+  },
+  "new_diagnosis/after_discharge/fomoh/schizophrenia_1y": {
+    "children": [],
+    "data": {
+      "entity": {
+        "metadata": {
+          "benchmarks": [
+            "fomoh"
+          ]
+        }
+      },
+      "type": "task"
+    },
+    "name": "new_diagnosis/after_discharge/fomoh/schizophrenia_1y"
+  },
+  "new_diagnosis/after_discharge/fomoh/steatotic_liver_disease_1y": {
+    "children": [],
+    "data": {
+      "entity": {
+        "metadata": {
+          "benchmarks": [
+            "fomoh"
+          ]
+        }
+      },
+      "type": "task"
+    },
+    "name": "new_diagnosis/after_discharge/fomoh/steatotic_liver_disease_1y"
+  },
+  "new_diagnosis/after_discharge/fomoh/type_2_diabetes_1y": {
+    "children": [],
+    "data": {
+      "entity": {
+        "metadata": {
+          "benchmarks": [
+            "fomoh"
+          ]
+        }
+      },
+      "type": "task"
+    },
+    "name": "new_diagnosis/after_discharge/fomoh/type_2_diabetes_1y"
+  },
+  "new_diagnosis/after_discharge/hyperlipidemia_1y": {
+    "children": [],
+    "data": {
+      "entity": {
+        "metadata": {
+          "benchmarks": [
+            "ehrshot"
+          ]
+        }
+      },
+      "type": "task"
+    },
+    "name": "new_diagnosis/after_discharge/hyperlipidemia_1y"
+  },
+  "new_diagnosis/after_discharge/pancreatic_cancer_1y": {
+    "children": [],
+    "data": {
+      "entity": {
+        "metadata": {
+          "benchmarks": [
+            "ehrshot"
+          ]
+        }
+      },
+      "type": "task"
+    },
+    "name": "new_diagnosis/after_discharge/pancreatic_cancer_1y"
+  },
+  "new_diagnosis/after_discharge/systemic_lupus_erythematosus_1y": {
+    "children": [],
+    "data": {
+      "entity": {
+        "metadata": {
+          "benchmarks": [
+            "ehrshot"
+          ]
+        }
+      },
+      "type": "task"
+    },
+    "name": "new_diagnosis/after_discharge/systemic_lupus_erythematosus_1y"
+  },
+  "readmission/after_ctpa/180d": {
+    "children": [],
+    "data": {
+      "entity": {
+        "metadata": {
+          "benchmarks": [
+            "inspect"
+          ]
+        }
+      },
+      "type": "task"
+    },
+    "name": "readmission/after_ctpa/180d"
+  },
+  "readmission/after_ctpa/30d": {
+    "children": [],
+    "data": {
+      "entity": {
+        "metadata": {
+          "benchmarks": [
+            "inspect"
+          ]
+        }
+      },
+      "type": "task"
+    },
+    "name": "readmission/after_ctpa/30d"
+  },
+  "readmission/after_ctpa/365d": {
+    "children": [],
+    "data": {
+      "entity": {
+        "metadata": {
+          "benchmarks": [
+            "inspect"
+          ]
+        }
+      },
+      "type": "task"
+    },
+    "name": "readmission/after_ctpa/365d"
+  },
+  "readmission/hospital/30d": {
+    "children": [],
+    "data": {
+      "entity": {
+        "metadata": {
+          "benchmarks": [
+            "ehrshot"
+          ]
+        }
+      },
+      "type": "task"
+    },
+    "name": "readmission/hospital/30d"
+  }
+}
