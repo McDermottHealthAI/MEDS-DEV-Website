@@ -95,6 +95,16 @@ export function taskReadmes(manifest: unknown, repo: string, task: string): Task
   return out;
 }
 
+/**
+ * The README a dataset or model manifest embeds for `key` (`data.readme`), with its file in MEDS-DEV; a
+ * model's category folder (`meds_tab` for `meds_tab/tiny`) has its own.
+ */
+export function entityReadme(manifest: unknown, kind: "datasets" | "models", repo: string, key: string): TaskReadme | undefined {
+  const text = rec(rec(rec(manifest)[key]).data).readme;
+  if (typeof text !== "string" || !text.trim()) return undefined;
+  return { folder: key, text, ...repoFile(repo, `src/MEDS_DEV/${kind}/${key}/README.md`) };
+}
+
 /** The config as the manifest embeds it (parsed, so without comments), back as YAML. */
 export function embeddedConfigYaml(manifest: unknown, task: string): string | undefined {
   const data = rec(rec(rec(manifest)[task]).data);

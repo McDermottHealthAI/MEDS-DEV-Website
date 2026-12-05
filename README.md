@@ -15,9 +15,15 @@ It looks like the [MEDS website](https://medical-event-data-standard.github.io):
     against every dataset showing which models have results there.
 - **Leaderboard** (`?view=leaderboard`): tasks × models for one dataset and metric, plus every result.
 - **Datasets**, **Tasks**, **Models** (`?view=datasets|tasks|models`): searchable cards built from MEDS-DEV's
-    entity manifests: descriptions, supported tasks or datasets, results, papers and links, the MEDS-DEV source
+    entity manifests: descriptions, supported tasks or datasets, results, papers and links, READMEs, the MEDS-DEV source
     (ACES config for tasks), and Ask-MEDS links.
 - **Benchmarks & papers** (`?view=papers`): see [below](#benchmarks--papers-tab).
+- **Docs** (`?view=docs&page=<repository path>`, default `README.md`): MEDS-DEV's own Markdown pages (README,
+    CONTRIBUTORS, `templates/*.md`, and the READMEs of `src/MEDS_DEV/evaluation`, `results` and `web`), with a
+    sidebar and a link to view or edit each page on GitHub. See [MEDS-DEV's Markdown](#meds-devs-markdown).
+- **API** (`?view=api&module=<dotted path>`): MEDS-DEV's Python API reference, one module per page: each member's
+    signature, docstring (parameter, return and raises tables, examples), class members, a link to its source lines
+    on GitHub, and an anchor (`#MEDS_DEV.utils.temp_env`). The sidebar's box filters modules and members by name.
 
 ## How results get here
 
@@ -42,8 +48,21 @@ Ask-MEDS "Submit to the MEDS-DEV leaderboard"     anyone else
 | pending  | `api.github.com/repos/Medical-Event-Data-Standard/MEDS-DEV/issues?labels=result-submission`    | `pending` |
 | local    | `web/local-results/*.json` (dev server only), or JSON files dropped onto the page              | `local`   |
 
+Other files from MEDS-DEV's `_web` branch (same base URL, `raw.githubusercontent.com/<repo>/<ref>/`):
+
+| File                                    | Used by                                                    | Loaded                    |
+| --------------------------------------- | ---------------------------------------------------------- | ------------------------- |
+| `entities/{datasets,tasks,models}.json` | registry, entity pages, their READMEs                      | on page load              |
+| `entities/docs.json`                    | Docs view; links between READMEs and docs pages            | when Markdown first shows |
+| `entities/api.json`                     | API view                                                   | when the API view opens   |
+| `task_figures/<task>/*`                 | task pages (Taskviz figure, windows and predicates tables) | when a task page opens    |
+| `results/all_results.json`              | accepted results (above)                                   | on page load              |
+
+A missing `docs.json` or `api.json` (HTTP 404, until MEDS-DEV publishes it) only puts a one-line note in its own
+view; the rest of the site is unaffected.
+
 The entity registry (`_web/entities/{datasets,tasks,models}.json`) is loaded too, to flag names that MEDS-DEV
-does not register. MEDS-DEV accepts such results, because it only checks names for results made with its
+does not register (and for each entity's description and README). MEDS-DEV accepts such results, because it only checks names for results made with its
 current release.
 
 - **Ask-MEDS results** are recognized by `version: "unearth-ai-…"` or `model: "meds_tab/medsboost"` and get an
@@ -94,6 +113,32 @@ code concentration, vocabulary mapping and a health check. The Datasets tab gets
 - **Reading the files.** `web/src/data/summaryStats/` is ported from the MEDS website, so both sites read the files
     the same way; keep them in step.
 
+## MEDS-DEV's Markdown
+
+READMEs (dataset pages, task pages, model cards) and the Docs and API views render MEDS-DEV's Markdown as GitHub
+does: GitHub-flavored Markdown with tables and alerts (`> [!NOTE]`), parsed by [marked](https://marked.js.org) with
+[marked-alert](https://github.com/bent10/marked-extensions/tree/main/packages/alert) and sanitized by
+[DOMPurify](https://github.com/cure53/DOMPurify), since the text comes from another repository. The renderer is its
+own chunk, downloaded when the first Markdown shows. Code blocks are not highlighted.
+
+Links are written relative to their file, so each relative link is resolved against the file's path in MEDS-DEV and
+then sent to the page that shows it ([`web/src/data/mdLinks.ts`](web/src/data/mdLinks.ts)):
+
+| Link target (after resolving)                            | Goes to                                                   |
+| -------------------------------------------------------- | --------------------------------------------------------- |
+| a dataset's README or folder                             | its dataset page (`?view=dataset&dataset=…`, anchor kept) |
+| a task's `.yaml`                                         | its task page                                             |
+| a task folder's README or folder                         | the Tasks view, its top-level category open               |
+| a model's (or model folder's) README or folder           | the Models view, scrolled to its card                     |
+| `src/MEDS_DEV/{datasets,tasks,models}/` itself           | the Datasets, Tasks or Models view                        |
+| a page in `docs.json` (or a folder whose README is one)  | the Docs view (anchor kept)                               |
+| anything else                                            | the file on GitHub (`blob/main/…`, `tree/main/…`)         |
+| a relative image                                         | `raw.githubusercontent.com/<repo>/main/…`                 |
+| an absolute link, `mailto:`, or an in-page anchor (`#…`) | unchanged                                                 |
+
+Headings get GitHub's anchors, so `#access-requirements` and `README.md#access-requirements` work. Links to this
+site open without reloading it, and the back button returns.
+
 ## Style panel
 
 The *Aa* button at the bottom right opens live style options: the font (system fonts as on the MEDS website, serif
@@ -143,6 +188,8 @@ sizes.
 | `?data=fixtures`     | offline sample data from `web/src/fixtures/` (pending/local are synthetic) |
 | `?ref=<branch>`      | read results and entities from another MEDS-DEV branch than `_web`         |
 | `?repo=<owner/name>` | read from a fork of MEDS-DEV                                               |
+| `?docs=<url>`        | load `docs.json` from any URL (e.g. one generated locally; needs CORS)     |
+| `?api=<url>`         | load `api.json` from any URL                                               |
 | `?results=<url>`     | load `all_results.json` from any URL                                       |
 | `?issues=<url>`      | load the pending-issue list from any URL                                   |
 | `?view=leaderboard`  | open the Leaderboard page (`?view=papers`: Benchmarks & papers)            |
@@ -191,10 +238,14 @@ web/
     │   ├── upset.ts        landing page: UpSet plot sets and intersections
     │   ├── datasetStats.ts dataset pages: meds_summary_stats loading and matching (summaryStats/: ported reader)
     │   ├── papers.ts       BibTeX reader, entity papers, benchmarks.yaml parsing and checks
+    │   ├── mdLinks.ts      where links in MEDS-DEV's Markdown go on this site
+    │   ├── docs.ts         docs.json: pages, sidebar groups, loading once per page load
+    │   ├── api.ts          api.json: modules, members, section tables, source links
     │   ├── fixtures.ts     offline data for ?data=fixtures and tests
     │   └── data.test.ts
     ├── content/            benchmarks.yaml (curated benchmark → MEDS-DEV task mapping)
-    ├── components/         Layout (navbar, footer), HomePage, UpsetPlot, Leaderboard, PapersView, ResultsTable, ResultDrawer, DebugPanel, DropZone, StylePanel
+    ├── components/         Layout (navbar, footer), HomePage, UpsetPlot, Leaderboard, PapersView, ResultsTable, ResultDrawer, DebugPanel, DropZone, StylePanel,
+    │                       Markdown (+ markdownRender, the lazily loaded renderer), DocsView, ApiView
     ├── styleOptions.ts     the style panel's options (STYLE_PANEL_ENABLED turns the panel off)
     └── App.tsx
 ```

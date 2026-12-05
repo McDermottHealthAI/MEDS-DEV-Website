@@ -4,6 +4,7 @@ import { fixtureFetcher, fixtureTextFetcher } from "./fixtures";
 import { loadAll } from "./sources";
 import {
   embeddedConfigYaml,
+  entityReadme,
   fetchText,
   newTaskUrl,
   parseMarkdownTable,
@@ -197,5 +198,21 @@ describe("taskLabel", () => {
     expect(taskLabel("mortality/in_icu/first_24h")).toBe("in icu (first 24h)");
     expect(taskLabel("readmission/30d")).toBe("30d");
     expect(taskLabel("single")).toBe("single");
+  });
+});
+
+describe("entityReadme", () => {
+  const manifest = { "meds_tab": { data: { readme: "# MEDS-Tab" } }, "meds_tab/tiny": { data: { entity: {}, readme: "" } } };
+  it("returns the embedded README with its file in MEDS-DEV", () => {
+    expect(entityReadme(manifest, "models", REPO, "meds_tab")).toMatchObject({
+      folder: "meds_tab",
+      text: "# MEDS-Tab",
+      path: "src/MEDS_DEV/models/meds_tab/README.md",
+      edit: `https://github.com/${REPO}/edit/main/src/MEDS_DEV/models/meds_tab/README.md`,
+    });
+  });
+  it("is undefined for an empty or missing README", () => {
+    expect(entityReadme(manifest, "models", REPO, "meds_tab/tiny")).toBeUndefined();
+    expect(entityReadme(undefined, "datasets", REPO, "MIMIC-IV")).toBeUndefined();
   });
 });

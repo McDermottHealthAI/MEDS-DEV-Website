@@ -317,7 +317,6 @@ button.link { border: 0; padding: 0; background: none; color: var(--ifm-link-col
 .code-block code { display: block; background: none; border: 0; padding: 0; white-space: pre; }
 .code-line { display: block; }
 .code-line::before { counter-increment: line; content: counter(line); display: inline-block; width: 2.5rem; margin-right: 1rem; padding-right: 0.5rem; text-align: right; color: var(--muted); border-right: 1px solid var(--ifm-color-emphasis-300); user-select: none; }
-.readme-text { white-space: pre-wrap; font-size: var(--fs-sm); margin: 0; }
 .taskviz-table { display: table; width: 100%; font-size: var(--fs-sm); }
 .taskviz-table td code { font-size: var(--fs-xs); }
 
@@ -435,3 +434,68 @@ html[data-font="serif"] .ds-tile__value { font-family: var(--ifm-heading-font-fa
 .ds-measures .pills__item--active { background: var(--ifm-color-primary); color: #fff; }
 .ds-measures .pills__item:not(.pills__item--active):hover { background: var(--ifm-color-emphasis-200); }
 .task-subtitle .badge:first-child { margin-left: 0; }
+
+/* ---- MEDS-DEV's Markdown (READMEs, Docs, API docstrings): Infima's .markdown typography ------------- */
+html { scroll-padding-top: calc(var(--ifm-navbar-height) + 0.75rem); }
+.md { overflow-wrap: break-word; }
+.md h1:first-child { --ifm-h1-font-size: 2rem; }
+.md img { max-width: 100%; height: auto; }
+.md > :last-child { margin-bottom: 0; }
+.md pre { font-size: var(--fs-sm); }
+.md table { font-size: var(--fs-sm); }
+.md details { margin-bottom: var(--ifm-spacing-vertical); }
+.md summary { cursor: pointer; }
+/* Inside a page (dataset, task and model READMEs), the README's headings stay below the page's own. */
+.md--embedded h1 { font-size: var(--fs-xl); }
+.md--embedded h2 { font-size: var(--fs-lg); }
+.md--embedded h3, .md--embedded h4 { font-size: var(--fs-md); }
+.md--embedded { font-size: var(--fs-md); }
+/* GitHub alerts (> [!NOTE] ...), as Infima alerts. */
+.markdown-alert { border-left: 4px solid var(--alert-border); background: var(--alert-bg); border-radius: var(--ifm-global-radius); padding: 0.75rem 1rem; margin-bottom: var(--ifm-spacing-vertical); }
+.markdown-alert > :last-child { margin-bottom: 0; }
+.markdown-alert-title { display: flex; align-items: center; gap: 0.4rem; font-weight: 600; color: var(--alert-border); margin-bottom: 0.4rem; }
+.markdown-alert-title svg { fill: currentColor; }
+.markdown-alert-note { --alert-border: var(--ifm-color-info-darkest); --alert-bg: var(--ifm-color-info-contrast-background); }
+.markdown-alert-tip { --alert-border: var(--ifm-color-success-darkest); --alert-bg: var(--ifm-color-success-contrast-background); }
+.markdown-alert-important { --alert-border: #6a4ce2; --alert-bg: #f1edfd; }
+.markdown-alert-warning { --alert-border: var(--ifm-color-warning-darkest); --alert-bg: var(--ifm-color-warning-contrast-background); }
+.markdown-alert-caution { --alert-border: var(--ifm-color-danger-darkest); --alert-bg: var(--ifm-color-danger-contrast-background); }
+.anchor-target { display: block; scroll-margin-top: calc(var(--ifm-navbar-height) + 0.75rem); }
+.dataset-readme .file-actions { align-items: center; }
+
+/* ---- Docs and API views ------------------------------------------------------------------------- */
+.docs-sidebar { position: sticky; top: calc(var(--ifm-navbar-height) + 1rem); align-self: flex-start; max-height: calc(100vh - var(--ifm-navbar-height) - 2rem); overflow-y: auto; }
+.docs-sidebar .menu { padding: 0; font-size: var(--fs-sm); }
+.docs-sidebar__group { font-size: var(--fs-xs); font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; padding: 0.75rem var(--ifm-menu-link-padding-horizontal) 0.2rem; }
+.docs-sidebar .menu__list .menu__list { margin: 0; padding-left: 0; }
+.docs-actions { align-items: center; justify-content: flex-end; margin-top: 0; }
+.docs-actions code { margin-right: auto; background: none; border: 0; }
+.api-filter { width: 100%; min-width: 0; box-sizing: border-box; margin-bottom: 0.5rem; }
+.api-menu__module { font-family: var(--ifm-font-family-monospace); font-size: var(--fs-sm); word-break: break-all; }
+.api-menu__member { font-family: var(--ifm-font-family-monospace); font-size: var(--fs-xs); padding-left: 1.5rem; }
+.api-module-title { font-size: var(--fs-xl); margin-bottom: 0.25rem; }
+.api-module-title code { font-size: inherit; background: none; border: 0; padding: 0; }
+.api-members-title { font-size: var(--fs-lg); margin-top: 2rem; padding-bottom: 0.3rem; border-bottom: 1px solid var(--border); }
+.api-member { margin: 1.5rem 0; }
+.api-members { margin-left: 0.4rem; padding-left: 1rem; border-left: 2px solid var(--ifm-color-emphasis-200); }
+.api-member__head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.5rem; font-size: var(--fs-lg); margin-bottom: 0.4rem; }
+h4.api-member__head { font-size: var(--fs-md); }
+.api-member__head code { font-size: inherit; background: none; border: 0; padding: 0; }
+.api-anchor { color: var(--muted); font-weight: 400; opacity: 0.5; }
+.api-member:hover > .api-member__head .api-anchor, .api-anchor:focus { opacity: 1; }
+.api-source { margin-left: auto; font-size: var(--fs-xs); font-weight: 400; }
+.api-kind { font-size: var(--fs-xs); font-weight: 500; background: var(--surface-alt); color: var(--muted); border: 1px solid var(--border); }
+.api-kind--class { color: #6a4ce2; }
+.api-kind--function { color: var(--ifm-color-success-darkest); }
+.api-signature { font-size: var(--fs-sm); white-space: pre-wrap; word-break: break-word; margin-bottom: 0.6rem; }
+.api-code { font-size: var(--fs-sm); }
+.api-section h5 { font-size: var(--fs-sm); color: var(--muted); margin: 0.75rem 0 0.3rem; }
+.api-table { display: table; width: 100%; font-size: var(--fs-sm); margin-bottom: 0.75rem; }
+.api-table th { text-align: left; }
+.api-table td { vertical-align: top; }
+.api-table th:not(:last-child), .api-table td:not(:last-child) { width: 1%; white-space: nowrap; }
+.api-table td code { font-size: var(--fs-xs); white-space: nowrap; }
+.md--api { font-size: var(--fs-md); }
+.md--api p:last-child { margin-bottom: 0.5rem; }
+.md--cell p { margin: 0; }
+.api-admonition .md { margin-top: 0.25rem; }

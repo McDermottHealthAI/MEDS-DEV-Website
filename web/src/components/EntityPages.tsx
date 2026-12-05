@@ -3,7 +3,7 @@ import { ASK_MEDS } from "../content/links";
 import { buildOverview, categoryLabel, formatCount, groupByCategory, plainText } from "../data/overview";
 import { ASK_MEDS_MODELS } from "../data/normalize";
 import { bibLink, entityPapers, shortAuthors, type EntityPapers } from "../data/papers";
-import { newTaskUrl } from "../data/tasks";
+import { entityReadme, newTaskUrl } from "../data/tasks";
 import type { DataConfig } from "../data/config";
 import { datasetLinks, statsForDataset, type EtlStatsEntry } from "../data/datasetStats";
 import { formatCompact } from "../data/statsFormat";
@@ -11,6 +11,7 @@ import type { Registry, ResultRow } from "../data/types";
 import { distribution, useDatasetStats } from "./DatasetStats";
 import { AskMedsLink } from "./AskMedsLink";
 import { DOCS } from "./Layout";
+import { ReadmeDetails } from "./Markdown";
 import { ModelPill } from "./ModelPill";
 import { TaskGroups, taskLabel } from "./TaskGroups";
 import { useQueryState } from "../queryState";
@@ -80,15 +81,21 @@ function EntityCard({
   badges,
   children,
   footer,
+  anchors = [],
 }: {
   title: ReactNode;
   subtitle?: ReactNode;
   badges?: ReactNode;
   children: ReactNode;
   footer: ReactNode;
+  /** Ids that links to this card can use (`?view=models#model-<name>`). */
+  anchors?: string[];
 }) {
   return (
     <div className="col col--6 margin-bottom--lg">
+      {anchors.map((a) => (
+        <span key={a} id={a} className="anchor-target" />
+      ))}
       <div className="card entity-card">
         <div className="card__header">
           <h3>
@@ -354,7 +361,7 @@ export function TasksPage({
       </div>
       {groups.map(({ category: cat, items }) => (
         <Fragment key={cat}>
-          <h2 className="category-title">
+          <h2 className="category-title" id={`category-${cat}`}>
             <button className="category-toggle" aria-expanded={isOpen(cat)} onClick={() => toggle(cat)} disabled={Boolean(q)}>
               <span className="category-toggle__caret" aria-hidden="true">
                 {isOpen(cat) ? "▾" : "▸"}
@@ -460,6 +467,19 @@ export function ModelsPage({
     if (!own || !parent) return own ?? parent;
     return { ...own, refs: [...parent.refs, ...own.refs], links: [...new Set([...parent.links, ...own.links])] };
   };
+  // Links to a model or its category folder (from READMEs) land on its card; a category on its first card.
+  const familyOf = (name: string) => (name.includes("/") ? name.split("/")[0] : undefined);
+  const firstOfFamily = new Set<string>();
+  const anchorsFor = (name: string) => {
+    const fam = familyOf(name);
+    const out = [`model-${name}`];
+    if (fam && !firstOfFamily.has(fam)) {
+      firstOfFamily.add(fam);
+      out.unshift(`model-${fam}`);
+    }
+    return out;
+  };
+  const manifest = registry.raw?.models;
   return (
     <main className="container margin-vert--lg">
       <PageHeader
@@ -473,9 +493,13 @@ export function ModelsPage({
       <div className="row">
         {shown.map((m) => {
           const ds = byDataset(m.name);
+          const own = entityReadme(manifest, "models", repo, m.name);
+          const fam = familyOf(m.name);
+          const family = fam ? entityReadme(manifest, "models", repo, fam) : undefined;
           return (
             <EntityCard
               key={m.name}
+              anchors={anchorsFor(m.name)}
               title={<ModelPill name={m.name} color={colors.get(m.name)} />}
               badges={
                 <>
@@ -517,6 +541,8 @@ export function ModelsPage({
                 )}
               </div>
               <Refs papers={papersFor(m.name)} />
+              {own && <ReadmeDetails file={own} text={own.text} />}
+              {family && <ReadmeDetails file={family} text={family.text} label={`${fam} README`} />}
             </EntityCard>
           );
         })}

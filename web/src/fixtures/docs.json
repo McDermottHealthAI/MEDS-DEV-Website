@@ -1,0 +1,42 @@
+{
+  "README.md": {
+    "path": "README.md",
+    "title": "MEDS-DEV",
+    "markdown": "# MEDS-DEV\n\nMEDS-DEV is a benchmark for machine learning on [MEDS](https://medical-event-data-standard.github.io) data.\nThis fixture is SYNTHETIC text that exercises the site's Markdown rendering.\n\n> [!NOTE]\n> MEDS-DEV stores configuration, not model code.\n\n> [!WARNING]\n> Results are not final yet.\n\n## Contents\n\n- [Contributing](CONTRIBUTORS.md) and [testing](./CONTRIBUTORS.md#testing)\n- The [dataset template](templates/dataset.md) and [model template](templates/model.md)\n- Datasets such as [MIMIC-IV](src/MEDS_DEV/datasets/MIMIC-IV/README.md) and [eICU](src/MEDS_DEV/datasets/eICU/)\n- Tasks: [mortality](src/MEDS_DEV/tasks/mortality/README.md), [in-ICU mortality, first 24h](src/MEDS_DEV/tasks/mortality/in_icu/first_24h.yaml)\n- Models: [MEDS-Tab](src/MEDS_DEV/models/meds_tab/), [tiny](src/MEDS_DEV/models/meds_tab/tiny/README.md)\n- [Evaluation](src/MEDS_DEV/evaluation/README.md), [shared utilities](src/MEDS_DEV/utils.py) and the [contents](#contents) of this page\n\n## Entry points\n\n| Command | What it does |\n| --- | --- |\n| `meds-dev-dataset` | Builds a MEDS dataset |\n| `meds-dev-task` | Extracts task labels |\n| `meds-dev-model` | Trains and predicts |\n\n```bash\npip install MEDS-DEV\nmeds-dev-dataset dataset=MIMIC-IV_DEMO output_dir=$OUT\n```\n\n<details>\n<summary>Raw HTML from the source file</summary>\n\nInline <code>code</code> and an image: <img src=\"https://img.shields.io/badge/MEDS-0.4.1-blue\" alt=\"MEDS 0.4.1\">.\n\n</details>\n"
+  },
+  "CONTRIBUTORS.md": {
+    "path": "CONTRIBUTORS.md",
+    "title": "Contributing to MEDS-DEV",
+    "markdown": "# Contributing to MEDS-DEV\n\nContributions of datasets, tasks and models are welcome. See the [README](README.md) first.\n\n## Testing\n\n```bash\npytest --doctest-modules -m \"not integration\" -x\n```\n\n> [!TIP]\n> Add the `full-ci` label to a pull request to run every integration lane.\n\n## Templates\n\nStart from the [dataset template](templates/dataset.md).\n"
+  },
+  "templates/README.md": {
+    "path": "templates/README.md",
+    "title": "Templates",
+    "markdown": "# Templates\n\nStarting points for new [datasets](dataset.md) and [models](model.md).\n"
+  },
+  "templates/dataset.md": {
+    "path": "templates/dataset.md",
+    "title": "Dataset template",
+    "markdown": "# Dataset: `<name>`\n\nCopy this into `src/MEDS_DEV/datasets/<name>/README.md`. Compare with [MIMIC-IV](../src/MEDS_DEV/datasets/MIMIC-IV/README.md).\n\n## Access requirements\n\nWhat a user needs to get the raw data.\n"
+  },
+  "templates/model.md": {
+    "path": "templates/model.md",
+    "title": "Model template",
+    "markdown": "# Model: `<name>`\n\nCopy this into `src/MEDS_DEV/models/<name>/README.md`.\n"
+  },
+  "src/MEDS_DEV/evaluation/README.md": {
+    "path": "src/MEDS_DEV/evaluation/README.md",
+    "title": "Evaluation",
+    "markdown": "# Evaluation\n\n`meds-dev-evaluation` scores a model's predictions with [meds-evaluation](https://github.com/kamilest/meds-evaluation).\nIts configuration is in [`_evaluation.yaml`](../configs/_evaluation.yaml); results are packaged by [results](../results/README.md).\n"
+  },
+  "src/MEDS_DEV/results/README.md": {
+    "path": "src/MEDS_DEV/results/README.md",
+    "title": "Results",
+    "markdown": "# Results\n\n`meds-dev-pack-result` packs an evaluation into a result JSON; `meds-dev-validate-result` checks one.\n"
+  },
+  "src/MEDS_DEV/web/README.md": {
+    "path": "src/MEDS_DEV/web/README.md",
+    "title": "Web artifacts",
+    "markdown": "# Web artifacts\n\nThe `_web` branch holds the entity manifests, `docs.json`, `api.json` and the task figures this site reads.\n"
+  }
+}

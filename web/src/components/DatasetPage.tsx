@@ -4,10 +4,13 @@ import type { DataConfig } from "../data/config";
 import { MEDS_DATASETS_PAGE, datasetLinks, rankBy, statsFileUrl, statsForDataset, type DatasetStatsData, type EtlStatsEntry } from "../data/datasetStats";
 import { formatCount } from "../data/overview";
 import { formatCompact, formatShare } from "../data/statsFormat";
+import { entityReadme } from "../data/tasks";
 import type { Registry, ResultRow } from "../data/types";
 import { AskMedsLink } from "./AskMedsLink";
 import { DistributionChart, MEASURES, Meter, QuantileTable, distribution, formatValue, share, useDatasetStats, type MeasureKey } from "./DatasetStats";
 import { Refs, plain, useEntities, type OpenTask } from "./EntityPages";
+import { EditLink, ViewLink } from "./FileLinks";
+import { Markdown } from "./Markdown";
 import { ModelPill } from "./ModelPill";
 import { TaskGroups } from "./TaskGroups";
 
@@ -69,6 +72,7 @@ export function DatasetPage({
   const stats = useDatasetStats(cfg);
   const [measure, setMeasure] = useState<MeasureKey>("events");
   const links = useMemo(() => datasetLinks(registry.raw?.datasets, name), [registry, name]);
+  const readme = useMemo(() => entityReadme(registry.raw?.datasets, "datasets", repo, name), [registry, repo, name]);
   const tasks = o.tasks.filter((t) => t.supportedDatasets.includes(name)).map((t) => t.name);
   const results = rows.filter((r) => r.dataset === name);
   const byModel = [...results.reduce((m, r) => m.set(r.model, (m.get(r.model) ?? 0) + 1), new Map<string, number>())].sort((a, b) => b[1] - a[1]);
@@ -400,6 +404,17 @@ export function DatasetPage({
             )}
           </section>
         </>
+      )}
+      {readme && (
+        <section className="task-section dataset-readme">
+          <h2>README</h2>
+          <div className="file-actions">
+            <code className="muted small">{readme.path}</code>
+            <ViewLink file={readme} />
+            <EditLink file={readme} />
+          </div>
+          <Markdown text={readme.text} source={readme.path} className="md--embedded" />
+        </section>
       )}
     </main>
   );
