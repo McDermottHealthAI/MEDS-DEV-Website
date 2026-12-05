@@ -5,7 +5,7 @@
 # `npm test` fails on them for the names in the bundled fixtures.
 #
 # benchmarks:                      prior benchmark suites
-#   - id: short-id                 unique, lowercase
+#   - id: short-id                 unique, lowercase; the id MEDS-DEV tasks list in metadata.benchmarks
 #     name: Display name
 #     title: Full paper title
 #     authors: "First et al."
@@ -30,6 +30,13 @@
 #         link: Where an in_development task lives (PR or dev-branch file; optional)
 #         note: Optional explanation of the mapping
 #
+# Which MEDS-DEV tasks belong to a benchmark is not listed here: MEDS-DEV tags them. A task lists the ids of
+# the suites whose task it implements in its `metadata.benchmarks` (e.g. `benchmarks: [ehrshot]`), and the site
+# reads that from MEDS-DEV's entities. The `tasks` below map each paper task to MEDS-DEV, which a tag cannot say:
+# a MEDS-DEV task listed as `equivalent` should carry the suite's tag, and a tagged task should be listed as
+# `equivalent`. The debug panel lists where the two disagree once MEDS-DEV publishes tags; until then the site
+# shows the `equivalent` tasks below as each suite's tasks.
+#
 # task_sources:                    papers a MEDS-DEV task's definition comes from
 #   <meds-dev task name>:
 #     - title: Paper title
@@ -53,86 +60,119 @@ benchmarks:
     meds_dev_datasets: [EHRShot]
     verified: false
     tasks:
-      # Paper section 3.2, Table 7 and Appendix C.3.
+      # Paper section 3.2, Table 7 and Appendix C.3. MEDS-DEV tasks added or mapped in MEDS-DEV PR #392. EHRSHOT
+      # predicts at 23:59 on the admission or discharge day, which ACES cannot express: MEDS-DEV predicts 24 hours
+      # after admission, or at discharge.
       - name: Long Length of Stay
         category: Operational Outcomes
         definition: Total length of stay of a hospital visit is at least 7 days; predicted at 11:59pm on the day of admission (visits under a day are ignored).
-        status: in_development
+        status: equivalent
         meds_dev_tasks: [length_of_stay/hospital/shorter_than_7d_after_24h]
-        link: https://github.com/Medical-Event-Data-Standard/MEDS-DEV/blob/dev/src/MEDS_DEV/tasks/length_of_stay/hospital/shorter_than_7d_after_24h.yaml
-        note: Cites EHRSHOT's labeler; inverse framing (discharged within 7 days), predicted 24 hours after admission.
+        note: Inverse framing (discharged within 7 days; flip the label), predicted 24 hours after admission.
       - name: 30-day Readmission
         category: Operational Outcomes
         definition: Readmission within 30 days after discharge; predicted at 11:59pm on the day of discharge (as in the code and Table 7; Appendix C.3 says admission).
-        status: in_development
+        status: equivalent
         meds_dev_tasks: [readmission/hospital/30d]
-        link: https://github.com/Medical-Event-Data-Standard/MEDS-DEV/blob/dev/src/MEDS_DEV/tasks/readmission/hospital/30d.yaml
-        note: Cites EHRSHOT's labeler (and FoMoH). The released readmission/general_hospital/30d, used by 3 accepted results, is no longer in MEDS-DEV's registry.
+        note: Predicted at discharge. The released readmission/general_hospital/30d, used by 3 accepted results, is no longer in MEDS-DEV's registry.
       - name: ICU Transfer
         category: Operational Outcomes
         definition: Transfer to the ICU during a hospital visit; predicted at 11:59pm on the day of admission (same-day transfers are ignored).
-        status: in_development
+        status: equivalent
         meds_dev_tasks: [icu_transfer/in_hospital/first_24h]
-        link: https://github.com/Medical-Event-Data-Standard/MEDS-DEV/blob/dev/src/MEDS_DEV/tasks/icu_transfer/in_hospital/first_24h.yaml
-        note: Cites EHRSHOT's labeler; predicted 24 hours after admission.
+        note: Predicted 24 hours after admission; transfers in the first 24 hours are excluded.
       - name: Thrombocytopenia
         category: Anticipating Lab Test Results
         definition: Severity of the next platelet result (normal >=150, mild, moderate, severe <50 x10^9/L); predicted immediately before the result is recorded. 4-way multiclass (binary normal/abnormal in the baselines).
-        status: related
-        meds_dev_tasks: [abnormal_lab/cbc/thrombocytopenia/first_24h]
-        note: MEDS-DEV's task is binary, for ICU admissions, predicting the next 24 hours from the first 24 hours of the stay, and does not list EHRShot as a supported dataset.
+        status: equivalent
+        meds_dev_tasks:
+          [
+            abnormal_lab/cbc/thrombocytopenia/next_result_mild_or_worse,
+            abnormal_lab/cbc/thrombocytopenia/next_result_moderate_or_worse,
+            abnormal_lab/cbc/thrombocytopenia/next_result_severe,
+          ]
+        note: One binary task per severity threshold, predicted one minute before each result; mild_or_worse is the baselines' normal/abnormal task. The ICU abnormal_lab/cbc/thrombocytopenia/first_24h is only related.
       - name: Hyperkalemia
         category: Anticipating Lab Test Results
         definition: Severity of the next potassium result (normal <=5.5, severe >7 mmol/L); predicted immediately before the result is recorded.
-        status: missing
+        status: equivalent
+        meds_dev_tasks:
+          [
+            abnormal_lab/blood_chemistry/hyperkalemia/next_result_mild_or_worse,
+            abnormal_lab/blood_chemistry/hyperkalemia/next_result_moderate_or_worse,
+            abnormal_lab/blood_chemistry/hyperkalemia/next_result_severe,
+          ]
+        note: One binary task per severity threshold, predicted one minute before each result.
       - name: Hypoglycemia
         category: Anticipating Lab Test Results
         definition: Severity of the next glucose result (normal >=3.9, severe <3 mmol/L); predicted immediately before the result is recorded.
-        status: missing
+        status: equivalent
+        meds_dev_tasks:
+          [
+            abnormal_lab/blood_chemistry/hypoglycemia/next_result_mild_or_worse,
+            abnormal_lab/blood_chemistry/hypoglycemia/next_result_moderate_or_worse,
+            abnormal_lab/blood_chemistry/hypoglycemia/next_result_severe,
+          ]
+        note: One binary task per severity threshold, predicted one minute before each result.
       - name: Hyponatremia
         category: Anticipating Lab Test Results
         definition: Severity of the next sodium result (normal >=135, severe <125 mmol/L); predicted immediately before the result is recorded.
-        status: related
-        meds_dev_tasks: [abnormal_lab/blood_chemistry/hyponatremia/first_24h]
-        note: MEDS-DEV's task is binary, for ICU admissions, predicting the next 24 hours from the first 24 hours of the stay.
+        status: equivalent
+        meds_dev_tasks:
+          [
+            abnormal_lab/blood_chemistry/hyponatremia/next_result_mild_or_worse,
+            abnormal_lab/blood_chemistry/hyponatremia/next_result_moderate_or_worse,
+            abnormal_lab/blood_chemistry/hyponatremia/next_result_severe,
+          ]
+        note: One binary task per severity threshold, predicted one minute before each result. The ICU abnormal_lab/blood_chemistry/hyponatremia/first_24h is only related.
       - name: Anemia
         category: Anticipating Lab Test Results
         definition: Severity of the next hemoglobin result (normal >=120, severe <70 g/L); predicted immediately before the result is recorded.
-        status: related
-        meds_dev_tasks: [abnormal_lab/cbc/anemia/first_24h]
-        note: MEDS-DEV's task is binary, for ICU admissions, predicting the next 24 hours from the first 24 hours of the stay.
+        status: equivalent
+        meds_dev_tasks:
+          [
+            abnormal_lab/cbc/anemia/next_result_mild_or_worse,
+            abnormal_lab/cbc/anemia/next_result_moderate_or_worse,
+            abnormal_lab/cbc/anemia/next_result_severe,
+          ]
+        note: One binary task per severity threshold, predicted one minute before each result. The ICU abnormal_lab/cbc/anemia/first_24h is only related.
       - name: Hypertension
         category: Assignment of New Diagnoses
         definition: First diagnosis of essential hypertension (SNOMED/59621000 or descendants) within 365 days after an inpatient discharge; predicted at 11:59pm on the day of discharge.
-        status: in_development
+        status: equivalent
         meds_dev_tasks:
           [new_diagnosis/after_discharge/essential_hypertension_1y]
-        link: https://github.com/Medical-Event-Data-Standard/MEDS-DEV/blob/dev/src/MEDS_DEV/tasks/new_diagnosis/after_discharge/essential_hypertension_1y.yaml
-        note: Cites EHRSHOT's labeler.
+        note: Predicted at discharge; diagnoses on the first day after discharge are excluded.
       - name: Hyperlipidemia
         category: Assignment of New Diagnoses
         definition: First diagnosis (SNOMED/55822004 or descendants) within 365 days after an inpatient discharge.
-        status: missing
+        status: equivalent
+        meds_dev_tasks: [new_diagnosis/after_discharge/hyperlipidemia_1y]
+        note: No MEDS-DEV dataset defines its predicates yet.
       - name: Pancreatic Cancer
         category: Assignment of New Diagnoses
         definition: First diagnosis (SNOMED/372003004 or descendants) within 365 days after an inpatient discharge.
-        status: missing
+        status: equivalent
+        meds_dev_tasks: [new_diagnosis/after_discharge/pancreatic_cancer_1y]
       - name: Celiac
         category: Assignment of New Diagnoses
         definition: First diagnosis of celiac disease (SNOMED/396331005 or descendants) within 365 days after an inpatient discharge.
-        status: missing
+        status: equivalent
+        meds_dev_tasks: [new_diagnosis/after_discharge/celiac_disease_1y]
+        note: No MEDS-DEV dataset defines its predicates yet.
       - name: Lupus
         category: Assignment of New Diagnoses
         definition: First diagnosis (SNOMED/55464009 or descendants) within 365 days after an inpatient discharge.
-        status: missing
+        status: equivalent
+        meds_dev_tasks:
+          [new_diagnosis/after_discharge/systemic_lupus_erythematosus_1y]
+        note: No MEDS-DEV dataset defines its predicates yet.
       - name: Acute MI
         category: Assignment of New Diagnoses
         definition: First diagnosis of acute myocardial infarction (SNOMED/57054005 or descendants) within 365 days after an inpatient discharge.
-        status: in_development
+        status: equivalent
         meds_dev_tasks:
           [new_diagnosis/after_discharge/acute_myocardial_infarction_1y]
-        link: https://github.com/Medical-Event-Data-Standard/MEDS-DEV/blob/dev/src/MEDS_DEV/tasks/new_diagnosis/after_discharge/acute_myocardial_infarction_1y.yaml
-        note: Cites EHRSHOT's labeler.
       - name: Chest X-Ray Findings
         category: Anticipating Chest X-ray Findings
         definition: Which of 14 CheXpert findings a chest X-ray report will contain; predicted 24 hours before the report is recorded. 14-way multilabel.
@@ -156,7 +196,9 @@ benchmarks:
     meds_dev_datasets: [INSPECT]
     verified: false
     tasks:
-      # Paper section 4.2, Table 4 and Appendix D; windows from the released code.
+      # Paper section 4.2, Table 4 and Appendix D; windows from the released code. MEDS-DEV tasks from MEDS-DEV PR
+      # #394. They predict at the CTPA's billing code (CPT 71275, recorded by date), skip the first day after it,
+      # and label a record that ends before the horizon negative, where INSPECT drops it as censored.
       - name: Pulmonary Embolism (PE)
         category: Diagnostic
         definition: Whether PE is diagnosed on the CTPA; label from an NLP model on the report impression; predicted 24 hours before the CTPA.
@@ -165,34 +207,40 @@ benchmarks:
       - name: Mortality, 1 month
         category: Prognostic
         definition: Death within 30 days of the CTPA ("in-hospital mortality events provided by STARR-OMOP"); predicted at the CTPA time; patients without follow-up to the horizon are excluded.
-        status: missing
-        note: Portable in principle (CTPA trigger, MEDS_DEATH within 30 days). MEDS-DEV's mortality/in_icu/first_24h is a different cohort and outcome.
+        status: equivalent
+        meds_dev_tasks: [mortality/fixed_horizon/30d_after_ctpa]
       - name: Mortality, 6 months
         category: Prognostic
         definition: As above, within 180 days of the CTPA.
-        status: missing
+        status: equivalent
+        meds_dev_tasks: [mortality/fixed_horizon/180d_after_ctpa]
       - name: Mortality, 12 months
         category: Prognostic
         definition: As above, within 365 days of the CTPA.
-        status: missing
+        status: equivalent
+        meds_dev_tasks: [mortality/fixed_horizon/365d_after_ctpa]
       - name: Readmission, 1 month
         category: Prognostic
         definition: Inpatient (re)admission within 30 days of the CTPA; predicted at the CTPA time; censored patients excluded.
-        status: missing
-        note: Portable in principle with a hospital-admission predicate.
+        status: equivalent
+        meds_dev_tasks: [readmission/after_ctpa/30d]
+        note: Inpatient (Visit/IP) admissions only, as in INSPECT.
       - name: Readmission, 6 months
         category: Prognostic
         definition: As above, within 180 days of the CTPA.
-        status: missing
+        status: equivalent
+        meds_dev_tasks: [readmission/after_ctpa/180d]
       - name: Readmission, 12 months
         category: Prognostic
         definition: As above, within 365 days of the CTPA.
-        status: missing
+        status: equivalent
+        meds_dev_tasks: [readmission/after_ctpa/365d]
       - name: Pulmonary Hypertension, 12 months
         category: Prognostic
         definition: Incident pulmonary hypertension (29 ICD-9/ICD-10/Stanford condition codes, paper Table 12) within one year after the CTPA (from day 1); predicted at the CTPA time.
-        status: missing
-        note: Defined on structured codes; whether all 29 source codes survive the meds_etl conversion is unverified.
+        status: equivalent
+        meds_dev_tasks: [new_diagnosis/after_ctpa/pulmonary_hypertension_365d]
+        note: As in INSPECT, an earlier diagnosis does not exclude a patient.
 
   - id: fomoh
     name: FoMoH
@@ -210,104 +258,87 @@ benchmarks:
     meds_dev_datasets: [MIMIC-IV]
     verified: false
     tasks:
-      # Paper v4 section 4.2 and Appendix B. Phenotypes: 1-year prediction window, OHDSI-style at-risk and case cohorts.
+      # Paper v4 section 4.2 and Appendix B. Phenotypes: 1-year prediction window, OHDSI-style at-risk and case cohorts,
+      # implemented in MEDS-DEV PR #406 with the deviations listed in new_diagnosis/after_discharge/fomoh/README.md.
       - name: In-hospital mortality
         category: Patient outcomes
         definition: Death during the same hospitalization; predicted 48 hours after admission (stays over 48 hours, at least 2 years of prior observation).
-        status: in_development
+        status: related
         meds_dev_tasks: [mortality/in_hospital/first_48h]
-        link: https://github.com/Medical-Event-Data-Standard/MEDS-DEV/blob/dev/src/MEDS_DEV/tasks/mortality/in_hospital/first_48h.yaml
-        note: Cites FoMoH. The released mortality/in_icu/first_24h is an ICU cohort predicted at 24 hours.
+        note: Cites FoMoH and predicts at 48 hours, but does not require 2 years of prior observation.
       - name: 30-day readmission
         category: Patient outcomes
         definition: All-cause readmission within 30 days; predicted at discharge (at least 2 years of prior observation; same-day readmissions excluded).
-        status: in_development
+        status: related
         meds_dev_tasks: [readmission/hospital/30d]
-        link: https://github.com/Medical-Event-Data-Standard/MEDS-DEV/blob/dev/src/MEDS_DEV/tasks/readmission/hospital/30d.yaml
-        note: Cites FoMoH and EHRSHOT.
+        note: Cites FoMoH and EHRSHOT, but does not require 2 years of prior observation.
       - name: Prolonged length of stay
         category: Patient outcomes
         definition: Hospitalization lasts longer than 7 days; predicted 48 hours after admission.
-        status: in_development
+        status: related
         meds_dev_tasks: [length_of_stay/hospital/discharge_within_7d_after_48h]
-        link: https://github.com/Medical-Event-Data-Standard/MEDS-DEV/blob/dev/src/MEDS_DEV/tasks/length_of_stay/hospital/discharge_within_7d_after_48h.yaml
-        note: Same prediction time, inverse framing (discharged within 7 days); this task cites Pollet & McDermott, not FoMoH.
+        note: Same prediction time, but labels a discharge within 7 days of hour 48 (a stay under 9 days), with no prior-observation requirement; it cites Pollet & McDermott, not FoMoH.
       - name: Acute myocardial infarction
         category: Phenotypes (acute)
         definition: AMI (SNOMED 22298006) during an ER or inpatient visit within 1 year, in an at-risk cohort (risk factors or ICD-10 I20-I25); 180-day washout between events.
-        status: in_development
+        status: equivalent
         meds_dev_tasks:
-          [
-            new_diagnosis/after_discharge/fomoh/acute_myocardial_infarction_1y,
-            new_diagnosis/after_discharge/acute_myocardial_infarction_1y_with_2y_history,
-          ]
-        link: https://github.com/Medical-Event-Data-Standard/MEDS-DEV/pull/406
-        note: "PR #406 adds the FoMoH version (drops the clinical-risk-factor at-risk route); the dev branch also has a FoMoH-cited variant with 2 years of history."
+          [new_diagnosis/after_discharge/fomoh/acute_myocardial_infarction_1y]
+        note: Drops the clinical-risk-factor at-risk route. new_diagnosis/after_discharge/acute_myocardial_infarction_1y_with_2y_history (no at-risk cohort) is only related.
       - name: Ischemic stroke
         category: Phenotypes (acute)
         definition: Ischemic stroke (ICD-10 I63*) during an inpatient or ER visit within 1 year, in an at-risk cohort.
-        status: in_development
-        meds_dev_tasks:
-          [
-            new_diagnosis/after_discharge/fomoh/ischemic_stroke_1y,
-            new_diagnosis/after_discharge/ischemic_stroke_1y_with_2y_history,
-          ]
-        link: https://github.com/Medical-Event-Data-Standard/MEDS-DEV/pull/406
-        note: "PR #406 adds the FoMoH version; the dev branch also has a FoMoH-cited variant with 2 years of history."
+        status: equivalent
+        meds_dev_tasks: [new_diagnosis/after_discharge/fomoh/ischemic_stroke_1y]
+        note: new_diagnosis/after_discharge/ischemic_stroke_1y_with_2y_history (no at-risk cohort) is only related.
       - name: MASLD
         category: Phenotypes (chronic)
         definition: Metabolic dysfunction-associated steatotic liver disease (PheKB ICD codes) within 1 year, in an at-risk cohort.
-        status: in_development
+        status: equivalent
         meds_dev_tasks:
-          [
-            new_diagnosis/after_discharge/fomoh/steatotic_liver_disease_1y,
-            new_diagnosis/after_discharge/steatotic_liver_disease_1y_with_2y_history,
-          ]
-        link: https://github.com/Medical-Event-Data-Standard/MEDS-DEV/pull/406
-        note: "PR #406 adds the FoMoH version; the dev branch also has a FoMoH-cited variant with 2 years of history."
+          [new_diagnosis/after_discharge/fomoh/steatotic_liver_disease_1y]
+        note: new_diagnosis/after_discharge/steatotic_liver_disease_1y_with_2y_history (no at-risk cohort) is only related.
       - name: Hypertension
         category: Phenotypes (chronic)
         definition: First hypertension diagnosis (SNOMED 38341003 or descendants) within 1 year, in an at-risk cohort.
-        status: in_development
+        status: equivalent
         meds_dev_tasks: [new_diagnosis/after_discharge/fomoh/hypertension_1y]
-        link: https://github.com/Medical-Event-Data-Standard/MEDS-DEV/pull/406
       - name: Osteoporosis
         category: Phenotypes (chronic)
         definition: Osteoporosis (SNOMED 80502 or descendants) within 1 year; at risk are women 65+, men 70+, anyone 50+ with a fracture, or listed risk factors.
-        status: in_development
+        status: equivalent
         meds_dev_tasks: [new_diagnosis/after_discharge/fomoh/osteoporosis_1y]
-        link: https://github.com/Medical-Event-Data-Standard/MEDS-DEV/pull/406
+        note: Keeps the diagnosis at-risk routes only; the demographic and medication routes are dropped.
       - name: Type 2 diabetes
         category: Phenotypes (chronic)
         definition: T2DM (OHDSI LEGEND definition - two diagnoses, or a diagnosis plus an antidiabetic drug or two HbA1c >= 6.5) within 1 year, in an at-risk cohort.
-        status: in_development
+        status: equivalent
         meds_dev_tasks: [new_diagnosis/after_discharge/fomoh/type_2_diabetes_1y]
-        link: https://github.com/Medical-Event-Data-Standard/MEDS-DEV/pull/406
+        note: Any type 2 diagnosis counts as a case; at risk is age 35 or over.
       - name: Schizophrenia
         category: Phenotypes (chronic)
         definition: Schizophrenia or schizoaffective diagnosis after a non-schizophrenia psychotic disorder; ages 10-35, at least 3 years of observation; index 90 days before cohort exit.
-        status: in_development
+        status: equivalent
         meds_dev_tasks: [new_diagnosis/after_discharge/fomoh/schizophrenia_1y]
-        link: https://github.com/Medical-Event-Data-Standard/MEDS-DEV/pull/406
       - name: Celiac disease
         category: Phenotypes (chronic)
         definition: Celiac disease (SNOMED 396331005, ICD-10 K90.0, ICD-9 579.0) within 1 year, in an at-risk cohort.
         status: missing
-        note: "Left out of PR #406: fewer than 20 held-out positives."
+        note: "Left out of MEDS-DEV PR #406: fewer than 20 held-out positives."
       - name: Systemic lupus erythematosus
         category: Phenotypes (chronic)
         definition: An SLE sign, symptom or treatment followed by an SLE diagnosis within 90 days, within 1 year.
         status: missing
-        note: "Left out of PR #406: no ICD mapping released."
+        note: "Left out of MEDS-DEV PR #406: no ICD mapping released."
       - name: Pancreatic cancer
         category: Phenotypes (chronic)
         definition: Pancreatic cancer (SNOMED 126859007, excluding benign neoplasms) within 1 year, in an at-risk cohort.
         status: missing
-        note: "Left out of PR #406: fewer than 20 held-out positives."
+        note: "Left out of MEDS-DEV PR #406: fewer than 20 held-out positives."
       - name: Chronic lymphocytic leukemia
         category: Phenotypes (chronic)
         definition: CLL (concept set excluding ALL) within 1 year, in an at-risk cohort.
         status: missing
-        note: "Left out of PR #406: fewer than 20 held-out positives."
+        note: "Left out of MEDS-DEV PR #406: fewer than 20 held-out positives."
 
 task_sources: {}

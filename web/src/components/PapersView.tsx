@@ -2,6 +2,7 @@ import { Fragment, useMemo, useState } from "react";
 import { categoryLabel, formatCount, groupByCategory } from "../data/overview";
 import {
   COVERAGE,
+  benchmarkMembers,
   bibLink,
   coverageCounts,
   entityPapers,
@@ -9,6 +10,7 @@ import {
   shortAuthors,
   textMatch,
   type Benchmark,
+  type BenchmarkMembers,
   type BenchmarkTask,
   type BibEntry,
   type Coverage,
@@ -59,6 +61,8 @@ function Citation({ e }: { e: BibEntry }) {
 function BenchmarkCard({
   b,
   tasks,
+  members,
+  membersSource,
   query,
   registry,
   resultsByTask,
@@ -66,6 +70,9 @@ function BenchmarkCard({
   b: Benchmark;
   /** The tasks to list: all of them, or those matching the search. */
   tasks: BenchmarkTask[];
+  /** The benchmark's MEDS-DEV tasks (from MEDS-DEV's tags, or the curated fallback). */
+  members: string[];
+  membersSource: BenchmarkMembers["source"];
   query: string;
   registry: Registry;
   resultsByTask: Map<string, number>;
@@ -123,6 +130,29 @@ function BenchmarkCard({
             ))
           : <span className="muted">none yet</span>}
       </p>
+      {membersSource !== "none" && (
+        <p>
+          MEDS-DEV tasks in this suite{" "}
+          {membersSource === "tags" ? (
+            <span className="muted">
+              (tagged <code>{b.id}</code> in MEDS-DEV)
+            </span>
+          ) : (
+            <span className="muted" title="MEDS-DEV's published entities carry no metadata.benchmarks tags yet">
+              (the tasks listed as equivalent below; MEDS-DEV publishes no benchmark tags yet)
+            </span>
+          )}
+          :{" "}
+          {members.length
+            ? members.map((t) => (
+                <Fragment key={t}>
+                  <code>{t}</code>
+                  <span className="muted"> ({formatCount(resultsByTask.get(t) ?? 0)} results)</span>{" "}
+                </Fragment>
+              ))
+            : <span className="muted">none yet</span>}
+        </p>
+      )}
       {/* Folded by default; a search opens it on the matching tasks. Remounts when the search starts or ends. */}
       <details className="fold" key={query ? "search" : "browse"} open={Boolean(query)}>
         <summary>
@@ -211,7 +241,11 @@ export function PapersView({
   const [query, setQuery] = useState("");
   const [openCats, setOpenCats] = useState<Set<string>>(new Set());
   const taskLinks = new Map(papers.filter((p) => p.kind === "task").map((p) => [p.name, p.links]));
-  const benchesFor = (t: string) => curated.benchmarks.filter((b) => b.tasks.some((bt) => bt.meds_dev_tasks.includes(t)));
+  const members = useMemo(() => benchmarkMembers(curated, registry), [curated, registry]);
+  /** The suites a MEDS-DEV task belongs to, and those that only list it as related. */
+  const benchesFor = (t: string) => curated.benchmarks.filter((b) => members.tasks.get(b.id)?.includes(t));
+  const relatedFor = (t: string) =>
+    curated.benchmarks.filter((b) => !members.tasks.get(b.id)?.includes(t) && b.tasks.some((bt) => bt.meds_dev_tasks.includes(t)));
   const sourcesOf = (t: string) => ({ links: taskLinks.get(t) ?? [], curatedSources: curated.task_sources[t] ?? [] });
   const hasSource = (t: string) => {
     const { links, curatedSources } = sourcesOf(t);
@@ -221,7 +255,7 @@ export function PapersView({
   const benchmarks = curated.benchmarks.map((b) => ({ b, ...searchBenchmark(b, query) })).filter((x) => x.show);
   const tasks = [...registry.tasks].sort().filter((t) => {
     const { links, curatedSources } = sourcesOf(t);
-    return textMatch(query, t, ...links, ...curatedSources.flatMap((s) => [s.title, s.url, s.note]), ...benchesFor(t).map((b) => b.name));
+    return textMatch(query, t, ...links, ...curatedSources.flatMap((s) => [s.title, s.url, s.note]), ...[...benchesFor(t), ...relatedFor(t)].map((b) => b.name));
   });
   const taskGroups = groupByCategory(tasks);
   const catOpen = (c: string) => Boolean(query) || openCats.has(c);
@@ -269,11 +303,21 @@ export function PapersView({
         <p className="muted">
           Published benchmarks, their tasks, and how each maps to MEDS-DEV's released tasks:{" "}
           {(Object.keys(COVERAGE) as Coverage[]).map((c) => `${MARK[c]} ${LABEL[c]}: ${COVERAGE[c]}`).join("; ")}. Curated in{" "}
-          <code>web/src/content/benchmarks.yaml</code>.
+          <code>web/src/content/benchmarks.yaml</code>. A suite's MEDS-DEV tasks are those MEDS-DEV tags with its id in their{" "}
+          <code>metadata.benchmarks</code>.
         </p>
         {benchmarks.length ? (
           benchmarks.map(({ b, tasks: shownTasks }) => (
-            <BenchmarkCard key={b.id} b={b} tasks={shownTasks} query={query} registry={registry} resultsByTask={resultsByTask} />
+            <BenchmarkCard
+              key={b.id}
+              b={b}
+              tasks={shownTasks}
+              members={members.tasks.get(b.id) ?? []}
+              membersSource={members.source}
+              query={query}
+              registry={registry}
+              resultsByTask={resultsByTask}
+            />
           ))
         ) : (
           <p className="empty">{query ? "No benchmark matches the search." : "No benchmarks listed yet."}</p>
@@ -313,7 +357,7 @@ export function PapersView({
                 <th>MEDS-DEV task</th>
                 <th>Accepted results</th>
                 <th>Source papers</th>
-                <th>Benchmarks with a related task</th>
+                <th>Benchmark suites</th>
               </tr>
             </thead>
             {taskGroups.map(({ category, items }) => (
@@ -334,6 +378,7 @@ export function PapersView({
               {catOpen(category) && items.map((t) => {
                 const { links, curatedSources } = sourcesOf(t);
                 const benches = benchesFor(t);
+                const related = relatedFor(t);
                 return (
                   <tr key={t}>
                     <td>
@@ -358,6 +403,11 @@ export function PapersView({
                       {benches.map((b) => (
                         <a key={b.id} href={`#benchmark-${b.id}`} className="bench-ref">
                           {b.name}
+                        </a>
+                      ))}
+                      {related.map((b) => (
+                        <a key={b.id} href={`#benchmark-${b.id}`} className="bench-ref muted" title={`Related to a ${b.name} task, not part of the suite`}>
+                          related: {b.name}
                         </a>
                       ))}
                     </td>

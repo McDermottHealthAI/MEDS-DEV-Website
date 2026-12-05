@@ -7,6 +7,11 @@
  * - curated: `src/content/benchmarks.yaml` in this repo, mapping prior benchmark suites (and the papers
  *   MEDS-DEV tasks come from) to MEDS-DEV's tasks and datasets. It is checked against MEDS-DEV's registry
  *   so a renamed or removed task shows up as a problem instead of a dead link.
+ *
+ * Which MEDS-DEV tasks belong to a benchmark comes from MEDS-DEV itself: a task lists the ids of the
+ * benchmarks whose task it implements in its `metadata.benchmarks` (e.g. `[ehrshot]`), and `benchmarkMembers`
+ * collects them (falling back to the curated `equivalent` mapping while MEDS-DEV publishes no tags).
+ * `checkBenchmarkTags` reports where the tags and the curated mapping disagree.
  */
 import { parse as parseYaml } from "yaml";
 import type { Registry } from "./types";
@@ -314,4 +319,70 @@ export function searchBenchmark(b: Benchmark, q: string): { show: boolean; tasks
   if (textMatch(q, b.name, b.title, b.authors, b.summary, b.venue, ...b.meds_dev_datasets)) return { show: true, tasks: b.tasks };
   const tasks = b.tasks.filter((t) => textMatch(q, t.name, t.category, t.definition, t.note, ...t.meds_dev_tasks));
   return { show: tasks.length > 0, tasks };
+}
+
+// ---------------------------------------------------------------------------------------------------
+// Benchmark membership: MEDS-DEV's tags
+
+/**
+ * The MEDS-DEV tasks tagged with each benchmark, by benchmark id: every task whose `metadata.benchmarks` lists
+ * the id, sorted by name.
+ */
+export function benchmarkTags(raw: Registry["raw"]): Map<string, string[]> {
+  const out = new Map<string, string[]>();
+  for (const [name, node] of Object.entries(rec(raw?.tasks)).sort(([a], [b]) => a.localeCompare(b))) {
+    const metadata = rec(rec(rec(rec(node).data).entity).metadata);
+    for (const id of new Set(strList(metadata.benchmarks))) out.set(id, [...(out.get(id) ?? []), name]);
+  }
+  return out;
+}
+
+/** The MEDS-DEV tasks of each benchmark, and where that list comes from. */
+export interface BenchmarkMembers {
+  /**
+   * - `tags`: MEDS-DEV's `metadata.benchmarks` tags;
+   * - `curated`: MEDS-DEV publishes no tags yet (its entities predate them), so the tasks `benchmarks.yaml` lists
+   *   as `equivalent`;
+   * - `none`: the registry has not loaded.
+   */
+  source: "tags" | "curated" | "none";
+  /** Benchmark id -> MEDS-DEV task names, sorted. */
+  tasks: Map<string, string[]>;
+}
+
+/** Each benchmark's MEDS-DEV tasks: from MEDS-DEV's tags, or from `benchmarks.yaml` while no task is tagged. */
+export function benchmarkMembers(c: Curated, reg: Registry): BenchmarkMembers {
+  if (!reg.loaded) return { source: "none", tasks: new Map() };
+  const tags = benchmarkTags(reg.raw);
+  if (tags.size) return { source: "tags", tasks: tags };
+  const tasks = new Map(
+    c.benchmarks.map((b) => [b.id, [...new Set(b.tasks.filter((t) => t.status === "equivalent").flatMap((t) => t.meds_dev_tasks))].sort()]),
+  );
+  return { source: "curated", tasks };
+}
+
+/**
+ * Where MEDS-DEV's benchmark tags and `benchmarks.yaml` disagree: a tag naming a benchmark the file does not
+ * describe, a tagged task that no paper task lists as `equivalent`, and a registered task listed as `equivalent`
+ * but not tagged. Empty until the registry loads, and while MEDS-DEV publishes no tags at all.
+ */
+export function checkBenchmarkTags(c: Curated, reg: Registry): string[] {
+  if (!reg.loaded) return [];
+  const tags = benchmarkTags(reg.raw);
+  if (!tags.size) return [];
+  const problems: string[] = [];
+  const ids = new Set(c.benchmarks.map((b) => b.id));
+  for (const [id, tasks] of tags)
+    if (!ids.has(id))
+      problems.push(`MEDS-DEV tags ${tasks.map((t) => `"${t}"`).join(", ")} with benchmark "${id}", which benchmarks.yaml does not describe`);
+  for (const b of c.benchmarks) {
+    const tagged = new Set(tags.get(b.id) ?? []);
+    const equivalent = new Set(b.tasks.filter((t) => t.status === "equivalent").flatMap((t) => t.meds_dev_tasks));
+    for (const t of tagged)
+      if (!equivalent.has(t)) problems.push(`${b.name}: MEDS-DEV tags "${t}" with "${b.id}", but no paper task lists it as equivalent`);
+    for (const t of equivalent)
+      if (reg.tasks.has(t) && !tagged.has(t))
+        problems.push(`${b.name}: "${t}" is listed as equivalent, but MEDS-DEV does not tag it with "${b.id}" (metadata.benchmarks)`);
+  }
+  return problems;
 }
