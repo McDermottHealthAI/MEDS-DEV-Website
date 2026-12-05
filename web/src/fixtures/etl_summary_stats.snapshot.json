@@ -1,0 +1,448 @@
+{
+ "updatedAt": "2026-01-02T00:00:00.000Z",
+ "datasets": [
+  {
+   "id": "Medical-Event-Data-Standard/MIMIC_IV_MEDS/tests/regression/full_summary_stats.json",
+   "label": "MIMIC-IV",
+   "variant": "full",
+   "host": "etl",
+   "githubRepo": "Medical-Event-Data-Standard/MIMIC_IV_MEDS",
+   "path": "tests/regression/full_summary_stats.json",
+   "extractedAt": "2026-01-01",
+   "schemaVersion": 3,
+   "toolVersion": "0.1.0",
+   "dataset": {
+    "name": "MIMIC-IV",
+    "version": "1.0",
+    "etlName": "SYNTHETIC_ETL",
+    "etlVersion": "0.1.0",
+    "medsVersion": "0.4.0"
+   },
+   "minCellSize": 20,
+   "stats": {
+    "counts": {
+     "subjects": 10000,
+     "events": 1000000,
+     "uniqueCodes": 5000,
+     "subjectsWithBirth": 10000,
+     "subjectsWithDeath": 1000,
+     "subjectsWithStatic": 5000,
+     "numericValues": 250000
+    },
+    "perSubject": {
+     "events": {
+      "suppressed": false,
+      "n": 10000,
+      "mean": null,
+      "p5": 10,
+      "p25": 50,
+      "p50": 100,
+      "p75": 200,
+      "p95": 1000
+     },
+     "uniqueCodes": {
+      "suppressed": false,
+      "n": 10000,
+      "mean": null,
+      "p5": 5,
+      "p25": 20,
+      "p50": 40,
+      "p75": 80,
+      "p95": 200
+     },
+     "spanDays": {
+      "suppressed": false,
+      "n": 10000,
+      "mean": null,
+      "p5": 1,
+      "p25": 10,
+      "p50": 100,
+      "p75": 500,
+      "p95": 2000
+     },
+     "eventsPerDay": {
+      "suppressed": false,
+      "n": 9000,
+      "mean": null,
+      "p5": 1,
+      "p25": 2,
+      "p50": 4,
+      "p75": 8,
+      "p95": 20
+     },
+     "followUpDays": {
+      "suppressed": false,
+      "n": 9000,
+      "mean": null,
+      "p5": 0,
+      "p25": 5,
+      "p50": 50,
+      "p75": 400,
+      "p95": 1500
+     },
+     "ageYears": {
+      "suppressed": false,
+      "n": 9000,
+      "mean": null,
+      "p5": 20,
+      "p25": 35,
+      "p50": 50,
+      "p75": 65,
+      "p95": 85
+     }
+    },
+    "checks": {
+     "emptyCodes": 0,
+     "nullCodes": 0,
+     "nullSubjectIds": 0,
+     "nanValues": 0,
+     "infiniteValues": 0
+    },
+    "codeMetadata": {
+     "present": true,
+     "codes": 5100,
+     "withDescription": 5000,
+     "dataCodesMissing": 0,
+     "metadataCodesUnused": 100
+    },
+    "concentration": {
+     "top10": 0.3,
+     "top100": 0.6,
+     "top1000": 0.9,
+     "codesFor50": 50,
+     "codesFor90": 900,
+     "codesFor99": 5000
+    },
+    "ontology": {
+     "eventsMapped": 0.5,
+     "codesWithParents": 0.4,
+     "vocabularies": [
+      {
+       "name": "LOINC",
+       "events": 200000,
+       "recognized": true
+      },
+      {
+       "name": "RxNorm",
+       "events": 100000,
+       "recognized": true
+      }
+     ],
+     "suppressed": {
+      "cells": 2,
+      "events": 1000
+     },
+     "mappedEvents": 300000,
+     "noVocabularyEvents": 0,
+     "codesInMultipleVocabularies": 5
+    }
+   },
+   "problem": null
+  },
+  {
+   "id": "Medical-Event-Data-Standard/MIMIC_IV_MEDS/tests/regression/demo_summary_stats.json",
+   "label": "MIMIC-IV demo",
+   "variant": "demo",
+   "host": "etl",
+   "githubRepo": "Medical-Event-Data-Standard/MIMIC_IV_MEDS",
+   "path": "tests/regression/demo_summary_stats.json",
+   "extractedAt": "2026-01-01",
+   "schemaVersion": 3,
+   "toolVersion": "0.1.0",
+   "dataset": {
+    "name": "MIMIC-IV",
+    "version": "1.0",
+    "etlName": "SYNTHETIC_ETL",
+    "etlVersion": "0.1.0",
+    "medsVersion": "0.4.0"
+   },
+   "minCellSize": 20,
+   "stats": {
+    "counts": {
+     "subjects": 2000,
+     "events": 300000,
+     "uniqueCodes": 2000,
+     "subjectsWithBirth": 2000,
+     "subjectsWithDeath": 200,
+     "subjectsWithStatic": 1000,
+     "numericValues": 75000
+    },
+    "perSubject": {
+     "events": {
+      "suppressed": false,
+      "n": 2000,
+      "mean": null,
+      "p5": 20,
+      "p25": 80,
+      "p50": 150,
+      "p75": 300,
+      "p95": 800
+     },
+     "uniqueCodes": {
+      "suppressed": false,
+      "n": 2000,
+      "mean": null,
+      "p5": 10,
+      "p25": 30,
+      "p50": 60,
+      "p75": 90,
+      "p95": 150
+     },
+     "spanDays": {
+      "suppressed": false,
+      "n": 2000,
+      "mean": null,
+      "p5": 1,
+      "p25": 2,
+      "p50": 3,
+      "p75": 6,
+      "p95": 20
+     },
+     "eventsPerDay": {
+      "suppressed": false,
+      "n": 1900,
+      "mean": null,
+      "p5": 5,
+      "p25": 10,
+      "p50": 20,
+      "p75": 40,
+      "p95": 80
+     },
+     "followUpDays": {
+      "suppressed": false,
+      "n": 1900,
+      "mean": null,
+      "p5": 0,
+      "p25": 1,
+      "p50": 2,
+      "p75": 5,
+      "p95": 15
+     },
+     "ageYears": {
+      "suppressed": true,
+      "n": 1900
+     }
+    },
+    "checks": {
+     "emptyCodes": 0,
+     "nullCodes": 0,
+     "nullSubjectIds": 0,
+     "nanValues": 0,
+     "infiniteValues": 0
+    },
+    "codeMetadata": {
+     "present": true,
+     "codes": 2100,
+     "withDescription": 2000,
+     "dataCodesMissing": 0,
+     "metadataCodesUnused": 100
+    },
+    "concentration": {
+     "top10": 0.3,
+     "top100": 0.6,
+     "top1000": 0.9,
+     "codesFor50": 50,
+     "codesFor90": 900,
+     "codesFor99": 5000
+    },
+    "ontology": null
+   },
+   "problem": null
+  },
+  {
+   "id": "Medical-Event-Data-Standard/eICU_MEDS/tests/regression/full_summary_stats.json",
+   "label": "eICU",
+   "variant": "full",
+   "host": "etl",
+   "githubRepo": "Medical-Event-Data-Standard/eICU_MEDS",
+   "path": "tests/regression/full_summary_stats.json",
+   "extractedAt": "2026-01-01",
+   "schemaVersion": 3,
+   "toolVersion": "0.1.0",
+   "dataset": {
+    "name": "eICU",
+    "version": "1.0",
+    "etlName": "SYNTHETIC_ETL",
+    "etlVersion": "0.1.0",
+    "medsVersion": "0.4.0"
+   },
+   "minCellSize": 20,
+   "stats": {
+    "counts": {
+     "subjects": 2000,
+     "events": 300000,
+     "uniqueCodes": 2000,
+     "subjectsWithBirth": 2000,
+     "subjectsWithDeath": 200,
+     "subjectsWithStatic": 1000,
+     "numericValues": 75000
+    },
+    "perSubject": {
+     "events": {
+      "suppressed": false,
+      "n": 2000,
+      "mean": null,
+      "p5": 20,
+      "p25": 80,
+      "p50": 150,
+      "p75": 300,
+      "p95": 800
+     },
+     "uniqueCodes": {
+      "suppressed": false,
+      "n": 2000,
+      "mean": null,
+      "p5": 10,
+      "p25": 30,
+      "p50": 60,
+      "p75": 90,
+      "p95": 150
+     },
+     "spanDays": {
+      "suppressed": false,
+      "n": 2000,
+      "mean": null,
+      "p5": 1,
+      "p25": 2,
+      "p50": 3,
+      "p75": 6,
+      "p95": 20
+     },
+     "eventsPerDay": {
+      "suppressed": false,
+      "n": 1900,
+      "mean": null,
+      "p5": 5,
+      "p25": 10,
+      "p50": 20,
+      "p75": 40,
+      "p95": 80
+     },
+     "followUpDays": {
+      "suppressed": false,
+      "n": 1900,
+      "mean": null,
+      "p5": 0,
+      "p25": 1,
+      "p50": 2,
+      "p75": 5,
+      "p95": 15
+     },
+     "ageYears": {
+      "suppressed": true,
+      "n": 1900
+     }
+    },
+    "checks": {
+     "emptyCodes": 0,
+     "nullCodes": 0,
+     "nullSubjectIds": 0,
+     "nanValues": 0,
+     "infiniteValues": 0
+    },
+    "codeMetadata": {
+     "present": true,
+     "codes": 2100,
+     "withDescription": 2000,
+     "dataCodesMissing": 0,
+     "metadataCodesUnused": 100
+    },
+    "concentration": {
+     "top10": 0.3,
+     "top100": 0.6,
+     "top1000": 0.9,
+     "codesFor50": 50,
+     "codesFor90": 900,
+     "codesFor99": 5000
+    },
+    "ontology": null
+   },
+   "problem": null
+  },
+  {
+   "id": "Medical-Event-Data-Standard/medical-event-data-standard.github.io/static/data/etl_summary_stats/inspect_full_summary_stats.json",
+   "label": "INSPECT",
+   "variant": "full",
+   "host": "site",
+   "githubRepo": "Medical-Event-Data-Standard/medical-event-data-standard.github.io",
+   "path": "static/data/etl_summary_stats/inspect_full_summary_stats.json",
+   "extractedAt": "2026-01-01",
+   "schemaVersion": 3,
+   "toolVersion": "0.1.0",
+   "dataset": {
+    "name": "OMOP",
+    "version": "1.0",
+    "etlName": "SYNTHETIC_ETL",
+    "etlVersion": "0.1.0",
+    "medsVersion": "0.4.0"
+   },
+   "minCellSize": 20,
+   "stats": {
+    "counts": {
+     "subjects": 500,
+     "events": 50000,
+     "uniqueCodes": 800,
+     "subjectsWithBirth": 500,
+     "subjectsWithDeath": 50,
+     "subjectsWithStatic": 250,
+     "numericValues": 12500
+    },
+    "perSubject": {
+     "events": {
+      "suppressed": false,
+      "n": 500,
+      "mean": null,
+      "p5": 30,
+      "p25": 60,
+      "p50": 100,
+      "p75": 150,
+      "p95": 400
+     },
+     "uniqueCodes": {
+      "suppressed": true,
+      "n": 500
+     },
+     "spanDays": {
+      "suppressed": false,
+      "n": 500,
+      "mean": null,
+      "p5": 10,
+      "p25": 100,
+      "p50": 300,
+      "p75": 900,
+      "p95": 2000
+     },
+     "eventsPerDay": null,
+     "followUpDays": null,
+     "ageYears": null
+    },
+    "checks": {
+     "emptyCodes": 0,
+     "nullCodes": 0,
+     "nullSubjectIds": 0,
+     "nanValues": 0,
+     "infiniteValues": 0
+    },
+    "codeMetadata": {
+     "present": true,
+     "codes": 900,
+     "withDescription": 800,
+     "dataCodesMissing": 0,
+     "metadataCodesUnused": 100
+    },
+    "concentration": {
+     "top10": 0.3,
+     "top100": 0.6,
+     "top1000": 0.9,
+     "codesFor50": 50,
+     "codesFor90": 900,
+     "codesFor99": 5000
+    },
+    "ontology": null
+   },
+   "problem": null
+  }
+ ],
+ "reposWithoutStats": [],
+ "_comment": "SYNTHETIC: made-up numbers in the MEDS website's snapshot format, for tests and ?data=fixtures."
+}

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { resolveConfig } from "./config";
 import { fixtureFetcher } from "./fixtures";
-import { MODEL_SLOTS, OTHER_MODEL_COLOR, buildOverview, categoryLabel, shortDescription, formatCount, groupByCategory, modelColors } from "./overview";
+import { MODEL_SLOTS, OTHER_MODEL_COLOR, buildOverview, categoryLabel, plainText, shortDescription, formatCount, groupByCategory, modelColors } from "./overview";
 import { loadAll } from "./sources";
 
 const load = async () => {
@@ -119,5 +119,12 @@ describe("shortDescription", () => {
       "MEDS-EIC-AR fine-tuned: upstream…",
     );
     expect(shortDescription(undefined)).toBe("");
+  });
+});
+
+describe("plainText", () => {
+  it("drops Markdown emphasis and backticks, but keeps underscores inside names", () => {
+    expect(plainText("built with the MIMIC_IV_MEDS ETL")).toBe("built with the MIMIC_IV_MEDS ETL");
+    expect(plainText("a **bold** and _italic_ word, `code`")).toBe("a bold and italic word, code");
   });
 });

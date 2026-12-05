@@ -74,6 +74,26 @@ says *Coming soon*); the style panel's *Ask-MEDS placeholders* option shows them
 one file, [`web/src/content/links.ts`](web/src/content/links.ts): replace a `null` with a URL (or make `runTask` /
 `openDataset` return one) and the placeholder becomes a link everywhere.
 
+## Dataset pages
+
+Each dataset has a page (`?view=dataset&dataset=<name>`), opened from the Datasets tab, the Overview's dataset
+list and task pages. Next to MEDS-DEV's own information (tasks, results, references) it shows the dataset's
+`meds_summary_stats` statistics, as the [MEDS website's Datasets page](https://medical-event-data-standard.github.io/datasets)
+does: size, per-subject distributions (compared with every other dataset that publishes stats), record coverage,
+code concentration, vocabulary mapping and a health check. The Datasets tab gets a size table from the same files.
+
+- **Where the numbers come from.** The MEDS website keeps a snapshot of the stats files its ETLs publish
+    (`static/data/etl_summary_stats.snapshot.json` in its repository). This site loads that snapshot, then the current
+    version of each ETL-hosted file from its repository (`raw.githubusercontent.com`, `HEAD`); a file that fails keeps
+    the snapshot's version. `?stats=<url>` loads another snapshot; `?statslive=0` skips the per-file refresh.
+    All of it is aggregate, and `meds_summary_stats` has already withheld cells with too few subjects.
+- **Which file belongs to which dataset.** The file published in the ETL repository a dataset's metadata links to.
+    Datasets built with a shared ETL (OMOP_MEDS) are mapped by hand in
+    [`web/src/content/datasetStats.ts`](web/src/content/datasetStats.ts). A dataset without a file says so and how to
+    add one.
+- **Reading the files.** `web/src/data/summaryStats/` is ported from the MEDS website, so both sites read the files
+    the same way; keep them in step.
+
 ## Style panel
 
 The *Aa* button at the bottom right opens live style options: the font (system fonts as on the MEDS website, serif
@@ -169,6 +189,7 @@ web/
     │   ├── leaderboard.ts  model × task matrix, per-task ranks, mean rank
     │   ├── overview.ts     landing page: task × dataset coverage, model colors
     │   ├── upset.ts        landing page: UpSet plot sets and intersections
+    │   ├── datasetStats.ts dataset pages: meds_summary_stats loading and matching (summaryStats/: ported reader)
     │   ├── papers.ts       BibTeX reader, entity papers, benchmarks.yaml parsing and checks
     │   ├── fixtures.ts     offline data for ?data=fixtures and tests
     │   └── data.test.ts

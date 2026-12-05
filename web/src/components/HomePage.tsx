@@ -180,12 +180,14 @@ export function HomePage({
   repo,
   colors,
   onNavigate,
+  onOpenDataset,
 }: {
   registry: Registry;
   rows: ResultRow[];
   repo: string;
   colors: Map<string, string>;
   onNavigate: (page: "leaderboard" | "papers" | "datasets" | "tasks" | "models", dataset?: string) => void;
+  onOpenDataset: (name: string) => void;
 }) {
   const o = useMemo(() => buildOverview(registry, rows), [registry, rows]);
   const registered = {
@@ -283,7 +285,9 @@ export function HomePage({
                   .filter((d) => d.registered)
                   .map((d) => (
                     <li key={d.name} title={d.description}>
-                      <strong>{d.name}</strong>{" "}
+                      <button className="link-button entity-link" onClick={() => onOpenDataset(d.name)}>
+                        <strong>{d.name}</strong>
+                      </button>{" "}
                       <span className="muted">
                         {plural(d.supportedTasks, "task")}
                         {d.results ? `, ${plural(d.results, "result")}` : ""}

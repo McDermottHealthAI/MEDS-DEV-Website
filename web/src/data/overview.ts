@@ -214,6 +214,18 @@ export function shortDescription(text: string | undefined, max = 110): string {
   return `${first.slice(0, max - 1).replace(/\s+\S*$/, "").replace(/[,;:]$/, "")}…`;
 }
 
+/**
+ * Markdown emphasis (`**x**`, `_x_`) and backticks as plain text: descriptions come from MEDS-DEV YAML. An underscore
+ * counts as emphasis only at a word boundary, so names such as `MIMIC_IV_MEDS` keep theirs.
+ */
+export const plainText = (s: string) =>
+  s
+    .replace(/`([^`]+)`/g, "$1")
+    .replace(/(\*\*|__)(?=\S)(.+?)(?<=\S)\1/g, "$2")
+    .replace(/(^|[^\w*])\*(?=\S)([^*]+?)(?<=\S)\*(?![\w*])/g, "$1$2")
+    .replace(/(^|[^\w])_(?=\S)([^_]+?)(?<=\S)_(?!\w)/g, "$1$2")
+    .trim();
+
 /** A count with thousand separators, the same in every browser locale: 20678 -> "20,678". */
 export const formatCount = (n: number) => n.toLocaleString("en-US");
 
