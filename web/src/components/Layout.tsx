@@ -161,29 +161,26 @@ export function Footer({ repo, webRef, loadedAt, onOpenDebug }: { repo: string; 
             <div key={title} className="col footer__col">
               <div className="footer__title">{title}</div>
               <ul className="footer__items clean-list">
-                {links.map(([label, url]) => (
-                  <li key={label} className="footer__item">
-                    {url ? (
+                {links
+                  .filter(([, url]) => url)
+                  .map(([label, url]) => (
+                    <li key={label} className="footer__item">
                       <External href={url} className="footer__link-item">
                         {label}
                       </External>
-                    ) : (
-                      <AskMedsLink href={null} className="footer__link-item">
-                        {label}
-                      </AskMedsLink>
-                    )}
-                  </li>
-                ))}
+                    </li>
+                  ))}
+                {links.every(([, url]) => !url) && <li className="footer__item footer__soon">Coming soon</li>}
               </ul>
             </div>
           ))}
         </div>
         <div className="footer__bottom text--center">
           <div className="footer__copyright">
-            Results from <code>{repo}</code> ({webRef}), loaded {loadedAt ? new Date(loadedAt).toLocaleString() : "…"} · build{" "}
-            <code>{__BUILD_INFO__.sha.slice(0, 7)}</code> ·{" "}
+            Results from <code>{repo}</code> ({webRef}), loaded {loadedAt ? new Date(loadedAt).toLocaleString() : "…"}, build{" "}
+            <code>{__BUILD_INFO__.sha.slice(0, 7)}</code>.{" "}
             <button className="link-button" onClick={onOpenDebug}>
-              debug panel (d)
+              Debug panel
             </button>
           </div>
         </div>

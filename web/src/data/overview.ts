@@ -194,17 +194,43 @@ export function groupByCategory<T>(items: T[], name: (x: T) => string = (x) => S
   return [...groups].map(([category, xs]) => ({ category, items: xs }));
 }
 
+const ACRONYMS = new Set(["icu", "ed", "ehr", "los", "ccu", "nicu", "picu"]);
+
+/** A task category in sentence case, acronyms kept: `abnormal_lab` -> `Abnormal lab`, `icu_transfer` -> `ICU transfer`. */
+export const categoryLabel = (c: string) => {
+  const s = c
+    .split("_")
+    .map((w) => (ACRONYMS.has(w.toLowerCase()) ? w.toUpperCase() : w))
+    .join(" ");
+  return s.charAt(0).toUpperCase() + s.slice(1);
+};
+
+/** A description's first sentence as plain text (no backticks or bold), cut at a word if longer than `max`. */
+export function shortDescription(text: string | undefined, max = 110): string {
+  if (!text) return "";
+  const plainText = text.replace(/`/g, "").replace(/(\*\*|__)(.+?)\1/g, "$2").replace(/\s+/g, " ").trim();
+  const first = plainText.split(/(?<=[.!?])\s+(?=[A-Z(])/)[0];
+  if (first.length <= max) return first;
+  return `${first.slice(0, max - 1).replace(/\s+\S*$/, "").replace(/[,;:]$/, "")}…`;
+}
+
 /** A count with thousand separators, the same in every browser locale: 20678 -> "20,678". */
 export const formatCount = (n: number) => n.toLocaleString("en-US");
 
 /**
- * A fixed color slot per model (categorical palette, assigned in a stable order: registered models
- * by name, then the rest), so a model keeps its color on every page and when filters change.
+ * A fixed color slot per model (categorical palette, assigned in a stable order), so a model keeps its
+ * color on every page and when filters change. Only models with results (`results` > 0, or `results`
+ * not given) take a slot: a model without results is grey, so registered but unused models do not
+ * use up the eight colors. Order: models with results, registered first, then by name.
  */
 export const MODEL_SLOTS = ["#257de0", "#f47230", "#00b894", "#f2a600", "#ee7fac", "#008a17", "#6a4ce2", "#ec4647"];
 export const OTHER_MODEL_COLOR = "#8a8a8a";
 
-export function modelColors(models: { name: string; registered: boolean }[]): Map<string, string> {
-  const ordered = [...models].sort((a, b) => Number(b.registered) - Number(a.registered) || a.name.localeCompare(b.name));
-  return new Map(ordered.map((m, i) => [m.name, MODEL_SLOTS[i] ?? OTHER_MODEL_COLOR]));
+export function modelColors(models: { name: string; registered: boolean; results?: number }[]): Map<string, string> {
+  const used = (m: { results?: number }) => m.results === undefined || m.results > 0;
+  const ordered = [...models].sort(
+    (a, b) => Number(used(b)) - Number(used(a)) || Number(b.registered) - Number(a.registered) || a.name.localeCompare(b.name),
+  );
+  let slot = 0;
+  return new Map(ordered.map((m) => [m.name, used(m) ? (MODEL_SLOTS[slot++] ?? OTHER_MODEL_COLOR) : OTHER_MODEL_COLOR]));
 }

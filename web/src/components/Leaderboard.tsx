@@ -1,5 +1,7 @@
 import { Fragment, useState } from "react";
 import { higherIsBetter, type Cell, type Entry, type Matrix } from "../data/leaderboard";
+import { categoryLabel } from "../data/overview";
+import { taskLabel } from "../data/tasks";
 import type { ResultRow } from "../data/types";
 import { AskMedsBadge, SourceBadge, fmt } from "./Badges";
 import { ModelPill } from "./ModelPill";
@@ -8,14 +10,6 @@ import { ModelPill } from "./ModelPill";
 const STEPS = 9;
 const step = (scaled: number) => Math.min(STEPS - 1, Math.round(scaled * (STEPS - 1)));
 
-/** `abnormal_lab/cbc/anemia/first_24h` -> `cbc → anemia (first 24h)`, shown under its category. */
-function taskLabel(task: string): string {
-  const parts = task.split("/").slice(1);
-  if (parts.length === 0) return task;
-  if (parts.length === 1) return parts[0].replace(/_/g, " ");
-  const last = parts.at(-1) as string;
-  return `${parts.slice(0, -1).join(" → ")} (${last})`.replace(/_/g, " ");
-}
 
 interface Hover {
   x: number;
@@ -52,7 +46,7 @@ export function Leaderboard({
     <section className="card">
       <div className="card-head">
         <h2>
-          {metric} <span className="muted">· {higherIsBetter(metric) ? "higher is better" : "lower is better"} · {weighting}</span>
+          {metric} <span className="muted">{higherIsBetter(metric) ? "higher is better" : "lower is better"}, {weighting.replace(/_/g, " ")}</span>
         </h2>
         <div className="legend" aria-hidden>
           <span>worse</span>
@@ -88,7 +82,7 @@ export function Leaderboard({
             {categories.map((cat) => (
               <Fragment key={cat}>
                 <tr className="group-row">
-                  <th colSpan={entries.length + 1}>{cat.replace(/_/g, " ")}</th>
+                  <th colSpan={entries.length + 1}>{categoryLabel(cat)}</th>
                 </tr>
                 {matrix.tasks
                   .filter((t) => t.split("/")[0] === cat)
@@ -154,15 +148,14 @@ export function Leaderboard({
           </div>
           <div>
             {metric}: <strong>{fmt(hover.cell.value, 4)}</strong>
-            {hover.cell.rank !== undefined && ` · rank ${hover.cell.rank}`}
+            {hover.cell.rank !== undefined && `, rank ${hover.cell.rank}`}
           </div>
           <div className="muted">
             {hover.cell.row.source}
-            {hover.cell.row.issue !== undefined && ` · issue #${hover.cell.row.issue}`} · {hover.cell.row.version}
+            {hover.cell.row.issue !== undefined && `, issue #${hover.cell.row.issue}`}, {hover.cell.row.version}
           </div>
           {hover.cell.all.length > 1 && <div className="muted">{hover.cell.all.length} results; newest shown</div>}
-          <div className="muted">Click for details</div>
-        </div>
+                  </div>
       )}
     </section>
   );

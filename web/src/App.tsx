@@ -11,6 +11,7 @@ import { PapersView } from "./components/PapersView";
 import { ResultDrawer } from "./components/ResultDrawer";
 import { ResultsTable } from "./components/ResultsTable";
 import { TaskPage } from "./components/TaskPage";
+import { StylePanel } from "./components/StylePanel";
 import benchmarksYaml from "./content/benchmarks.yaml?raw";
 import { resolveConfig } from "./data/config";
 import { fixtureFetcher } from "./data/fixtures";
@@ -129,10 +130,13 @@ export function App() {
   // (an Ask-MEDS model with only pending or local results still gets its own color).
   const colors = useMemo(() => {
     if (!data) return new Map<string, string>();
-    const known = buildOverview(data.registry, data.rows).models;
-    const extra = [...new Set(data.rows.map((r) => r.model))]
+    // Any result counts (accepted, pending or local): a model without one stays grey.
+    const n = new Map<string, number>();
+    for (const r of data.rows) n.set(r.model, (n.get(r.model) ?? 0) + 1);
+    const known = buildOverview(data.registry, data.rows).models.map((m) => ({ ...m, results: n.get(m.name) ?? 0 }));
+    const extra = [...n.keys()]
       .filter((m) => !known.some((k) => k.name === m))
-      .map((name) => ({ name, registered: false }));
+      .map((name) => ({ name, registered: false, results: n.get(name) ?? 0 }));
     return modelColors([...known, ...extra]);
   }, [data]);
   const contentProblems = useMemo(
@@ -234,8 +238,8 @@ export function App() {
               <strong>Work in progress.</strong> MEDS-DEV results, while in principle reproducible, are not yet finalized.
             </div>
             <p>
-              {datasetRows.length} results across {modelsShown} models and {tasksShown} tasks on <strong>{activeDataset || "…"}</strong>.
-              Pending and local results (e.g. from Ask-MEDS) get their own rows and are marked.
+              {datasetRows.length} results from {modelsShown} models on {tasksShown} tasks in <strong>{activeDataset || "…"}</strong>.
+              Pending and local results get their own rows and are marked.
             </p>
 
             <ul className="tabs dataset-tabs" role="tablist" aria-label="Dataset">
@@ -324,8 +328,7 @@ export function App() {
           <main className="container margin-vert--lg">
             <h1>Benchmarks &amp; papers</h1>
             <p>
-              Published benchmarks whose tasks MEDS-DEV covers, the papers its tasks come from, and the papers behind its
-              models and datasets.
+              Published benchmarks that MEDS-DEV's tasks cover, and the papers behind its tasks, models and datasets.
             </p>
             {data ? (
               <PapersView curated={CURATED.curated} registry={data.registry} rows={data.rows} repo={cfg.repo} />
@@ -338,6 +341,7 @@ export function App() {
 
       {selected && <ResultDrawer row={selected} repo={cfg.repo} onClose={() => setSelected(null)} onOpenTask={openTask} />}
 
+      <StylePanel />
       <Footer repo={cfg.repo} webRef={cfg.webRef} loadedAt={data?.loadedAt} onOpenDebug={() => setDebugOpen(true)} />
     </div>
   );

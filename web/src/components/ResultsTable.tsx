@@ -52,7 +52,7 @@ export function ResultsTable({
     <section className="card">
       <div className="card-head">
         <h2>
-          All results <span className="muted">· {shown.length} of {rows.length}</span>
+          All results <span className="muted">{shown.length} of {rows.length}</span>
         </h2>
         <input className="search" placeholder="Filter: task, model, version, ask-meds, pending…" value={q} onChange={(e) => setQ(e.target.value)} />
       </div>

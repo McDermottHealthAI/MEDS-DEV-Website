@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState, type ReactNode, type SyntheticEvent } fro
 import { ASK_MEDS } from "../content/links";
 import { newResultIssueUrl, type DataConfig } from "../data/config";
 import { fixtureFigureUrl, fixtureTextFetcher } from "../data/fixtures";
+import { categoryLabel } from "../data/overview";
 import {
   TASKVIZ_REPO,
   embeddedConfigYaml,
@@ -49,7 +50,7 @@ function useOpened(): [boolean, (e: SyntheticEvent<HTMLDetailsElement>) => void]
   return [opened, (e) => e.currentTarget.open && setOpened(true)];
 }
 
-function EditLink({ file, children = "Edit on GitHub — opens a pull request" }: { file: RepoFile; children?: ReactNode }) {
+function EditLink({ file, children = "Edit on GitHub" }: { file: RepoFile; children?: ReactNode }) {
   return (
     <a
       className="button button--sm button--outline button--primary"
@@ -58,7 +59,7 @@ function EditLink({ file, children = "Edit on GitHub — opens a pull request" }
       rel="noreferrer"
       title={`Opens ${file.path} in GitHub's editor. Without write access, GitHub forks MEDS-DEV and opens a pull request with your change.`}
     >
-      ✎ {children}
+      {children}
     </a>
   );
 }
@@ -170,7 +171,7 @@ function TablesDisclosure({ urls, fetchText }: { urls: { windows: string; predic
   return (
     <details className="disclosure" onToggle={onToggle}>
       <summary>
-        <strong>Windows and predicates</strong> <span className="muted">(Taskviz tables)</span>
+        <strong>Windows and predicates</strong>
       </summary>
       <div className="disclosure__body">
         <h4>Windows</h4>
@@ -195,7 +196,7 @@ function FigureSection({ task, cfg, fetchText, config }: { task: string; cfg: Da
         <a href={TASKVIZ_REPO} target="_blank" rel="noreferrer">
           Taskviz
         </a>{" "}
-        from the config alone: the trigger, the windows around it, when the prediction is made and what it predicts.
+        from the config: the trigger, the windows around it, when the prediction is made and what it predicts.
       </p>
       {src && !failed ? (
         <a href={src} target="_blank" rel="noreferrer" className="task-figure" title="Open the SVG">
@@ -210,8 +211,8 @@ function FigureSection({ task, cfg, fetchText, config }: { task: string; cfg: Da
       )}
       <TablesDisclosure urls={urls} fetchText={fetchText} />
       <div className="file-actions">
-        <EditLink file={config}>Edit the config (changes the figure) — opens a pull request</EditLink>
-        <EditLink file={urls.script}>Edit the figure script — opens a pull request</EditLink>
+        <EditLink file={config}>Edit config</EditLink>
+        <EditLink file={urls.script}>Edit figure script</EditLink>
       </div>
     </section>
   );
@@ -283,11 +284,10 @@ export function TaskPage({
   return (
     <main className="container margin-vert--lg task-page">
       {back}
-      <h1 className="task-title">
-        <code>{task}</code>
-      </h1>
+      <p className="task-eyebrow">{categoryLabel(info.category)}</p>
+      <h1 className="task-title">{taskLabel(task)}</h1>
       <p className="task-subtitle">
-        <span className="badge badge--secondary">{info.category.replace(/_/g, " ")}</span> {taskLabel(task)}
+        <code>{task}</code>
         {!info.registered && <span className="badge badge--unregistered">removed from MEDS-DEV</span>}
       </p>
 
@@ -327,7 +327,7 @@ export function TaskPage({
       <Refs papers={papers.get(`task:${task}`)} />
 
       <div className="file-actions margin-vert--md">
-        {info.registered && <EditLink file={config}>Edit this task on GitHub — opens a pull request</EditLink>}
+        {info.registered && <EditLink file={config}>Edit on GitHub</EditLink>}
         <AskMedsLink href={ASK_MEDS.runTask(task)} className="button button--sm button--outline button--secondary">
           Run in Ask-MEDS
         </AskMedsLink>
@@ -392,8 +392,8 @@ export function TaskPage({
       <section className="task-section">
         <h2>Source files</h2>
         <p className="muted small">
-          Read live from MEDS-DEV&rsquo;s <code>main</code> branch. Edits open GitHub&rsquo;s editor: without write access
-          it forks MEDS-DEV and opens a pull request for review.
+          Read live from MEDS-DEV&rsquo;s <code>main</code> branch. Edits open GitHub&rsquo;s editor, which turns your
+          change into a pull request.
         </p>
         {info.registered ? (
           <ConfigSection task={task} repo={repo} fetchText={fetchText} embedded={embedded} />

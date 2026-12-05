@@ -1,3 +1,5 @@
+import type { CSSProperties } from "react";
+
 /** Relative luminance (WCAG) of a #rrggbb color. */
 function luminance(hex: string): number {
   const [r, g, b] = [1, 3, 5].map((i) => {
@@ -13,10 +15,13 @@ export function inkOn(bg: string): string {
   return (l + 0.05) / 0.05 > 1.05 / (l + 0.05) ? "#1c1e21" : "#ffffff";
 }
 
-/** A model name as a colored pill (as on the MEDS website's benchmark page); its color is fixed per model. */
+/**
+ * A model name with its color, fixed per model. styles.css draws it as a tinted pill, a dot and name, or
+ * a solid pill (the style panel's "Model labels"), from `--model` and the text color `--model-ink`.
+ */
 export function ModelPill({ name, color = "#8a8a8a" }: { name: string; color?: string }) {
   return (
-    <span className="model-pill" style={{ background: color, color: inkOn(color) }}>
+    <span className="model-pill" style={{ "--model": color, "--model-ink": inkOn(color) } as CSSProperties}>
       {name}
     </span>
   );

@@ -1,8 +1,9 @@
 import type { ReactNode } from "react";
 
 /**
- * A link into Ask-MEDS. With `href` null (see src/content/links.ts) it renders as a visible placeholder:
- * the same text, not clickable, marked "coming soon", so the spot is reserved and easy to find.
+ * A link into Ask-MEDS. With `href` null (see src/content/links.ts) it renders as a placeholder: the same
+ * text, not clickable, marked "soon". Placeholders are hidden unless the style panel's "Ask-MEDS
+ * placeholders" option shows them (`html[data-askmeds="show"]` in styles.css).
  */
 export function AskMedsLink({
   href,
@@ -22,10 +23,10 @@ export function AskMedsLink({
   return (
     <span
       className={`askmeds-placeholder ${className}`}
-      title="Placeholder: set this Ask-MEDS link in web/src/content/links.ts"
+      title="Coming soon (set this link in web/src/content/links.ts)"
       aria-disabled="true"
     >
-      {children} <span className="badge badge--soon">coming soon</span>
+      {children} <span className="badge badge--soon">soon</span>
     </span>
   );
 }
