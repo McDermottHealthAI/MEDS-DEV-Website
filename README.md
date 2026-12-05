@@ -141,12 +141,26 @@ site open without reloading it, and the back button returns.
 
 ## Style panel
 
-The *Aa* button at the bottom right opens live style options: the font (system fonts as on the MEDS website, serif
-headings, or IBM Plex), how model labels look (tinted, dot and name, or solid), the size of the headline numbers,
-and whether Ask-MEDS placeholders show. The choice is kept in the browser (`localStorage`). Each option is a
-`data-*` attribute on `<html>` that `styles.css` reads. To remove the panel, set `STYLE_PANEL_ENABLED` to `false`
-in [`web/src/styleOptions.ts`](web/src/styleOptions.ts); the site then uses `DEFAULT_STYLE`. The optional fonts are
-self-hosted (`@fontsource`) and only downloaded when chosen.
+The *Aa* button at the bottom right opens live style options, with presets (MEDS, Editorial, Night, Dense,
+Bold) above them:
+
+- **Color scheme:** light as on the MEDS website, warm paper, dark, or following the system. Dark also sets
+    Infima's `data-theme="dark"`, reverses the heatmap ramp so worse results recede into the page, and uses the
+    model colors' dark steps (`MODEL_SLOTS_DARK`).
+- **Accent color** (MEDS navy, teal, plum, forest, rose) for buttons, the brand and links; every link color
+    clears 5.9:1 on its page.
+- **Chart color** (blue, teal, violet): the heatmap, UpSet plot, distributions and meters. The teal and violet
+    ramps keep the blue ramp's lightness steps.
+- **Font** (system, serif headings, serif throughout, IBM Plex), **text size**, **spacing**, **corners** and
+    the **top bar** (plain or in the accent color).
+- How **model labels** look (tinted, dot and name, or solid), the size of the **headline numbers**, and
+    whether **Ask-MEDS placeholders** show.
+
+The choice is kept in the browser (`localStorage`). Each option is a `data-*` attribute on `<html>` that
+`styles.css` reads; chart colors are CSS variables (`--ramp-*`, `--seq-*`, `--chart-*`, `--surface`, `--page`),
+so new styles should use them rather than fixed colors. To remove the panel, set `STYLE_PANEL_ENABLED` to
+`false` in [`web/src/styleOptions.ts`](web/src/styleOptions.ts); the site then uses `DEFAULT_STYLE`. The
+optional fonts are self-hosted (`@fontsource`) and only downloaded when chosen.
 
 The type scale is five sizes (`--fs-xs` to `--fs-xl` in `styles.css`) and two weights; use those rather than new
 sizes.

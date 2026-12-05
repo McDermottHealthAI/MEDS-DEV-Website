@@ -75,10 +75,11 @@ const LABEL_W = 150;
 const PLOT_W = 560;
 const TOP = 8;
 const AXIS_H = 30;
-const HI = "#2370cd"; // --seq-6, the dataset this page is about
-const HI_DARK = "#0e3d7e"; // --seq-8
-const OTHER = "#c4c9d0";
-const OTHER_DARK = "#606770";
+// Colors live in styles.css, so they follow the color scheme and the chart color (style panel).
+const HI = "var(--chart-hi)"; // the dataset this page is about
+const HI_DARK = "var(--chart-hi-strong)";
+const OTHER = "var(--chart-other)";
+const OTHER_DARK = "var(--chart-other-strong)";
 
 /**
  * One measure's distribution per subject across all full datasets, as box plots sorted by median: the box spans
@@ -110,7 +111,7 @@ export function DistributionChart({ entries, highlight, measure }: { entries: Et
         <svg width={width} height={height} className="dist__svg" role="img" aria-label={`${m.label} per subject, by dataset`}>
           {ticks.map((t) => (
             <g key={t}>
-              <line x1={x(t)} x2={x(t)} y1={TOP} y2={TOP + rows.length * ROW} stroke="#ebedf0" />
+              <line x1={x(t)} x2={x(t)} y1={TOP} y2={TOP + rows.length * ROW} style={{ stroke: "var(--chart-grid)" }} />
               <text x={x(t)} y={TOP + rows.length * ROW + 16} textAnchor="middle" className="dist__tick">
                 {formatCompact(t)}
               </text>
@@ -126,14 +127,14 @@ export function DistributionChart({ entries, highlight, measure }: { entries: Et
             const [c, cd] = me ? [HI, HI_DARK] : [OTHER, OTHER_DARK];
             return (
               <g key={e.id} onMouseMove={onMove(e.label, d)} onMouseLeave={() => setTip(null)} className="dist__row">
-                <rect x={0} y={y - ROW / 2} width={width} height={ROW} fill={me ? "#eaf2fc" : "transparent"} />
+                <rect x={0} y={y - ROW / 2} width={width} height={ROW} style={{ fill: me ? "var(--chart-tint)" : "transparent" }} />
                 <text x={LABEL_W - 10} y={y} dy="0.35em" textAnchor="end" className={me ? "dist__label dist__label--me" : "dist__label"}>
                   {e.label}
                 </text>
-                {d.p5 !== null && <line x1={x(d.p5)} x2={x(d.p25)} y1={y} y2={y} stroke={cd} strokeWidth={1.5} />}
-                {d.p95 !== null && <line x1={x(d.p75)} x2={x(d.p95)} y1={y} y2={y} stroke={cd} strokeWidth={1.5} />}
-                <rect x={x(d.p25)} y={y - 6} width={Math.max(2, x(d.p75) - x(d.p25))} height={12} rx={2} fill={c} />
-                <line x1={x(d.p50)} x2={x(d.p50)} y1={y - 8} y2={y + 8} stroke={cd} strokeWidth={2.5} />
+                {d.p5 !== null && <line x1={x(d.p5)} x2={x(d.p25)} y1={y} y2={y} style={{ stroke: cd }} strokeWidth={1.5} />}
+                {d.p95 !== null && <line x1={x(d.p75)} x2={x(d.p95)} y1={y} y2={y} style={{ stroke: cd }} strokeWidth={1.5} />}
+                <rect x={x(d.p25)} y={y - 6} width={Math.max(2, x(d.p75) - x(d.p25))} height={12} rx={2} style={{ fill: c }} />
+                <line x1={x(d.p50)} x2={x(d.p50)} y1={y - 8} y2={y + 8} style={{ stroke: cd }} strokeWidth={2.5} />
               </g>
             );
           })}

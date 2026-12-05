@@ -318,9 +318,11 @@ export function DatasetPage({
                                 {v.recognized === false && <span className="muted small"> (not an OMOP vocabulary)</span>}
                               </td>
                               <td className="num">{v.events === null ? "–" : formatCompact(v.events)}</td>
-                              <td className="vocab-share">
-                                <span className="vocab-share__bar" style={{ width: `${(sh ?? 0) * 100}%` }} />
-                                <span className="muted small">{formatShare(sh)}</span>
+                              <td>
+                                <div className="vocab-share">
+                                  <span className="vocab-share__bar" style={{ width: `${(sh ?? 0) * 100}%` }} />
+                                  <span className="muted small">{formatShare(sh)}</span>
+                                </div>
                               </td>
                             </tr>
                           );

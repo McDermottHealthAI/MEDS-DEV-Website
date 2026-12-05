@@ -15,6 +15,7 @@ import { ResultDrawer } from "./components/ResultDrawer";
 import { ResultsTable } from "./components/ResultsTable";
 import { TaskPage } from "./components/TaskPage";
 import { StylePanel } from "./components/StylePanel";
+import { useStyle } from "./styleOptions";
 import { DatasetPage } from "./components/DatasetPage";
 import benchmarksYaml from "./content/benchmarks.yaml?raw";
 import { resolveConfig } from "./data/config";
@@ -152,6 +153,7 @@ export function App() {
   const matrix = useMemo(() => buildMatrix(datasetRows, weighting, metric), [datasetRows, weighting, metric]);
   // One color per model across every page: registered models plus any model seen in any source
   // (an Ask-MEDS model with only pending or local results still gets its own color).
+  const { dark } = useStyle(); // model colors are stepped for the background
   const colors = useMemo(() => {
     if (!data) return new Map<string, string>();
     // Any result counts (accepted, pending or local): a model without one stays grey.
@@ -161,8 +163,8 @@ export function App() {
     const extra = [...n.keys()]
       .filter((m) => !known.some((k) => k.name === m))
       .map((name) => ({ name, registered: false, results: n.get(name) ?? 0 }));
-    return modelColors([...known, ...extra]);
-  }, [data]);
+    return modelColors([...known, ...extra], { dark });
+  }, [data, dark]);
   const contentProblems = useMemo(
     () => [
       ...CURATED.problems,

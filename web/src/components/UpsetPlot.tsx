@@ -25,10 +25,11 @@ const BAR_H = 150;
 const TOP = 18; // room for the cap labels
 const SET_W = 120;
 const DOT_R = 5;
-const INK = "#1c1e21";
-const EMPTY_DOT = "#dadde1";
-const BAR = "#2370cd"; // --seq-6
-const BAR_HI = "#0e3d7e"; // --seq-8
+// Colors live in styles.css, so they follow the color scheme and the chart color (style panel).
+const INK = "var(--chart-ink)";
+const EMPTY_DOT = "var(--chart-rule)";
+const BAR = "var(--chart-hi)";
+const BAR_HI = "var(--chart-hi-strong)";
 
 /** A column (vertical bar) with a 4px rounded data end at the top and a square baseline. */
 function columnPath(x: number, y: number, w: number, h: number) {
@@ -217,8 +218,8 @@ export function UpsetPlot({
               const fill = sets === "model" ? (colors.get(s.name) ?? BAR) : hi ? BAR_HI : BAR;
               return (
                 <g key={s.name} onMouseEnter={() => setHoverSet(s.name)} onMouseLeave={() => setHoverSet(null)}>
-                  <rect x={0} y={y} width={width} height={ROW} fill={hi ? "#eaf2fc" : j % 2 ? "#ffffff" : "#f6f7f8"} />
-                  <path d={leftBarPath(SET_W - 6, y + 6, len, ROW - 12)} fill={fill} />
+                  <rect x={0} y={y} width={width} height={ROW} style={{ fill: hi ? "var(--chart-tint)" : j % 2 ? "var(--surface)" : "var(--chart-stripe)" }} />
+                  <path d={leftBarPath(SET_W - 6, y + 6, len, ROW - 12)} style={{ fill }} />
                   <text x={SET_W - 10 - len} y={y + ROW / 2} dy="0.35em" textAnchor="end" className="upset__value">
                     {s.size}
                   </text>
@@ -231,7 +232,7 @@ export function UpsetPlot({
             })}
 
             {/* Intersection columns */}
-            <line x1={x0} x2={width - 8} y1={TOP + BAR_H + 0.5} y2={TOP + BAR_H + 0.5} stroke="#dadde1" />
+            <line x1={x0} x2={width - 8} y1={TOP + BAR_H + 0.5} y2={TOP + BAR_H + 0.5} style={{ stroke: "var(--chart-rule)" }} />
             {result.intersections.map((x, i) => {
               const cx = colX(i);
               const h = Math.max(2, (x.size / maxInt) * BAR_H);
@@ -256,15 +257,15 @@ export function UpsetPlot({
                   onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), toggle(x))}
                 >
                   {/* The whole column is the hit target. */}
-                  <rect x={cx - COL / 2} y={0} width={COL} height={height - 22} fill={isSel ? "#dbe9fb" : isTip ? "#eaf2fc" : "transparent"} opacity={isSel || isTip ? 0.75 : 1} />
-                  <path d={columnPath(cx - BAR_W / 2, TOP + BAR_H - h, BAR_W, h)} fill={isSel || isTip ? BAR_HI : BAR} />
+                  <rect x={cx - COL / 2} y={0} width={COL} height={height - 22} style={{ fill: isSel ? "var(--chart-tint-strong)" : isTip ? "var(--chart-tint)" : "transparent" }} opacity={isSel || isTip ? 0.75 : 1} />
+                  <path d={columnPath(cx - BAR_W / 2, TOP + BAR_H - h, BAR_W, h)} style={{ fill: isSel || isTip ? BAR_HI : BAR }} />
                   <text x={cx} y={TOP + BAR_H - h - 4} textAnchor="middle" className="upset__value">
                     {x.size}
                   </text>
-                  {idx.length > 1 && <line x1={cx} x2={cx} y1={rowY(Math.min(...idx))} y2={rowY(Math.max(...idx))} stroke={INK} strokeWidth={2} strokeLinecap="round" />}
+                  {idx.length > 1 && <line x1={cx} x2={cx} y1={rowY(Math.min(...idx))} y2={rowY(Math.max(...idx))} style={{ stroke: INK }} strokeWidth={2} strokeLinecap="round" />}
                   {result.sets.map((s, j) => {
                     const on = idx.includes(j);
-                    return <circle key={s.name} cx={cx} cy={rowY(j)} r={DOT_R} fill={on ? INK : EMPTY_DOT} stroke={on ? "#fff" : "none"} strokeWidth={2} />;
+                    return <circle key={s.name} cx={cx} cy={rowY(j)} r={DOT_R} style={{ fill: on ? INK : EMPTY_DOT, stroke: on ? "var(--surface)" : "none" }} strokeWidth={2} />;
                   })}
                 </g>
               );

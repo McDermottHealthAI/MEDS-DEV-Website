@@ -236,13 +236,19 @@ export const formatCount = (n: number) => n.toLocaleString("en-US");
  * use up the eight colors. Order: models with results, registered first, then by name.
  */
 export const MODEL_SLOTS = ["#257de0", "#f47230", "#00b894", "#f2a600", "#ee7fac", "#008a17", "#6a4ce2", "#ec4647"];
+/** The same eight hues, stepped for a dark background (the dark color scheme). */
+export const MODEL_SLOTS_DARK = ["#338ced", "#e76624", "#00a888", "#d28e05", "#e24d8b", "#0aac23", "#9887ef", "#eb6263"];
 export const OTHER_MODEL_COLOR = "#8a8a8a";
 
-export function modelColors(models: { name: string; registered: boolean; results?: number }[]): Map<string, string> {
+export function modelColors(
+  models: { name: string; registered: boolean; results?: number }[],
+  { dark = false }: { dark?: boolean } = {},
+): Map<string, string> {
+  const slots = dark ? MODEL_SLOTS_DARK : MODEL_SLOTS;
   const used = (m: { results?: number }) => m.results === undefined || m.results > 0;
   const ordered = [...models].sort(
     (a, b) => Number(used(b)) - Number(used(a)) || Number(b.registered) - Number(a.registered) || a.name.localeCompare(b.name),
   );
   let slot = 0;
-  return new Map(ordered.map((m) => [m.name, used(m) ? (MODEL_SLOTS[slot++] ?? OTHER_MODEL_COLOR) : OTHER_MODEL_COLOR]));
+  return new Map(ordered.map((m) => [m.name, used(m) ? (slots[slot++] ?? OTHER_MODEL_COLOR) : OTHER_MODEL_COLOR]));
 }

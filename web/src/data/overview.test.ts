@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { resolveConfig } from "./config";
 import { fixtureFetcher } from "./fixtures";
-import { MODEL_SLOTS, OTHER_MODEL_COLOR, buildOverview, categoryLabel, plainText, shortDescription, formatCount, groupByCategory, modelColors } from "./overview";
+import { MODEL_SLOTS, MODEL_SLOTS_DARK, OTHER_MODEL_COLOR, buildOverview, categoryLabel, plainText, shortDescription, formatCount, groupByCategory, modelColors } from "./overview";
 import { loadAll } from "./sources";
 
 const load = async () => {
@@ -75,6 +75,18 @@ describe("modelColors", () => {
       ["c", MODEL_SLOTS[2]],
       ["a", OTHER_MODEL_COLOR],
     ]);
+  });
+
+  it("uses the same slots stepped for a dark background in the dark scheme", () => {
+    const models = [
+      { name: "a", registered: true },
+      { name: "b", registered: true, results: 0 },
+    ];
+    expect([...modelColors(models, { dark: true })]).toEqual([
+      ["a", MODEL_SLOTS_DARK[0]],
+      ["b", OTHER_MODEL_COLOR],
+    ]);
+    expect(MODEL_SLOTS_DARK).toHaveLength(MODEL_SLOTS.length);
   });
 });
 
