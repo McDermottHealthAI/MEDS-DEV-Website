@@ -246,7 +246,7 @@ export function App() {
           <DatasetsPage registry={data.registry} rows={data.rows} cfg={cfg} onNavigate={navigate} onOpenTask={openTask} onOpenDataset={openDataset} />
         )}
         {page === "tasks" && !taskPage && data && (
-          <TasksPage registry={data.registry} rows={data.rows} repo={cfg.repo} onNavigate={navigate} onOpenTask={openTask} />
+          <TasksPage registry={data.registry} rows={data.rows} repo={cfg.repo} curated={CURATED.curated} onNavigate={navigate} onOpenTask={openTask} />
         )}
         {datasetPage && data && (
           <DatasetPage

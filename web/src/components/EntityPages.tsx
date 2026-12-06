@@ -1,9 +1,12 @@
 import { EntityLiterature, useLiterature } from "./Literature";
+import { TaskFilterBar, useTaskFilters } from "./TaskFilters";
+import { NO_FILTERS, filtersActive, matchesFilters, taskTags } from "../data/taskFilters";
+import { shortName, taskSources } from "../data/literature";
 import { Fragment, useMemo, useState, type ReactNode } from "react";
 import { ASK_MEDS } from "../content/links";
 import { buildOverview, categoryLabel, formatCount, groupByCategory, plainText } from "../data/overview";
 import { ASK_MEDS_MODELS } from "../data/normalize";
-import { bibLink, entityPapers, shortAuthors, type EntityPapers } from "../data/papers";
+import { benchmarkMembers, bibLink, entityPapers, shortAuthors, type Curated, type EntityPapers } from "../data/papers";
 import { entityReadme, newTaskUrl } from "../data/tasks";
 import type { DataConfig } from "../data/config";
 import { datasetLinks, statsForDataset, type EtlStatsEntry } from "../data/datasetStats";
@@ -320,23 +323,54 @@ export function TasksPage({
   registry,
   rows,
   repo,
+  curated,
   onNavigate,
   onOpenTask,
 }: {
   registry: Registry;
   rows: ResultRow[];
   repo: string;
+  curated: Curated;
   onNavigate: Navigate;
   onOpenTask: OpenTask;
 }) {
   const { o, papers } = useEntities(registry, rows, repo);
   const [q, setQ] = useState("");
-  const shown = o.tasks.filter((t) => matches(q, t.name, t.description, ...t.supportedDatasets));
+  // Sources: the benchmark suites a task belongs to (MEDS-DEV's tags), and the works it cites.
+  const literature = useLiterature();
+  const members = useMemo(() => benchmarkMembers(curated, registry), [curated, registry]);
+  const suiteNames = useMemo(() => new Map(curated.benchmarks.map((b) => [b.id, b.name])), [curated]);
+  const works = useMemo(() => new Map((literature?.lit.works ?? []).map((w) => [w.key, w])), [literature]);
+  const tags = useMemo(() => {
+    const fromWorks = literature ? taskSources(literature.lit) : new Map<string, string[]>();
+    const suitesOf = (t: string) => curated.benchmarks.filter((b) => members.tasks.get(b.id)?.includes(t)).map((b) => `suite:${b.id}`);
+    return o.tasks.map((t) => taskTags(t, (n) => [...suitesOf(n), ...(fromWorks.get(n) ?? [])]));
+  }, [o, literature, curated, members]);
+  const sourceLabel = (k: string) => {
+    if (k.startsWith("suite:")) return `${suiteNames.get(k.slice(6)) ?? k.slice(6)} suite`;
+    const w = works.get(k);
+    return w ? `${shortName(w, suiteNames)}${w.suites.length ? " paper" : ""}` : k;
+  };
+  const sourceGroups = useMemo(() => {
+    const used = new Map<string, number>();
+    for (const t of tags) for (const s of t.sources) used.set(s, (used.get(s) ?? 0) + 1);
+    const byUse = (keys: string[]) => keys.filter((k) => used.has(k)).sort((a, b) => used.get(b)! - used.get(a)! || a.localeCompare(b));
+    const workKeys = [...works.values()];
+    return [
+      { label: "Benchmark suites", keys: byUse(curated.benchmarks.map((b) => `suite:${b.id}`)) },
+      { label: "Papers and preprints", keys: byUse(workKeys.filter((w) => w.kind === "paper" || w.kind === "preprint").map((w) => w.key)) },
+      { label: "Code and other", keys: byUse(workKeys.filter((w) => w.kind !== "paper" && w.kind !== "preprint").map((w) => w.key)) },
+    ].filter((g) => g.keys.length);
+  }, [tags, works, curated]);
+  const [filters, setFilters] = useTaskFilters();
+  const passing = new Set(tags.filter((t) => matchesFilters(t, filters)).map((t) => t.name));
+  const filtering = filtersActive(filters);
+  const shown = o.tasks.filter((t) => passing.has(t.name) && matches(q, t.name, t.description, ...t.supportedDatasets));
   const groups = groupByCategory(shown, (t) => t.name);
   // Open categories live in `?cat=a,b`; while searching, every category with a match is open.
   const [catParam, setCatParam] = useQueryState("cat", "");
   const openCats = new Set(catParam.split(",").filter(Boolean));
-  const isOpen = (c: string) => Boolean(q) || openCats.has(c);
+  const isOpen = (c: string) => Boolean(q) || filtering || openCats.has(c);
   const setOpen = (cats: Set<string>) => setCatParam([...cats].join(","));
   const toggle = (c: string) => {
     const n = new Set(openCats);
@@ -356,8 +390,24 @@ export function TasksPage({
         setQuery={setQ}
         count={o.tasks.length}
       />
+      <TaskFilterBar tags={tags} filters={filters} setFilters={setFilters} sourceLabel={sourceLabel} sourceGroups={sourceGroups} />
+      {(q || filtering) && (
+        <p className="task-filters__summary">
+          {formatCount(shown.length)} of {formatCount(o.tasks.length)} tasks match.
+        </p>
+      )}
+      {shown.length === 0 && (q || filtering) && (
+        <div className="alert alert--info margin-bottom--md">
+          No task matches.{" "}
+          {filtering && (
+            <button className="link-button" onClick={() => setFilters(NO_FILTERS)}>
+              Clear the filters
+            </button>
+          )}
+        </div>
+      )}
       <div className="tasks-propose">
-        {!q && (
+        {!q && !filtering && (
           <span className="category-actions">
             <button className="link-button" onClick={() => setOpen(new Set(groups.map((g) => g.category)))}>
               Expand all
@@ -374,7 +424,7 @@ export function TasksPage({
       {groups.map(({ category: cat, items }) => (
         <Fragment key={cat}>
           <h2 className="category-title" id={`category-${cat}`}>
-            <button className="category-toggle" aria-expanded={isOpen(cat)} onClick={() => toggle(cat)} disabled={Boolean(q)}>
+            <button className="category-toggle" aria-expanded={isOpen(cat)} onClick={() => toggle(cat)} disabled={Boolean(q) || filtering}>
               <span className="category-toggle__caret" aria-hidden="true">
                 {isOpen(cat) ? "▾" : "▸"}
               </span>

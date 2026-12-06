@@ -16,7 +16,12 @@ It looks like the [MEDS website](https://medical-event-data-standard.github.io):
 - **Leaderboard** (`?view=leaderboard`): tasks × models for one dataset and metric, plus every result.
 - **Datasets**, **Tasks**, **Models** (`?view=datasets|tasks|models`): searchable cards built from MEDS-DEV's
     entity manifests: descriptions, supported tasks or datasets, results, papers and links, READMEs, the MEDS-DEV source
-    (ACES config for tasks), and Ask-MEDS links.
+    (ACES config for tasks), and Ask-MEDS links. The Tasks page also has filters, shown as tags with counts:
+    category (then sub-category), supported datasets (a task must support every one chosen), results, and source
+    (a benchmark suite, or a paper, dataset or code repository the task comes from, from the
+    [literature reader](#benchmarks--papers-tab)). They are kept in the URL (`t_cat`, `t_sub`, `t_ds`, `t_res`,
+    `t_src`), e.g. `?view=tasks&t_cat=mortality&t_ds=MIMIC-IV,eICU`; logic in
+    [`web/src/data/taskFilters.ts`](web/src/data/taskFilters.ts).
 - **Benchmarks & papers** (`?view=papers`): see [below](#benchmarks--papers-tab).
 - **Docs** (`?view=docs&page=<repository path>`, default `README.md`): MEDS-DEV's own Markdown pages (README,
     CONTRIBUTORS, `templates/*.md`, and the READMEs of `src/MEDS_DEV/evaluation`, `results` and `web`), with a
