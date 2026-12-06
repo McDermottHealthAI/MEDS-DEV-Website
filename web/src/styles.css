@@ -614,6 +614,46 @@ html[data-font="serif"] .ds-tile__value { font-family: var(--ifm-heading-font-fa
 .ds-measures .pills__item:not(.pills__item--active):hover, .style-panel__presets .pills__item:not(.pills__item--active):hover { background: var(--ifm-color-emphasis-200); }
 .task-subtitle .badge:first-child { margin-left: 0; }
 
+/* The Datasets page's comparison of all MEDS datasets, and the dataset pages' map, tail and health check
+   (DatasetCompare.tsx, WorldMap.tsx). Colors come from the chart and sequential variables above. */
+.dataset-compare { margin-bottom: 1.5rem; }
+.dataset-compare .card-head h2 { font-size: var(--fs-lg); }
+.compare-controls { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 1rem; margin-bottom: 0.75rem; }
+.compare-controls .ds-measures { margin-bottom: 0; }
+.compare-controls label { display: inline-flex; align-items: center; gap: 0.35rem; white-space: nowrap; }
+.ds-measures__label { margin-right: 0.35rem; align-self: center; }
+.ds-pick { display: inline-flex; align-items: center; gap: 0.4rem; margin-bottom: 0.25rem; }
+.ds-pick select { font: inherit; color: inherit; background: var(--surface); border: 1px solid var(--border); border-radius: 4px; padding: 0.1rem 0.3rem; }
+.ds-subhead { font-size: var(--fs-md); margin: 1.25rem 0 0.25rem; }
+.entity-place { margin-top: 0.15rem; }
+.heat-table td:first-child, .health-table td:first-child { white-space: nowrap; }
+.heat-table td.heat { font-weight: 500; min-width: 4.2rem; }
+.vocab-table th.num { white-space: nowrap; }
+.health-table th { min-width: 7rem; }
+.health-table td { vertical-align: top; }
+.check-cell { text-align: right; vertical-align: top; }
+.check--info { color: inherit; white-space: normal; }
+.check--unknown { color: var(--muted); }
+html[data-theme="dark"] .check--ok { color: var(--ifm-color-success-light); }
+.size-bar { position: relative; min-width: 9rem; height: 1.25rem; }
+.size-bar__fill { position: absolute; left: 0; top: 0.25rem; bottom: 0.25rem; background: var(--chart-hi); opacity: 0.35; border-radius: 2px; }
+.size-bar__value { position: relative; padding-left: 0.3rem; font-variant-numeric: tabular-nums; }
+.tail__curve { cursor: default; }
+.world-map { position: relative; margin: 0.5rem 0; }
+.world-map__controls { position: absolute; top: 0.5rem; right: 0.5rem; display: flex; gap: 0.3rem; z-index: 1; }
+.world-map__controls .button { background: var(--surface); padding: 0.1rem 0.55rem; }
+.world-map__svg { display: block; width: 100%; height: auto; max-height: 30rem; border: 1px solid var(--border); border-radius: 8px; cursor: grab; touch-action: none; user-select: none; }
+.world-map__svg:active { cursor: grabbing; }
+.world-map--compact { max-width: 44rem; }
+.world-map__sea { fill: var(--surface); }
+.world-map__land { fill: var(--ifm-color-emphasis-200); stroke: var(--chart-rule); }
+.world-map__pin circle { fill: var(--chart-other); stroke: var(--surface); }
+.world-map__pin--on circle { fill: var(--chart-hi); }
+.world-map__pin:hover circle { fill: var(--chart-hi-strong); }
+.world-map__count { fill: var(--chart-ink); font-weight: 600; pointer-events: none; font-family: var(--ifm-font-family-base); }
+.world-map__pin--on .world-map__count { fill: var(--on-primary); }
+.world-map__tip + .world-map__tip { margin-top: 0.4rem; }
+
 /* ---- MEDS-DEV's Markdown (READMEs, Docs, API docstrings): Infima's .markdown typography ------------- */
 html { scroll-padding-top: calc(var(--ifm-navbar-height) + 0.75rem); }
 .md { overflow-wrap: break-word; }

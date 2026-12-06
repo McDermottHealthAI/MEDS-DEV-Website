@@ -1,8 +1,3 @@
-// Ported from the MEDS website (Medical-Event-Data-Standard/medical-event-data-standard.github.io,
-// src/lib/etlSummaryStats/types.ts), so both sites read `meds_summary_stats` files the same way. Keep the two in
-// step: the MEDS website's committed snapshot (static/data/etl_summary_stats.snapshot.json), which this site
-// loads, is written in these shapes. "The page" below is the MEDS website's Datasets page.
-//
 // Shared between the build-time `etl-summary-stats` plugin (plugins/etlSummaryStats.ts, Node.js) and the dataset
 // statistics page in the browser. Only types and constants, so it is cheap to load in both environments.
 //
@@ -11,6 +6,9 @@
 // `time` (calendar years, which de-identified datasets shift), `splits`, `layout`, `config` (apart from the
 // suppression floor) and per-vocabulary moments are deliberately dropped, since this is global data that every page
 // of the site loads.
+
+/** Name of the build-time plugin that collects the ETLs' published `meds_summary_stats` files. */
+export const ETL_SUMMARY_STATS_PLUGIN = 'etl-summary-stats';
 
 /**
  * The `stats_schema_version`s of `meds_summary_stats` documents that the page knows how to read: 1, written by
@@ -257,4 +255,56 @@ export interface EtlStatsData {
   updatedAt: string | null;
   datasets: EtlStatsEntry[];
   reposWithoutStats: RepoWithoutStats[];
+}
+
+/** A dataset on the page, from an institution on its map, with the documentation that names the institution. */
+export interface LocatedDataset {
+  /** The dataset's label on the page. */
+  label: string;
+  /** URL of the dataset's documentation that names the institution. */
+  source: string;
+  /** Shown with the dataset, e.g. that it is synthetic; null if none. */
+  caveat: string | null;
+}
+
+/**
+ * An institution that datasets come from, at its OpenAlex location, or at coordinates from another cited source where
+ * OpenAlex has none (static/data/dataset_locations.yaml).
+ */
+export interface DatasetLocation {
+  /** As the datasets' documentation names it. */
+  institution: string;
+  /** The OpenAlex id of the record that gives its coordinates, e.g. `I1316535847`; null if another source does. */
+  openalexId: string | null;
+  /** URL of the source of the coordinates, where they don't come from OpenAlex; null otherwise. */
+  coordinatesSource: string | null;
+  city: string;
+  /** ISO 3166-1 alpha-2 code, e.g. `US`. */
+  country: string;
+  latitude: number;
+  longitude: number;
+  /** Shown with the location, e.g. for a multi-centre dataset; null if none. */
+  caveat: string | null;
+  datasets: LocatedDataset[];
+}
+
+/** Datasets left off the map, and why. */
+export interface UnplacedDatasets {
+  /** The datasets' labels on the page. */
+  datasets: string[];
+  reason: string;
+  /** URL of the documentation the reason rests on. */
+  source: string;
+}
+
+/** Where the datasets come from, for the page's map (static/data/dataset_locations.yaml). */
+export interface DatasetLocations {
+  locations: DatasetLocation[];
+  unplaced: UnplacedDatasets[];
+}
+
+/** The plugin's global data: the collected stats files, and where the datasets come from. */
+export interface EtlStatsPageData extends EtlStatsData {
+  /** Absent in global data that doesn't come from the plugin, e.g. in tests. */
+  locations?: DatasetLocations;
 }

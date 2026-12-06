@@ -9,3 +9,14 @@ export const STATS_FOR_DATASET: Record<string, string> = {
   "EHRShot-OMOP": "EHRSHOT",
   "INSPECT-OMOP": "INSPECT",
 };
+
+/**
+ * The MEDS website's label for a MEDS-DEV dataset that has no stats file of its own there, for its other
+ * information, such as where the dataset comes from (static/data/dataset_locations.yaml there). MEDS-DEV dataset
+ * name -> label. Only for the same dataset under another ETL: its numbers are not used.
+ */
+export const MEDS_LABEL_FOR_DATASET: Record<string, string> = {
+  // MEDS-DEV's meds_etl builds of the datasets that the MEDS website has from OMOP_MEDS.
+  EHRShot: "EHRSHOT",
+  INSPECT: "INSPECT",
+};

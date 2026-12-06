@@ -1,8 +1,10 @@
 import { useEffect, useState, type MouseEvent } from "react";
 import type { DataConfig } from "../data/config";
+import { loadDatasetPlaces, type DatasetPlaces } from "../data/datasetPlaces";
 import { loadDatasetStats, type DatasetStatsData, type EtlStatsEntry } from "../data/datasetStats";
-import { fixtureFetcher } from "../data/fixtures";
+import { fixtureFetcher, fixturePlacesFetcher } from "../data/fixtures";
 import { httpFetcher } from "../data/sources";
+import { httpTextFetcher } from "../data/tasks";
 import { formatCompact, formatShare, logTicks, symlog } from "../data/statsFormat";
 import type { Distribution } from "../data/summaryStats/types";
 
@@ -34,6 +36,29 @@ export function useDatasetStats(cfg: DataConfig): StatsState {
     };
   }, [key, cfg]);
   return st;
+}
+
+const placesCache = new Map<string, Promise<DatasetPlaces>>();
+
+/**
+ * Where the datasets come from and the map's outline (data/datasetPlaces.ts), loaded once when first needed. Null
+ * while loading; a file that can't be loaded is null in the result, and the pages leave out what needs it.
+ */
+export function useDatasetPlaces(cfg: DataConfig): DatasetPlaces | null {
+  const key = `${cfg.fixtures}|${cfg.locationsUrl}|${cfg.worldOutlineUrl}`;
+  const [places, setPlaces] = useState<DatasetPlaces | null>(null);
+  useEffect(() => {
+    let alive = true;
+    if (!placesCache.has(key)) {
+      const fetchText = cfg.fixtures ? fixturePlacesFetcher(cfg, 150) : httpTextFetcher;
+      placesCache.set(key, loadDatasetPlaces({ locationsUrl: cfg.locationsUrl, outlineUrl: cfg.worldOutlineUrl, fetchText }));
+    }
+    placesCache.get(key)!.then((p) => alive && setPlaces(p));
+    return () => {
+      alive = false;
+    };
+  }, [key, cfg]);
+  return places;
 }
 
 // ---- Per-subject measures --------------------------------------------------------------------------------------
@@ -82,17 +107,33 @@ const OTHER = "var(--chart-other)";
 const OTHER_DARK = "var(--chart-other-strong)";
 
 /**
- * One measure's distribution per subject across all full datasets, as box plots sorted by median: the box spans
- * the 25th to 75th percentile, the whiskers the 5th to 95th, the line the median. `highlight` is drawn in color.
+ * One measure's distribution per subject across the full datasets (and, with `demos`, the demo datasets), as box
+ * plots sorted by median: the box spans the 25th to 75th percentile, the whiskers the 5th to 95th, the line the
+ * median. `highlight` (a dataset page's own dataset) is drawn in color on a tinted row; without one, the datasets
+ * that `inColor` picks are (those in MEDS-DEV, on the Datasets page).
  */
-export function DistributionChart({ entries, highlight, measure }: { entries: EtlStatsEntry[]; highlight: EtlStatsEntry; measure: MeasureKey }) {
+export function DistributionChart({
+  entries,
+  highlight,
+  measure,
+  inColor,
+  demos = false,
+}: {
+  entries: EtlStatsEntry[];
+  highlight?: EtlStatsEntry;
+  measure: MeasureKey;
+  inColor?: (e: EtlStatsEntry) => boolean;
+  demos?: boolean;
+}) {
   const m = MEASURES.find((x) => x.key === measure)!;
   const [tip, setTip] = useState<Tip | null>(null);
-  const rows = entries
-    .filter((e) => e.variant === "full" && box(e, measure))
+  const shown = entries.filter((e) => demos || e.variant === "full");
+  const rows = shown
+    .filter((e) => box(e, measure))
     .map((e) => ({ e, d: box(e, measure)! }))
     .sort((a, b) => b.d.p50 - a.d.p50);
-  const withheld = entries.filter((e) => e.variant === "full" && distribution(e, measure)?.suppressed).map((e) => e.label);
+  const withheld = shown.filter((e) => distribution(e, measure)?.suppressed).map((e) => e.label);
+  const missing = shown.filter((e) => e.stats && !distribution(e, measure)).map((e) => e.label);
   if (!rows.length) return <p className="muted">No dataset publishes this distribution.</p>;
 
   const lo = Math.min(...rows.map((r) => r.d.p5 ?? r.d.p25));
@@ -123,8 +164,8 @@ export function DistributionChart({ entries, highlight, measure }: { entries: Et
           </text>
           {rows.map(({ e, d }, i) => {
             const y = TOP + i * ROW + ROW / 2;
-            const me = e.id === highlight.id;
-            const [c, cd] = me ? [HI, HI_DARK] : [OTHER, OTHER_DARK];
+            const me = e.id === highlight?.id;
+            const [c, cd] = me || (!highlight && inColor?.(e)) ? [HI, HI_DARK] : [OTHER, OTHER_DARK];
             return (
               <g key={e.id} onMouseMove={onMove(e.label, d)} onMouseLeave={() => setTip(null)} className="dist__row">
                 <rect x={0} y={y - ROW / 2} width={width} height={ROW} style={{ fill: me ? "var(--chart-tint)" : "transparent" }} />
@@ -141,6 +182,11 @@ export function DistributionChart({ entries, highlight, measure }: { entries: Et
         </svg>
       </div>
       {withheld.length > 0 && <p className="muted small">Withheld for too few subjects: {withheld.join(", ")}.</p>}
+      {missing.length > 0 && (
+        <p className="muted small">
+          Not in the stats file{missing.length === 1 ? "" : "s"} of {missing.join(", ")}, written by an older <code>meds_summary_stats</code>.
+        </p>
+      )}
       {tip && (
         <div className="tooltip" style={{ left: tip.x + 14, top: tip.y + 14 }} role="tooltip">
           <div className="tt-title">{tip.label}</div>

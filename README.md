@@ -98,25 +98,52 @@ says *Coming soon*); the style panel's *Ask-MEDS placeholders* option shows them
 one file, [`web/src/content/links.ts`](web/src/content/links.ts): replace a `null` with a URL (or make `runTask` /
 `openDataset` return one) and the placeholder becomes a link everywhere.
 
-## Dataset pages
+## The Datasets tab and dataset pages
 
-Each dataset has a page (`?view=dataset&dataset=<name>`), opened from the Datasets tab, the Overview's dataset
-list and task pages. Next to MEDS-DEV's own information (tasks, results, references) it shows the dataset's
-`meds_summary_stats` statistics, as the [MEDS website's Datasets page](https://medical-event-data-standard.github.io/datasets)
-does: size, per-subject distributions (compared with every other dataset that publishes stats), record coverage,
-code concentration, vocabulary mapping and a health check. The Datasets tab gets a size table from the same files.
+These show everything the [MEDS website's Datasets page](https://medical-event-data-standard.github.io/datasets)
+shows, read at runtime from the same published files (nothing is copied into this repository):
+
+- **Datasets tab** (`?view=datasets`): the MEDS-DEV datasets' size table and cards (each card also says where the
+    dataset comes from), and a card comparing *all* MEDS datasets with summary statistics, those in MEDS-DEV in color
+    and linked to their pages. Its views (`&compare=<view>`): size (log bars of events, codes and subjects), depth vs.
+    breadth (bubble chart), per-subject distributions (events, unique codes, record span, events per day, follow-up,
+    age), record coverage and vocabulary mapping (shaded tables), the tail of codes (curves), a health check, where
+    the datasets come from (world map and the institutions with their sources) and the stats files (with name and
+    version, extraction date, schema and tool version, problems, and the ETL repositories without a file). A
+    checkbox adds the demo datasets.
+
+- **Dataset pages** (`?view=dataset&dataset=<name>`, opened from the Datasets tab, the Overview's dataset list and
+    task pages): next to MEDS-DEV's own information (tasks, results, references, README), where the dataset comes
+    from (institution, place, source, and a map), its size (ranked), per-subject distributions, depth vs. breadth and
+    the tail of codes (each among all MEDS datasets), record coverage, code concentration, vocabulary mapping, the
+    health check (with the MEDS and ETL versions) and where the numbers come from (and its demo's, if it has one).
 
 - **Where the numbers come from.** The MEDS website keeps a snapshot of the stats files its ETLs publish
     (`static/data/etl_summary_stats.snapshot.json` in its repository). This site loads that snapshot, then the current
     version of each ETL-hosted file from its repository (`raw.githubusercontent.com`, `HEAD`); a file that fails keeps
     the snapshot's version. `?stats=<url>` loads another snapshot; `?statslive=0` skips the per-file refresh.
     All of it is aggregate, and `meds_summary_stats` has already withheld cells with too few subjects.
+
+- **Where the datasets come from.** The MEDS website's `static/data/dataset_locations.yaml` (institution, city,
+    country, coordinates and the documentation naming them) and its map's land outline
+    (`src/lib/worldMap/worldOutline.ts`, Natural Earth), both read from its `main` branch when needed
+    ([`web/src/data/datasetPlaces.ts`](web/src/data/datasetPlaces.ts)). `?locations=<url>` loads another locations
+    file. If either fails, the pages leave out what needs it.
+
 - **Which file belongs to which dataset.** The file published in the ETL repository a dataset's metadata links to.
     Datasets built with a shared ETL (OMOP_MEDS) are mapped by hand in
-    [`web/src/content/datasetStats.ts`](web/src/content/datasetStats.ts). A dataset without a file says so and how to
-    add one.
-- **Reading the files.** `web/src/data/summaryStats/` is ported from the MEDS website, so both sites read the files
-    the same way; keep them in step.
+    [`web/src/content/datasetStats.ts`](web/src/content/datasetStats.ts), which also names the MEDS website's label for
+    MEDS-DEV datasets without a stats file there (EHRShot, INSPECT), for their locations. A dataset without a file says
+    so and how to add one.
+
+- **Reading the files: shared with the MEDS website.** `web/src/data/summaryStats/{types,normalize}.ts` are the MEDS
+    website's own `src/lib/etlSummaryStats/{types,normalize}.ts`, mirrored unchanged at the commit that
+    `upstream.json` there records. A test fails if they are edited here; `npm run sync:meds-website` updates them
+    (`-- --check` only reports whether the MEDS website has changed them). What the MEDS website's page works out
+    for its charts (order, demos, tail of codes, health check, vocabulary columns) is in its `charts.ts`, together
+    with its Plotly figures, so [`web/src/data/datasetCompare.ts`](web/src/data/datasetCompare.ts) mirrors those
+    functions; it names each. Both go once the MEDS website publishes this code as a package that both sites
+    install.
 
 ## MEDS-DEV's Markdown
 
@@ -215,6 +242,8 @@ sizes.
 | `?api=<url>`         | load `api.json` from any URL                                               |
 | `?results=<url>`     | load `all_results.json` from any URL                                       |
 | `?issues=<url>`      | load the pending-issue list from any URL                                   |
+| `?stats=<url>`       | load another MEDS-website stats snapshot (`?statslive=0`: no ETL refresh)  |
+| `?locations=<url>`   | load another `dataset_locations.yaml` (where the datasets come from)       |
 | `?view=leaderboard`  | open the Leaderboard page (`?view=papers`: Benchmarks & papers)            |
 | `?pending=0`         | skip the GitHub API (unauthenticated limit: 60 requests/hour per IP)       |
 | `?lit=0`             | no title lookups for cited papers (DataCite, Crossref, NCBI, Europe PMC)   |
@@ -283,7 +312,9 @@ web/
     │   ├── leaderboard.ts  model × task matrix, per-task ranks, mean rank
     │   ├── overview.ts     landing page: task × dataset coverage, model colors
     │   ├── upset.ts        landing page: UpSet plot sets and intersections
-    │   ├── datasetStats.ts dataset pages: meds_summary_stats loading and matching (summaryStats/: ported reader)
+    │   ├── datasetStats.ts dataset pages: meds_summary_stats loading and matching (summaryStats/: the MEDS website's reader, mirrored)
+    │   ├── datasetCompare.ts  comparing datasets as the MEDS website does: order, tail of codes, health check, vocabularies
+    │   ├── datasetPlaces.ts   where the datasets come from: the MEDS website's dataset_locations.yaml and map outline
     │   ├── papers.ts       BibTeX reader, entity papers, benchmarks.yaml parsing and checks
     │   ├── literature.ts   every cited work: link identification, grouping, metadata lookups, overlaps
     │   ├── mdLinks.ts      where links in MEDS-DEV's Markdown go on this site
