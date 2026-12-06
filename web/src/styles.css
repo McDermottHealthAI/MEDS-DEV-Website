@@ -723,3 +723,23 @@ html[data-theme="dark"] .work-type--dataset { color: var(--ifm-color-success-lig
 .paper-pairs { list-style: none; padding: 0; margin: 0; font-size: var(--fs-sm); }
 .paper-pairs li { padding: 0.3rem 0; border-top: 1px solid var(--border); }
 .paper-pairs__n { display: inline-block; min-width: 4.5rem; color: var(--muted); }
+
+/* ---- Task filters (components/TaskFilters.tsx) ---------------------------------------------------- */
+.task-filters { border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface); padding: 0.6rem 0.9rem; margin: -0.75rem 0 1rem; font-size: var(--fs-sm); }
+.task-filters__row { display: grid; grid-template-columns: 7.5rem 1fr; gap: 0.5rem; align-items: baseline; padding: 0.3rem 0; }
+.task-filters__row + .task-filters__row { border-top: 1px solid var(--ifm-color-emphasis-200); }
+.task-filters__label { color: var(--muted); font-weight: 500; font-size: var(--fs-xs); text-transform: uppercase; letter-spacing: 0.04em; }
+.task-filters__chips { display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem; }
+.filter-chip { font: inherit; font-size: var(--fs-xs); border: 1px solid var(--border); background: none; color: var(--ifm-font-color-base); border-radius: 999px; padding: 0.1rem 0.6rem; cursor: pointer; }
+.filter-chip:hover:not(:disabled) { border-color: var(--ifm-color-primary); }
+.filter-chip:disabled { opacity: 0.45; cursor: default; }
+.filter-chip__n { color: var(--muted); font-variant-numeric: tabular-nums; }
+.filter-chip--on { background: var(--ifm-color-primary); border-color: var(--ifm-color-primary); color: var(--on-primary); }
+.filter-chip--on .filter-chip__n { color: inherit; opacity: 0.8; }
+.task-filters__select { font: inherit; font-size: var(--fs-xs); padding: 0.15rem 0.4rem; border: 1px solid var(--border); border-radius: 4px; background: var(--surface); color: inherit; max-width: 22rem; }
+.task-filters__active { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem; border-top: 1px solid var(--ifm-color-emphasis-200); padding-top: 0.5rem; margin-top: 0.2rem; }
+.filter-tag { font: inherit; font-size: var(--fs-xs); border: 0; border-radius: 999px; padding: 0.1rem 0.55rem; background: color-mix(in srgb, var(--ifm-color-primary) 14%, var(--surface)); color: var(--ifm-font-color-base); cursor: pointer; }
+.filter-tag:hover { background: color-mix(in srgb, var(--ifm-color-primary) 24%, var(--surface)); }
+.task-filters__summary { font-size: var(--fs-sm); color: var(--muted); margin: 0 0 0.5rem; }
+@media (max-width: 600px) { .task-filters__row { grid-template-columns: 1fr; gap: 0.2rem; } }
+.tasks-propose > .button { margin-left: auto; }
