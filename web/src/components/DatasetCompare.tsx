@@ -1,3 +1,4 @@
+import { placeLabels } from "../data/labelPlacement";
 import { Fragment, useMemo, useState, type MouseEvent, type ReactNode } from "react";
 import type { DataConfig } from "../data/config";
 import {
@@ -72,7 +73,7 @@ export function DepthBreadthChart({ entries, inColor, highlight }: { entries: Et
   const maxS = Math.max(...points.map((p) => p.s));
   const rad = (s: number) => Math.max(3, 22 * Math.sqrt(s / maxS));
   const sorted = [...points].sort((a, b) => b.s - a.s); // small bubbles on top
-  const labels = placeLabels(points.map((p) => ({ id: p.e.id, x: x(p.x), y: y(p.y), r: rad(p.s), text: p.e.label })), W);
+  const labels = placeLabels(points.map((p) => ({ id: p.e.id, x: x(p.x), y: y(p.y), r: rad(p.s), text: p.e.label })), { left: L, right: W });
   return (
     <div className="dist">
       <div className="pills ds-measures" role="tablist" aria-label="Breadth">
@@ -145,29 +146,6 @@ export function DepthBreadthChart({ entries, inColor, highlight }: { entries: Et
       <Tooltip tip={tip} />
     </div>
   );
-}
-
-/**
- * Where each bubble's label goes: right of the bubble, else left of it, else shifted up or down, whichever first
- * overlaps no label placed before it (larger bubbles' labels first). Label widths are estimated from their length.
- */
-function placeLabels(points: { id: string; x: number; y: number; r: number; text: string }[], width: number) {
-  const placed: { x0: number; x1: number; y0: number; y1: number }[] = [];
-  const out = new Map<string, { x: number; y: number; textAnchor: "start" | "end" }>();
-  const clash = (b: (typeof placed)[number]) => placed.some((o) => b.x0 < o.x1 && b.x1 > o.x0 && b.y0 < o.y1 && b.y1 > o.y0);
-  for (const p of [...points].sort((a, b) => b.r - a.r)) {
-    const w = p.text.length * 6.6;
-    const tries = [0, -13, 13, -26, 26].flatMap((dy) => [
-      { x: p.x + p.r + 3, y: p.y + dy, textAnchor: "start" as const },
-      { x: p.x - p.r - 3, y: p.y + dy, textAnchor: "end" as const },
-    ]);
-    const box = (t: (typeof tries)[number]) => ({ x0: t.textAnchor === "start" ? t.x : t.x - w, x1: t.textAnchor === "start" ? t.x + w : t.x, y0: t.y - 6, y1: t.y + 6 });
-    const fits = tries.filter((t) => box(t).x0 >= 0 && box(t).x1 <= width);
-    const pick = fits.find((t) => !clash(box(t))) ?? fits[0] ?? tries[0];
-    placed.push(box(pick));
-    out.set(p.id, pick);
-  }
-  return out;
 }
 
 /**
