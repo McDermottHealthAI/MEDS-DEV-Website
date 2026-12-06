@@ -153,6 +153,10 @@ Bold) above them:
     ramps keep the blue ramp's lightness steps.
 - **Font** (system, serif headings, serif throughout, IBM Plex), **text size**, **spacing**, **corners** and
     the **top bar** (plain or in the accent color).
+- The **landing animation**: dataset, task and model names drifting left to right behind the banner
+    ([`HeroDrift.tsx`](web/src/components/HeroDrift.tsx), lanes from [`drift.ts`](web/src/data/drift.ts)). Nearer
+    lanes are larger and faster and follow the pointer a little; names near the pointer move out of its way, and
+    names fade behind the title. It stays still when the system asks for reduced motion, and pauses off screen.
 - How **model labels** look (tinted, dot and name, or solid), the size of the **headline numbers**, and
     whether **Ask-MEDS placeholders** show.
 

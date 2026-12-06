@@ -105,6 +105,19 @@
 .hero-banner .hero__subtitle { max-width: 46rem; margin: 0 auto 2rem; }
 .hero-buttons { display: flex; gap: 1rem; justify-content: center; flex-wrap: wrap; }
 
+/* Drifting dataset, task and model names behind the banner (HeroDrift.tsx). */
+.hero-banner { position: relative; overflow: hidden; }
+.hero-banner > .container { position: relative; z-index: 1; }
+.drift { position: absolute; inset: 0; pointer-events: none; opacity: 0; transition: opacity 0.8s ease;
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 7%, #000 93%, transparent);
+  mask-image: linear-gradient(90deg, transparent, #000 7%, #000 93%, transparent); }
+.drift--ready { opacity: 1; }
+.drift__item { position: absolute; left: 0; top: 0; transform-origin: 0 0; white-space: nowrap; font-size: var(--fs-sm); line-height: 1.6; opacity: 0; will-change: transform, opacity; }
+.drift__item--dataset { font-weight: 600; padding: 0 0.55rem; border: 1px solid color-mix(in srgb, currentColor 55%, transparent); border-radius: var(--ifm-global-radius); }
+.drift__item--task { font-style: italic; }
+.drift__item--model { display: inline-flex; align-items: center; gap: 0.35rem; padding: 0 0.6rem 0 0.45rem; border-radius: 999px; background: color-mix(in srgb, currentColor 14%, transparent); }
+.drift__item--model::before { content: ""; width: 0.5rem; height: 0.5rem; border-radius: 50%; background: var(--model); box-shadow: 0 0 0 1.5px color-mix(in srgb, currentColor 60%, transparent); }
+
 .stats-band { border-bottom: 1px solid var(--border); padding: 2.5rem 0 2rem; }
 .stat { text-align: center; }
 .stat__value { font-size: var(--stat-size); font-weight: var(--stat-weight); line-height: 1; color: var(--ifm-color-primary); font-variant-numeric: tabular-nums; }

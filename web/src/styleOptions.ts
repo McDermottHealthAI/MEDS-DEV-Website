@@ -85,6 +85,14 @@ export const STYLE_OPTIONS = [
     ],
   },
   {
+    key: "motion",
+    label: "Landing animation",
+    choices: [
+      { value: "on", label: "Drifting names" },
+      { value: "off", label: "Off" },
+    ],
+  },
+  {
     key: "pills",
     label: "Model labels",
     choices: [
@@ -123,6 +131,7 @@ export const DEFAULT_STYLE: StyleSettings = {
   density: "comfortable",
   corners: "rounded",
   navbar: "plain",
+  motion: "on",
   pills: "tint",
   stats: "compact",
   askmeds: "hide",
@@ -142,7 +151,7 @@ export const STYLE_PRESETS: { label: string; settings: Partial<StyleSettings> }[
   },
   {
     label: "Dense",
-    settings: { scheme: "light", font: "plex", size: "small", density: "compact", corners: "square", pills: "dot", stats: "compact" },
+    settings: { scheme: "light", font: "plex", size: "small", density: "compact", corners: "square", motion: "off", pills: "dot", stats: "compact" },
   },
   {
     label: "Bold",
