@@ -11,6 +11,7 @@ import { HomePage } from "./components/HomePage";
 import { Footer, Navbar, PAGES, type Page } from "./components/Layout";
 import { Leaderboard } from "./components/Leaderboard";
 import { PapersView } from "./components/PapersView";
+import { LiteratureProvider } from "./components/Literature";
 import { ResultDrawer } from "./components/ResultDrawer";
 import { ResultsTable } from "./components/ResultsTable";
 import { TaskPage } from "./components/TaskPage";
@@ -231,6 +232,7 @@ export function App() {
       )}
 
       <MarkdownContext.Provider value={markdownSite}>
+      <LiteratureProvider registry={data?.registry} curated={CURATED.curated} live={cfg.literatureLive}>
       <div className="site-main">
         {debug}
 
@@ -374,16 +376,24 @@ export function App() {
           <main className="container margin-vert--lg">
             <h1>Benchmarks &amp; papers</h1>
             <p>
-              Published benchmarks that MEDS-DEV's tasks cover, and the papers behind its tasks, models and datasets.
+              Published benchmarks that MEDS-DEV's tasks cover, and every paper, dataset and code repository its tasks, datasets and
+              models cite.
             </p>
             {data ? (
-              <PapersView curated={CURATED.curated} registry={data.registry} rows={data.rows} repo={cfg.repo} />
+              <PapersView
+                curated={CURATED.curated}
+                registry={data.registry}
+                rows={data.rows}
+                onOpenTask={openTask}
+                onOpenDataset={openDataset}
+              />
             ) : (
               <p className="muted">Loading…</p>
             )}
           </main>
         )}
       </div>
+      </LiteratureProvider>
       </MarkdownContext.Provider>
 
       {selected && <ResultDrawer row={selected} repo={cfg.repo} onClose={() => setSelected(null)} onOpenTask={openTask} />}

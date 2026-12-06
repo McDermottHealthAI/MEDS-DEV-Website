@@ -2,7 +2,7 @@
  * Where the data comes from. Every URL can be overridden from the page's query string, which is the
  * main debugging lever: e.g. `?ref=my-branch`, `?results=http://localhost:8000/all_results.json`,
  * `?data=fixtures` (offline), `?pending=0` (skip the GitHub API), `?debug=1` (open the debug panel),
- * `?stats=<url>` (another dataset-stats snapshot), `?statslive=0` (only the snapshot, no per-file refresh),
+ * `?stats=<url>` (another dataset-stats snapshot), `?statslive=0` (only the snapshot, no per-file refresh), `?lit=0` (no paper metadata lookups),
  * `?docs=<url>` and `?api=<url>` (another docs.json or api.json, e.g. one generated locally).
  */
 
@@ -24,6 +24,8 @@ export interface DataConfig {
   statsSnapshotUrl: string;
   /** Also load the current version of each ETL's stats file (off with fixtures). */
   statsLive: boolean;
+  /** Look titles and authors of cited papers up online (DataCite, Crossref, Europe PMC); off with fixtures or `?lit=0`. */
+  literatureLive: boolean;
   /** Use the bundled fixtures in `src/fixtures/` instead of the network. */
   fixtures: boolean;
   pending: boolean;
@@ -31,7 +33,7 @@ export interface DataConfig {
 }
 
 /** The query parameters that configure the data (not the view): links within the site keep them. */
-export const CONFIG_PARAMS = ["data", "ref", "repo", "results", "issues", "pending", "debug", "stats", "statslive", "docs", "api"];
+export const CONFIG_PARAMS = ["data", "ref", "repo", "results", "issues", "pending", "debug", "stats", "statslive", "lit", "docs", "api"];
 
 export const DEFAULT_REPO = "Medical-Event-Data-Standard/MEDS-DEV";
 export const DEFAULT_WEB_REF = "_web";
@@ -71,6 +73,7 @@ export function resolveConfig(search: string, baseUrl = "/"): DataConfig {
     localUrl: `${baseUrl}__local-results.json`,
     statsSnapshotUrl: q.get("stats") ?? DEFAULT_STATS_SNAPSHOT_URL,
     statsLive: q.get("data") !== "fixtures" && flag("statslive", true),
+    literatureLive: q.get("data") !== "fixtures" && flag("lit", true),
     fixtures: q.get("data") === "fixtures",
     pending: flag("pending", true),
     debug: flag("debug", false),

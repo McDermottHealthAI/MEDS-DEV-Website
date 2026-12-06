@@ -212,6 +212,7 @@ sizes.
 | `?issues=<url>`      | load the pending-issue list from any URL                                   |
 | `?view=leaderboard`  | open the Leaderboard page (`?view=papers`: Benchmarks & papers)            |
 | `?pending=0`         | skip the GitHub API (unauthenticated limit: 60 requests/hour per IP)       |
+| `?lit=0`             | no title lookups for cited papers (DataCite, Crossref, NCBI, Europe PMC)   |
 | `?debug=1`           | open the debug panel on load                                               |
 
 - **Preview an Ask-MEDS result before submitting it.** Put the result JSON shown by Ask-MEDS into
@@ -222,8 +223,8 @@ sizes.
 ## Benchmarks & papers tab
 
 The Benchmarks & papers page (`?view=papers`) shows which published benchmarks MEDS-DEV covers and where its tasks, models
-and datasets come from. Its sections start folded (each benchmark's task table, the task categories, each model's and
-dataset's papers); the search box filters all of them at once and opens what matches:
+and datasets come from. Its sections start folded (each benchmark's task table, the task categories, each work's
+details); the search box filters all of them at once and opens what matches:
 
 - **Benchmark suites** (EHRSHOT, INSPECT, FoMoH): each paper's tasks, with their definitions from the paper
     and how each maps to MEDS-DEV. A mapping is *equivalent* or *related* to a released task, *in development*
@@ -234,11 +235,26 @@ dataset's papers); the search box filters all of them at once and opens what mat
     its `metadata.benchmarks` (e.g. `[ehrshot]`), and each benchmark card lists the tasks tagged with its `id`.
     While MEDS-DEV's published entities carry no tags yet, the card lists the tasks `benchmarks.yaml` marks
     *equivalent* instead, and says so.
-- **Task source papers**: every released MEDS-DEV task, with the papers in its `metadata.links` plus
-    `task_sources` from `benchmarks.yaml`, its number of accepted results, and the suites it belongs to (and,
-    marked *related*, those that only map it as related).
-- **Model and dataset papers**: read from each entity's `refs.bib` and links in MEDS-DEV, so this list updates
-    itself.
+- **Tasks by paper**: a grid of the works MEDS-DEV's tasks come from (one column per paper, dataset or code
+    repository, most tasks first) against the task categories, which unfold to their tasks. A task cited by two or
+    more works is where works overlap; *Shared by 2+ works* keeps only those, and **Works that share tasks** lists
+    the pairs with the tasks they share.
+- **Literature and resources**: every work MEDS-DEV cites, with the tasks defined from it grouped by the place in
+    it (page, section, table, or code file and lines), and the datasets and models citing it. Filter by kind
+    (papers and preprints, datasets, code and other) and sort by tasks, year or title.
+
+All references are read one way, in [`web/src/data/literature.ts`](web/src/data/literature.ts), from each task's,
+dataset's and model's `metadata.links` and `refs.bib`, and from `benchmarks.yaml` (`task_sources`, and each
+suite's paper and code). Each link is turned into a work: an arXiv id, a DOI (publisher pages such as
+nature.com included), a PubMed Central or PubMed id, a PhysioNet project, a PMLR or NeurIPS paper, a GitHub
+repository, a PyPI package, or else the page. Different links to one work count once, and a suite's code repository
+counts toward its paper. Titles, authors, years and venues come from `refs.bib` and `benchmarks.yaml`, and are
+looked up in the visitor's browser from DataCite (arXiv and PhysioNet DOIs), Crossref (other DOIs), NCBI and then
+Europe PMC (PubMed Central and PubMed). Only the public identifiers are sent; answers are cached in the browser for
+two weeks; the lookups start only when a page shows references; works that cannot be looked up show their link.
+Works that turn out to be the same (a PMC article and its DOI, a DOI and its PhysioNet page, a `refs.bib` entry
+and the DOI with the same title) are merged. The references on task, dataset and model pages use the same reader.
+`?lit=0` turns the lookups off.
 
 Every MEDS-DEV name in `benchmarks.yaml` is checked against the published registry. The debug panel lists
 unknown names, and flags *in development* tasks once they are released, so their status can be updated. Once
@@ -264,6 +280,7 @@ web/
     │   ├── upset.ts        landing page: UpSet plot sets and intersections
     │   ├── datasetStats.ts dataset pages: meds_summary_stats loading and matching (summaryStats/: ported reader)
     │   ├── papers.ts       BibTeX reader, entity papers, benchmarks.yaml parsing and checks
+    │   ├── literature.ts   every cited work: link identification, grouping, metadata lookups, overlaps
     │   ├── mdLinks.ts      where links in MEDS-DEV's Markdown go on this site
     │   ├── docs.ts         docs.json: pages, sidebar groups, loading once per page load
     │   ├── api.ts          api.json: modules, members, section tables, source links
