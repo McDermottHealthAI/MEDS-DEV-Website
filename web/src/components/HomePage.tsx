@@ -8,6 +8,9 @@ import { ASK_MEDS } from "../content/links";
 import { AskMedsLink } from "./AskMedsLink";
 import { ModelPill } from "./ModelPill";
 import { UpsetPlot } from "./UpsetPlot";
+import { HeroDrift } from "./HeroDrift";
+import { buildLanes } from "../data/drift";
+import { useStyle } from "../styleOptions";
 
 const plural = (n: number, one: string, many = `${one}s`) => `${formatCount(n)} ${n === 1 ? one : many}`;
 
@@ -197,10 +200,21 @@ export function HomePage({
   };
   const withResults = (xs: { results: number }[]) => xs.filter((x) => x.results > 0).length;
   const unaccepted = o.totals.pending + o.totals.local;
+  const { settings } = useStyle();
+  const lanes = useMemo(
+    () =>
+      buildLanes({
+        datasets: o.datasets.filter((d) => d.registered),
+        tasks: o.tasks.filter((t) => t.registered),
+        models: o.models.filter((m) => m.registered),
+      }),
+    [o],
+  );
 
   return (
     <>
       <header className="hero hero--primary hero-banner">
+        {settings.motion === "on" && <HeroDrift lanes={lanes} colors={colors} />}
         <div className="container">
           <h1 className="hero__title">MEDS-DEV</h1>
           <p className="hero__subtitle">
