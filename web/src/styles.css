@@ -675,3 +675,48 @@ h4.api-member__head { font-size: var(--fs-md); }
 .md--api p:last-child { margin-bottom: 0.5rem; }
 .md--cell p { margin: 0; }
 .api-admonition .md { margin-top: 0.25rem; }
+
+/* ---- Literature (components/Literature.tsx) ------------------------------------------------------ */
+.work-line__title { font-weight: 500; }
+.work-line__where { color: var(--muted); font-size: var(--fs-xs); }
+.work-type { font-size: var(--fs-xs); font-weight: 500; background: var(--surface-alt); color: var(--muted); border: 1px solid var(--border); vertical-align: 0.1em; }
+.work-type--paper, .work-type--preprint { color: var(--ifm-link-color); }
+.work-type--dataset { color: var(--ifm-color-success-darkest); }
+html[data-theme="dark"] .work-type--dataset { color: var(--ifm-color-success-light); }
+.entity-literature { margin: 0 0 0.3rem; padding-left: 1.1rem; }
+.entity-literature li { margin-bottom: 0.2rem; }
+.literature-controls { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 0.75rem; margin-bottom: 0.75rem; }
+.literature-controls .pills { margin: 0; }
+.literature-controls .pills__item { border: 0; background: none; font: inherit; font-size: var(--fs-sm); color: inherit; cursor: pointer; }
+.literature-controls .pills__item--active { background: var(--ifm-color-primary); color: var(--on-primary); }
+.literature-controls .pills__item--active .muted { color: inherit; opacity: 0.8; }
+.literature-controls .pills__item:not(.pills__item--active):hover { background: var(--ifm-color-emphasis-200); }
+.literature-sort select { min-width: 9rem; }
+.work-card { border-top: 1px solid var(--border); padding: 0.45rem 0; scroll-margin-top: calc(var(--ifm-navbar-height) + 0.75rem); }
+.work-card > summary { cursor: pointer; display: grid; grid-template-columns: 1rem 1fr auto; align-items: baseline; gap: 0 0.75rem; list-style: none; }
+.work-card > summary::-webkit-details-marker { display: none; }
+.work-card__caret::before { content: "▸"; color: var(--muted); }
+.work-card[open] > summary .work-card__caret::before { content: "▾"; }
+.work-card__counts { font-size: var(--fs-sm); color: var(--muted); white-space: nowrap; }
+.work-card__body { padding: 0.5rem 0 0.25rem 1.75rem; }
+.work-card__links { display: flex; flex-wrap: wrap; gap: 0.2rem 1rem; margin-bottom: 0.5rem; word-break: break-all; }
+.work-card__places { display: table; width: 100%; margin: 0 0 0.5rem; font-size: var(--fs-sm); }
+.work-card__places tr { background: none !important; }
+.work-card__places th { text-align: left; font-weight: 500; white-space: nowrap; width: 1%; vertical-align: top; padding: 0.3rem 0.75rem 0.3rem 0.5rem; }
+.work-card__places td { padding: 0.3rem 0.5rem; }
+.work-card__places .chips { margin-left: 0; }
+.paper-matrix { width: auto; }
+.paper-matrix__work { vertical-align: bottom; padding: 0.4rem 0.2rem !important; }
+.paper-matrix__name { all: unset; cursor: pointer; writing-mode: vertical-rl; transform: rotate(180deg); white-space: nowrap; font-size: var(--fs-xs); font-weight: 600; max-height: 11rem; overflow: hidden; text-overflow: ellipsis; color: var(--ifm-link-color); }
+.paper-matrix__name:hover { text-decoration: underline; }
+.paper-matrix__cell { text-align: center; min-width: 1.9rem; padding: 0.25rem 0.3rem !important; font-variant-numeric: tabular-nums; font-size: var(--fs-xs); }
+.paper-matrix__group th, .paper-matrix__group td { background: var(--surface-alt); }
+.paper-matrix__group .paper-matrix__cell[style] { background-clip: padding-box; }
+.paper-matrix__task { text-decoration: none; color: var(--ifm-link-color); font-size: var(--fs-sm); }
+.paper-matrix__task:hover { text-decoration: underline; }
+.paper-matrix__task--shared td:first-child { box-shadow: inset 3px 0 0 var(--chart-hi); }
+.paper-matrix__dot { display: inline-block; width: 0.6rem; height: 0.6rem; border-radius: 50%; background: var(--chart-hi); }
+.paper-pairs__title { font-size: var(--fs-md); margin: 1.25rem 0 0.5rem; }
+.paper-pairs { list-style: none; padding: 0; margin: 0; font-size: var(--fs-sm); }
+.paper-pairs li { padding: 0.3rem 0; border-top: 1px solid var(--border); }
+.paper-pairs__n { display: inline-block; min-width: 4.5rem; color: var(--muted); }

@@ -1,3 +1,4 @@
+import { EntityLiterature, useLiterature } from "./Literature";
 import { Fragment, useMemo, useState, type ReactNode } from "react";
 import { ASK_MEDS } from "../content/links";
 import { buildOverview, categoryLabel, formatCount, groupByCategory, plainText } from "../data/overview";
@@ -37,8 +38,19 @@ function Description({ text }: { text?: string }) {
   );
 }
 
+/**
+ * What an entity cites. With the site's literature (components/Literature.tsx) it lists each work once, with its
+ * title, authors and the place cited; otherwise (before the registry loads) its raw refs.bib entries and links.
+ */
 export function Refs({ papers }: { papers?: EntityPapers }) {
+  const literature = useLiterature();
   if (!papers || (!papers.refs.length && !papers.links.length)) return null;
+  if (literature?.lit.byEntity.has(`${papers.kind}:${papers.name}`))
+    return (
+      <div className="entity-refs">
+        <EntityLiterature kind={papers.kind} name={papers.name} />
+      </div>
+    );
   return (
     <div className="entity-refs">
       {papers.refs.length > 0 && (

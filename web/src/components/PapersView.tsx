@@ -1,22 +1,18 @@
 import { Fragment, useMemo, useState } from "react";
-import { categoryLabel, formatCount, groupByCategory } from "../data/overview";
+import { formatCount } from "../data/overview";
 import {
   COVERAGE,
   benchmarkMembers,
-  bibLink,
   coverageCounts,
-  entityPapers,
   searchBenchmark,
-  shortAuthors,
-  textMatch,
   type Benchmark,
   type BenchmarkMembers,
   type BenchmarkTask,
-  type BibEntry,
   type Coverage,
   type Curated,
 } from "../data/papers";
 import type { Registry, ResultRow } from "../data/types";
+import { LiteratureSection, TaskPaperSection, useLiterature, workMatches } from "./Literature";
 
 const MARK: Record<Coverage, string> = { equivalent: "●", related: "◐", in_development: "◔", missing: "○" };
 const LABEL: Record<Coverage, string> = { equivalent: "equivalent", related: "related", in_development: "in development", missing: "missing" };
@@ -42,19 +38,6 @@ function ExtLink({ href, children }: { href: string; children?: React.ReactNode 
     <a href={href} target="_blank" rel="noreferrer" title={href}>
       {children ?? shortUrl(href)}
     </a>
-  );
-}
-
-function Citation({ e }: { e: BibEntry }) {
-  const f = e.fields;
-  const venue = f.journal ?? f.booktitle ?? f.howpublished ?? f.publisher;
-  const link = bibLink(e);
-  return (
-    <li>
-      {shortAuthors(f.author)}
-      {f.year && ` (${f.year})`}. {link ? <ExtLink href={link}>{f.title ?? e.key}</ExtLink> : (f.title ?? e.key)}
-      {venue && <span className="muted">. {venue}</span>}
-    </li>
   );
 }
 
@@ -225,53 +208,27 @@ export function PapersView({
   curated,
   registry,
   rows,
-  repo,
+  onOpenTask,
+  onOpenDataset,
 }: {
   curated: Curated;
   registry: Registry;
   rows: ResultRow[];
-  repo: string;
+  onOpenTask: (task: string) => void;
+  onOpenDataset: (dataset: string) => void;
 }) {
-  const papers = useMemo(() => entityPapers(registry.raw, repo), [registry, repo]);
   const resultsByTask = useMemo(() => {
     const m = new Map<string, number>();
     for (const r of rows) if (r.source === "accepted") m.set(r.task, (m.get(r.task) ?? 0) + 1);
     return m;
   }, [rows]);
   const [query, setQuery] = useState("");
-  const [openCats, setOpenCats] = useState<Set<string>>(new Set());
-  const taskLinks = new Map(papers.filter((p) => p.kind === "task").map((p) => [p.name, p.links]));
   const members = useMemo(() => benchmarkMembers(curated, registry), [curated, registry]);
-  /** The suites a MEDS-DEV task belongs to, and those that only list it as related. */
-  const benchesFor = (t: string) => curated.benchmarks.filter((b) => members.tasks.get(b.id)?.includes(t));
-  const relatedFor = (t: string) =>
-    curated.benchmarks.filter((b) => !members.tasks.get(b.id)?.includes(t) && b.tasks.some((bt) => bt.meds_dev_tasks.includes(t)));
-  const sourcesOf = (t: string) => ({ links: taskLinks.get(t) ?? [], curatedSources: curated.task_sources[t] ?? [] });
-  const hasSource = (t: string) => {
-    const { links, curatedSources } = sourcesOf(t);
-    return links.length + curatedSources.length > 0;
-  };
-
+  const literature = useLiterature();
+  const suiteNames = useMemo(() => new Map(curated.benchmarks.map((b) => [b.id, b.name])), [curated]);
+  const literatureMatches = (q: string) => literature?.lit.works.filter((w) => workMatches(w, q, suiteNames)).length ?? 0;
   const benchmarks = curated.benchmarks.map((b) => ({ b, ...searchBenchmark(b, query) })).filter((x) => x.show);
-  const tasks = [...registry.tasks].sort().filter((t) => {
-    const { links, curatedSources } = sourcesOf(t);
-    return textMatch(query, t, ...links, ...curatedSources.flatMap((s) => [s.title, s.url, s.note]), ...[...benchesFor(t), ...relatedFor(t)].map((b) => b.name));
-  });
-  const taskGroups = groupByCategory(tasks);
-  const catOpen = (c: string) => Boolean(query) || openCats.has(c);
-  const toggleCat = (c: string) =>
-    setOpenCats((s) => {
-      const n = new Set(s);
-      if (n.has(c)) n.delete(c);
-      else n.add(c);
-      return n;
-    });
-  const entityShown = papers.filter(
-    (p) =>
-      p.kind !== "task" &&
-      textMatch(query, p.name, ...p.links, ...p.refs.flatMap((e) => [e.fields.title, e.fields.author, e.fields.journal, e.fields.booktitle])),
-  );
-  const nothing = query && !benchmarks.length && !tasks.length && !entityShown.length;
+  const nothing = query && !benchmarks.length && !literatureMatches(query);
 
   return (
     <div className="papers">
@@ -286,16 +243,16 @@ export function PapersView({
         />
         {query && (
           <span className="muted small">
-            {formatCount(benchmarks.length)} benchmark{benchmarks.length === 1 ? "" : "s"}, {formatCount(tasks.length)} task
-            {tasks.length === 1 ? "" : "s"}, {formatCount(entityShown.length)} models and datasets
+            {formatCount(benchmarks.length)} benchmark{benchmarks.length === 1 ? "" : "s"}, {formatCount(literatureMatches(query))} work
+            {literatureMatches(query) === 1 ? "" : "s"}
           </span>
         )}
       </div>
       {nothing && <div className="alert alert--info margin-bottom--md">Nothing on this page matches “{query}”.</div>}
       <nav className="toc" aria-label="On this page">
         <a href="#benchmarks">Benchmark suites</a>
-        <a href="#task-sources">Task source papers</a>
-        <a href="#entity-papers">Model and dataset papers</a>
+        <a href="#task-overlap">Tasks by paper</a>
+        <a href="#literature">Literature and resources</a>
       </nav>
 
       <section id="benchmarks">
@@ -324,153 +281,8 @@ export function PapersView({
         )}
       </section>
 
-      <section id="task-sources" className="card">
-        <div className="card-head">
-          <h2>Task source papers</h2>
-        </div>
-        <p className="muted">
-          Every task MEDS-DEV registers, with the papers its definition comes from: the task's own <code>metadata.links</code>{" "}
-          in MEDS-DEV, plus <code>task_sources</code> in <code>benchmarks.yaml</code>.{" "}
-          {registry.loaded && (
-            <>
-              {formatCount([...registry.tasks].filter(hasSource).length)} of {formatCount(registry.tasks.size)} tasks have one recorded.
-            </>
-          )}
-        </p>
-        {!query && registry.loaded && (
-          <p className="category-actions">
-            <button className="link-button" onClick={() => setOpenCats(new Set(taskGroups.map((g) => g.category)))}>
-              Expand all
-            </button>
-            <button className="link-button" onClick={() => setOpenCats(new Set())}>
-              Collapse all
-            </button>
-          </p>
-        )}
-        {!registry.loaded ? (
-          <p className="empty">The entity registry has not loaded; see the status bar.</p>
-        ) : (
-          <div className="table-scroll">
-          <table className="results">
-            <thead>
-              <tr>
-                <th>MEDS-DEV task</th>
-                <th>Accepted results</th>
-                <th>Source papers</th>
-                <th>Benchmark suites</th>
-              </tr>
-            </thead>
-            {taskGroups.map(({ category, items }) => (
-            <tbody key={category}>
-              <tr className="group-row">
-                <th colSpan={4}>
-                  <button className="category-toggle category-toggle--small" aria-expanded={catOpen(category)} onClick={() => toggleCat(category)} disabled={Boolean(query)}>
-                    <span className="category-toggle__caret" aria-hidden="true">
-                      {catOpen(category) ? "▾" : "▸"}
-                    </span>
-                    {categoryLabel(category)}
-                    <span className="category-toggle__count">
-                      {formatCount(items.length)} task{items.length === 1 ? "" : "s"}, {formatCount(items.filter(hasSource).length)} with a source paper
-                    </span>
-                  </button>
-                </th>
-              </tr>
-              {catOpen(category) && items.map((t) => {
-                const { links, curatedSources } = sourcesOf(t);
-                const benches = benchesFor(t);
-                const related = relatedFor(t);
-                return (
-                  <tr key={t}>
-                    <td>
-                      <code>{t}</code>
-                    </td>
-                    <td className="num">{resultsByTask.get(t) ?? 0}</td>
-                    <td>
-                      {links.length + curatedSources.length === 0 && <span className="muted">none recorded</span>}
-                      {links.map((l) => (
-                        <div key={l}>
-                          <ExtLink href={l} />
-                        </div>
-                      ))}
-                      {curatedSources.map((s) => (
-                        <div key={s.url}>
-                          <ExtLink href={s.url}>{s.title}</ExtLink>
-                          {s.note && <span className="muted"> ({s.note})</span>}
-                        </div>
-                      ))}
-                    </td>
-                    <td>
-                      {benches.map((b) => (
-                        <a key={b.id} href={`#benchmark-${b.id}`} className="bench-ref">
-                          {b.name}
-                        </a>
-                      ))}
-                      {related.map((b) => (
-                        <a key={b.id} href={`#benchmark-${b.id}`} className="bench-ref muted" title={`Related to a ${b.name} task, not part of the suite`}>
-                          related: {b.name}
-                        </a>
-                      ))}
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-            ))}
-          </table>
-          </div>
-        )}
-      </section>
-
-      <section id="entity-papers" className="card">
-        <div className="card-head">
-          <h2>Papers behind MEDS-DEV models and datasets</h2>
-        </div>
-        <p className="muted">
-          From each entity's <code>refs.bib</code> and <code>metadata.links</code> in MEDS-DEV, so this list updates itself.
-        </p>
-        <div className="entity-papers">
-          {(["model", "dataset"] as const).map((kind) => (
-            <div key={kind}>
-              <h3>{kind}s</h3>
-              {entityShown.filter((p) => p.kind === kind).length === 0 && <p className="muted small">No {kind} matches.</p>}
-              {entityShown
-                .filter((p) => p.kind === kind)
-                .map((p) => (
-                  <details key={`${p.name}:${query ? "search" : "browse"}`} className="entity-paper fold" open={Boolean(query)}>
-                    <summary>
-                      <code>{p.name}</code>{" "}
-                      <span className="muted small">
-                        {formatCount(p.refs.length)} paper{p.refs.length === 1 ? "" : "s"}
-                        {p.links.length > 0 && `, ${formatCount(p.links.length)} link${p.links.length === 1 ? "" : "s"}`}
-                      </span>
-                    </summary>
-                    <div className="small">
-                      <a href={p.sourceUrl} target="_blank" rel="noreferrer">
-                        MEDS-DEV source
-                      </a>
-                    </div>
-                    {p.refs.length > 0 && (
-                      <ul>
-                        {p.refs.map((e) => (
-                          <Citation key={e.key} e={e} />
-                        ))}
-                      </ul>
-                    )}
-                    {p.links.length > 0 && (
-                      <div className="links muted small">
-                        {p.links.map((l) => (
-                          <Fragment key={l}>
-                            <ExtLink href={l} />{" "}
-                          </Fragment>
-                        ))}
-                      </div>
-                    )}
-                  </details>
-                ))}
-            </div>
-          ))}
-        </div>
-      </section>
+      <TaskPaperSection query={query} curated={curated} onOpenTask={onOpenTask} />
+      <LiteratureSection query={query} curated={curated} onOpenTask={onOpenTask} onOpenDataset={onOpenDataset} />
     </div>
   );
 }
