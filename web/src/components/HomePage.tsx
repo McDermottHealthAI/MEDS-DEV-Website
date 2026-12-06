@@ -1,7 +1,7 @@
 import { Fragment, useMemo, useState } from "react";
 import { newResultIssueUrl } from "../data/config";
 import { taskLabel } from "../data/tasks";
-import { buildOverview, categoryLabel, formatCount, shortDescription, groupByCategory, type CoverageCell, type Overview } from "../data/overview";
+import { buildOverview, categoryLabel, formatCount, shortDescription, groupByCategory, submittedNote, type CoverageCell, type Overview } from "../data/overview";
 import { useQueryState, writeParams } from "../queryState";
 import type { Registry, ResultRow } from "../data/types";
 import { ASK_MEDS } from "../content/links";
@@ -17,7 +17,7 @@ const plural = (n: number, one: string, many = `${one}s`) => `${formatCount(n)} 
 /** A headline number; with `of`, set as "9 of 1,477". */
 function Stat({ value, of, label, sub }: { value: number; of?: number; label: string; sub?: string }) {
   return (
-    <div className="col stat">
+    <div className="stat">
       <div className="stat__value">
         {formatCount(value)}
         {of !== undefined && <span className="stat__of"> of {formatCount(of)}</span>}
@@ -199,7 +199,6 @@ export function HomePage({
     models: o.models.filter((m) => m.registered).length,
   };
   const withResults = (xs: { results: number }[]) => xs.filter((x) => x.results > 0).length;
-  const unaccepted = o.totals.pending + o.totals.local;
   const { settings } = useStyle();
   const lanes = useMemo(
     () =>
@@ -234,17 +233,21 @@ export function HomePage({
       <main>
         <section className="stats-band">
           <div className="container">
-            <div className="row">
+            {/* Row 1: what MEDS-DEV registers. Row 2: the combinations with results, and results submitted
+                (accepted plus pending review; local files are not submitted). A non-breaking space keeps
+                each "×" with the word after it if a label wraps. */}
+            <div className="stats-grid">
               <Stat value={registered.datasets} label="Datasets" sub={`${formatCount(withResults(o.datasets))} with results`} />
               <Stat value={registered.tasks} label="Tasks" sub={`${formatCount(withResults(o.tasks.filter((t) => t.registered)))} with results`} />
               <Stat value={registered.models} label="Models" sub={`${formatCount(withResults(o.models))} with results`} />
+              <Stat value={o.totals.coveredPairs} of={o.totals.supportedPairs} label={"Datasets\u00a0× tasks"} sub="with results" />
               <Stat
-                value={o.totals.accepted}
-                label="Accepted results"
-                sub={unaccepted ? `${formatCount(unaccepted)} more pending or local` : undefined}
+                value={o.totals.coveredTriples}
+                of={o.totals.supportedTriples}
+                label={"Datasets\u00a0× tasks\u00a0× models"}
+                sub="with results"
               />
-              <Stat value={o.totals.coveredPairs} of={o.totals.supportedPairs} label="Task–dataset pairs" sub="with results" />
-              <Stat value={o.totals.coveredTriples} of={o.totals.supportedTriples} label="Model–task–dataset" sub="with results" />
+              <Stat value={o.totals.submitted} label="Submitted results" sub={submittedNote(o.totals)} />
             </div>
           </div>
         </section>

@@ -119,6 +119,9 @@
 .drift__item--model::before { content: ""; width: 0.5rem; height: 0.5rem; border-radius: 50%; background: var(--model); box-shadow: 0 0 0 1.5px color-mix(in srgb, currentColor 60%, transparent); }
 
 .stats-band { border-bottom: 1px solid var(--border); padding: 2.5rem 0 2rem; }
+/* Two rows of three: what is registered, then what has results. One column on a phone. */
+.stats-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 2rem 1.5rem; max-width: 60rem; margin: 0 auto; }
+@media (max-width: 600px) { .stats-grid { grid-template-columns: minmax(0, 1fr); gap: 1.5rem; } }
 .stat { text-align: center; }
 .stat__value { font-size: var(--stat-size); font-weight: var(--stat-weight); line-height: 1; color: var(--ifm-color-primary); font-variant-numeric: tabular-nums; }
 .stat__label { margin-top: 0.5rem; font-weight: 600; }

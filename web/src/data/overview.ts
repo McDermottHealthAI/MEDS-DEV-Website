@@ -46,10 +46,15 @@ export interface Overview {
   tasks: TaskInfo[];
   models: ModelInfo[];
   cell: (task: string, dataset: string) => CoverageCell;
+  /** Result counts leave out demo datasets (`*-demo`), as the grid does. */
   totals: {
     accepted: number;
+    /** Open submission issues on MEDS-DEV that the upload workflow has not accepted. */
     pending: number;
+    /** Local files: on this machine only, not submitted. */
     local: number;
+    /** Results submitted to MEDS-DEV: accepted plus pending. */
+    submitted: number;
     supportedPairs: number;
     coveredPairs: number;
     /** Distinct model × task × dataset combinations with an accepted result. */
@@ -171,8 +176,9 @@ export function buildOverview(registry: Registry, rows: ResultRow[]): Overview {
     cell: (t, d) => cells.get(key(t, d)) ?? get(t, d),
     totals: {
       accepted: accepted.length,
-      pending: rows.filter((r) => r.source === "pending").length,
-      local: rows.filter((r) => r.source === "local").length,
+      pending: others.filter((r) => r.source === "pending").length,
+      local: others.filter((r) => r.source === "local").length,
+      submitted: accepted.length + others.filter((r) => r.source === "pending").length,
       supportedPairs,
       coveredPairs,
       coveredTriples: new Set(accepted.map((r) => `${r.model}\u0000${r.task}\u0000${r.dataset}`)).size,
@@ -180,6 +186,10 @@ export function buildOverview(registry: Registry, rows: ResultRow[]): Overview {
     },
   };
 }
+
+/** The sub-line under the submitted-results count: "25 accepted, 4 pending review", or "25 accepted". */
+export const submittedNote = ({ accepted, pending }: { accepted: number; pending: number }) =>
+  pending ? `${formatCount(accepted)} accepted, ${formatCount(pending)} pending review` : `${formatCount(accepted)} accepted`;
 
 /** Items grouped by their task category (the first path segment of the name), in first-seen order. */
 export function groupByCategory(names: string[]): { category: string; items: string[] }[];
