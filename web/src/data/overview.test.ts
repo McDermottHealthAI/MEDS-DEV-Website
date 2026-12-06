@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { resolveConfig } from "./config";
 import { fixtureFetcher } from "./fixtures";
-import { MODEL_SLOTS, MODEL_SLOTS_DARK, OTHER_MODEL_COLOR, buildOverview, categoryLabel, plainText, shortDescription, formatCount, groupByCategory, modelColors } from "./overview";
+import { MODEL_SLOTS, MODEL_SLOTS_DARK, OTHER_MODEL_COLOR, buildOverview, categoryLabel, plainText, shortDescription, formatCount, groupByCategory, modelColors, submittedNote } from "./overview";
 import { loadAll } from "./sources";
 
 const load = async () => {
@@ -20,7 +20,8 @@ describe("buildOverview", () => {
     expect(o.tasks.find((t) => t.name === "readmission/general_hospital/30d")).toMatchObject({ registered: false, results: 3 });
     // MIMIC-IV has every accepted fixture result, so it leads the columns.
     expect(o.datasets[0]).toMatchObject({ name: "MIMIC-IV", results: 10 });
-    expect(o.totals).toMatchObject({ accepted: 10, pending: 3, local: 1 });
+    // The fixtures' other pending results (2) and the local one are on MIMIC-IV-demo, so not counted.
+    expect(o.totals).toMatchObject({ accepted: 10, pending: 1, local: 0 });
   });
 
   it("knows per task and dataset whether the task is supported, and which models have results", async () => {
@@ -45,6 +46,16 @@ describe("buildOverview", () => {
     const triples = new Set(rows.filter((r) => r.source === "accepted" && !r.isDemo).map((r) => `${r.model}|${r.task}|${r.dataset}`));
     expect(o.totals.coveredTriples).toBe(triples.size);
     expect(o.totals.supportedTriples).toBe(o.totals.supportedPairs * o.models.filter((m) => m.registered).length);
+  });
+
+  it("counts submitted results as accepted plus pending, without local files or demo datasets", async () => {
+    const { registry, rows } = await load();
+    const count = (source: string, demo: boolean) => rows.filter((r) => r.source === source && r.isDemo === demo).length;
+    // The fixtures hold pending and local results on MIMIC-IV-demo; add an accepted one too.
+    expect([count("pending", true), count("local", true)]).toEqual([2, 1]);
+    const acceptedDemo = { ...rows.find((r) => r.source === "accepted")!, id: "accepted:demo", dataset: "MIMIC-IV-demo", isDemo: true };
+    const o = buildOverview(registry, [...rows, acceptedDemo]);
+    expect(o.totals).toMatchObject({ accepted: 10, pending: 1, local: 0, submitted: 11 });
   });
 });
 
@@ -87,6 +98,14 @@ describe("modelColors", () => {
       ["b", OTHER_MODEL_COLOR],
     ]);
     expect(MODEL_SLOTS_DARK).toHaveLength(MODEL_SLOTS.length);
+  });
+});
+
+describe("submittedNote", () => {
+  it("splits submitted results into accepted and pending review, leaving out pending when there is none", () => {
+    expect(submittedNote({ accepted: 25, pending: 4 })).toBe("25 accepted, 4 pending review");
+    expect(submittedNote({ accepted: 1234, pending: 1 })).toBe("1,234 accepted, 1 pending review");
+    expect(submittedNote({ accepted: 25, pending: 0 })).toBe("25 accepted");
   });
 });
 
