@@ -1,0 +1,6 @@
+// SYNTHETIC: a stand-in for the MEDS website's src/lib/worldMap/worldOutline.ts, in its format, for `?data=fixtures`
+// and the unit tests: two rough boxes instead of Natural Earth's land polygons.
+
+/** The land, as an SVG path in the map's projection (see `project` in map.ts). */
+export const WORLD_LAND_PATH =
+  'M-125 -50l60 0 0 25 -60 0zM-10 -60l40 0 0 25 -40 0z';

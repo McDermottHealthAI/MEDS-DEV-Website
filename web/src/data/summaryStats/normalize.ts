@@ -1,6 +1,3 @@
-// Ported from the MEDS website (Medical-Event-Data-Standard/medical-event-data-standard.github.io,
-// src/lib/etlSummaryStats/normalize.ts); see ./types.ts.
-//
 import {
   type DatasetInfo,
   type Distribution,

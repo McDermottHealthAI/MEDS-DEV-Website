@@ -1,18 +1,23 @@
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { ASK_MEDS } from "../content/links";
 import type { DataConfig } from "../data/config";
-import { MEDS_DATASETS_PAGE, datasetLinks, rankBy, statsFileUrl, statsForDataset, type DatasetStatsData, type EtlStatsEntry } from "../data/datasetStats";
+import { HEALTH_CHECKS, datasetTitle, healthCheck } from "../data/datasetCompare";
+import { LOCATIONS_FILE_URL, mapPins, placeOf } from "../data/datasetPlaces";
+import { MEDS_DATASETS_PAGE, datasetLinks, medsLabelForDataset, rankBy, statsFileUrl, statsForDataset, type DatasetStatsData, type EtlStatsEntry } from "../data/datasetStats";
 import { formatCount } from "../data/overview";
 import { formatCompact, formatShare } from "../data/statsFormat";
 import { entityReadme } from "../data/tasks";
 import type { Registry, ResultRow } from "../data/types";
 import { AskMedsLink } from "./AskMedsLink";
-import { DistributionChart, MEASURES, Meter, QuantileTable, distribution, formatValue, share, useDatasetStats, type MeasureKey } from "./DatasetStats";
+import { CheckValue, CodeTailChart, DepthBreadthChart, PlaceLine } from "./DatasetCompare";
+import { DistributionChart, MEASURES, Meter, QuantileTable, distribution, formatValue, share, useDatasetPlaces, useDatasetStats, type MeasureKey } from "./DatasetStats";
 import { Refs, plain, useEntities, type OpenTask } from "./EntityPages";
 import { EditLink, ViewLink } from "./FileLinks";
 import { Markdown } from "./Markdown";
 import { ModelPill } from "./ModelPill";
 import { TaskGroups } from "./TaskGroups";
+import { WorldMap } from "./WorldMap";
+import { navigateTo } from "../queryState";
 
 const sourceUrl = (repo: string, name: string) => `https://github.com/${repo}/tree/main/src/MEDS_DEV/datasets/${name}`;
 const median = (e: EtlStatsEntry, key: MeasureKey) => {
@@ -27,22 +32,6 @@ function Tile({ value, label, sub, title }: { value: string; label: string; sub?
       <div className="ds-tile__label">{label}</div>
       {sub && <div className="ds-tile__sub">{sub}</div>}
     </div>
-  );
-}
-
-function Check({ label, ok, value, detail }: { label: string; ok: boolean | null; value: ReactNode; detail?: string }) {
-  return (
-    <tr>
-      <td>
-        {label}
-        {detail && <div className="muted small">{detail}</div>}
-      </td>
-      <td className={`check check--${ok === null ? "info" : ok ? "ok" : "warn"}`}>
-        {ok === true && <span aria-hidden="true">✓ </span>}
-        {ok === false && <span aria-hidden="true">⚠ </span>}
-        {value}
-      </td>
-    </tr>
   );
 }
 
@@ -70,6 +59,7 @@ export function DatasetPage({
   const { o, papers } = useEntities(registry, rows, repo);
   const info = o.datasets.find((d) => d.name === name);
   const stats = useDatasetStats(cfg);
+  const places = useDatasetPlaces(cfg);
   const [measure, setMeasure] = useState<MeasureKey>("events");
   const links = useMemo(() => datasetLinks(registry.raw?.datasets, name), [registry, name]);
   const readme = useMemo(() => entityReadme(registry.raw?.datasets, "datasets", repo, name), [registry, repo, name]);
@@ -111,6 +101,10 @@ export function DatasetPage({
   const { full, demo } = stats.state === "ok" ? statsForDataset(entries, { name, links }) : {};
   const s = full?.stats ?? null;
   const ds = full ? { ...full.dataset, ...(full.datasetOverride ?? {}) } : null;
+  const medsLabel = stats.state === "ok" ? medsLabelForDataset(entries, { name, links }) : null;
+  const place = places?.locations ? placeOf(places.locations, medsLabel) : null;
+  // Another MEDS-DEV dataset whose stats file has this dataset's MEDS label (e.g. EHRShot-OMOP for EHRShot).
+  const sibling = !full && medsLabel ? o.datasets.map((d) => d.name).find((d) => d !== name && statsForDataset(entries, { name: d, links: datasetLinks(registry.raw?.datasets, d) }).full?.label === medsLabel) : undefined;
 
   return (
     <main className="container margin-vert--lg dataset-page">
@@ -197,6 +191,34 @@ export function DatasetPage({
         <Refs papers={papers.get(`dataset:${name}`)} />
       </section>
 
+      {place && places?.locations && (
+        <section className="task-section">
+          <h2>Where it comes from</h2>
+          <p className="small">
+            <PlaceLine locations={places.locations} label={medsLabel} />
+          </p>
+          {place.kind === "located" && (
+            <WorldMap
+              outline={places.outline}
+              pins={mapPins(
+                places.locations,
+                places.locations.locations.flatMap((l) => l.datasets.map((d) => d.label)),
+              )}
+              highlight={(l) => l === medsLabel}
+              label={`Map of where ${name} comes from, among the other MEDS datasets`}
+              compact
+            />
+          )}
+          <p className="muted small">
+            The institution that the dataset&rsquo;s own documentation names as the source of its records, from the MEDS website&rsquo;s{" "}
+            <a href={LOCATIONS_FILE_URL} target="_blank" rel="noreferrer">
+              <code>dataset_locations.yaml</code>
+            </a>
+            {place.kind === "located" && "; the other MEDS datasets' institutions are in grey"}.
+          </p>
+        </section>
+      )}
+
       {stats.state === "ok" && !full && (
         <section className="task-section">
           <h2>Summary statistics</h2>
@@ -208,6 +230,22 @@ export function DatasetPage({
               MEDS website&rsquo;s Datasets page
             </a>{" "}
             explains how.
+            {sibling && (
+              <>
+                {" "}
+                The MEDS website&rsquo;s statistics for {medsLabel} come from another build of the same data, which MEDS-DEV has as{" "}
+                <a
+                  href={`?view=dataset&dataset=${encodeURIComponent(sibling)}`}
+                  onClick={(e) => {
+                    e.preventDefault();
+                    navigateTo(`?view=dataset&dataset=${encodeURIComponent(sibling)}`);
+                  }}
+                >
+                  {sibling}
+                </a>
+                .
+              </>
+            )}
           </div>
         </section>
       )}
@@ -244,6 +282,15 @@ export function DatasetPage({
               <summary>{name}&rsquo;s numbers</summary>
               <QuantileTable entry={full} />
             </details>
+          </section>
+
+          <section className="task-section">
+            <h2>Depth vs. breadth</h2>
+            <p className="muted small">
+              {name} in color among the MEDS datasets that publish statistics: across, how many subjects or codes a dataset has; up, how many events its
+              typical subject has.
+            </p>
+            <DepthBreadthChart entries={entries.filter((e) => e.variant === "full" && e.stats)} highlight={full} />
           </section>
 
           <section className="task-section">
@@ -286,6 +333,12 @@ export function DatasetPage({
                   </tbody>
                 </table>
               </div>
+              <h3 className="ds-subhead">The tail of codes</h3>
+              <p className="muted small">
+                The share of events whose code is not among the N most frequent codes, {name} in color among the other MEDS datasets. The steeper a curve falls,
+                the faster its tail thins out.
+              </p>
+              <CodeTailChart entries={entries.filter((e) => e.variant === "full" && e.stats)} highlight={full} />
             </section>
           )}
 
@@ -344,28 +397,17 @@ export function DatasetPage({
             <h2>Health check</h2>
             <table className="stats-table">
               <tbody>
-                <Check
-                  label="Empty or null codes and subject IDs"
-                  ok={sumOrNull(s.checks.emptyCodes, s.checks.nullCodes, s.checks.nullSubjectIds) === null ? null : sumOrNull(s.checks.emptyCodes, s.checks.nullCodes, s.checks.nullSubjectIds) === 0}
-                  value={countOrPass(sumOrNull(s.checks.emptyCodes, s.checks.nullCodes, s.checks.nullSubjectIds))}
-                />
-                <Check
-                  label="Data codes missing from codes.parquet"
-                  detail="MEDS requires every code in the data to be listed."
-                  ok={s.codeMetadata?.present === false ? false : s.codeMetadata?.dataCodesMissing == null ? null : s.codeMetadata.dataCodesMissing === 0}
-                  value={s.codeMetadata?.present === false ? "No codes.parquet" : countOrPass(s.codeMetadata?.dataCodesMissing ?? null)}
-                />
-                <Check
-                  label="Invalid numeric values (NaN or infinite)"
-                  ok={sumOrNull(s.checks.nanValues, s.checks.infiniteValues) === null ? null : sumOrNull(s.checks.nanValues, s.checks.infiniteValues) === 0}
-                  value={countOrPass(sumOrNull(s.checks.nanValues, s.checks.infiniteValues))}
-                />
-                <Check label="Codes with a description" ok={null} value={formatShare(share(s.codeMetadata?.withDescription, s.codeMetadata?.codes))} />
-                <Check
-                  label="Listed codes not in the data"
-                  ok={null}
-                  value={s.codeMetadata?.metadataCodesUnused == null ? "–" : `${formatCount(s.codeMetadata.metadataCodesUnused)} codes`}
-                />
+                {HEALTH_CHECKS.map((c) => (
+                  <tr key={c.key}>
+                    <td>
+                      {c.label}
+                      <div className="muted small">{c.help}</div>
+                    </td>
+                    <td className="check-cell">
+                      <CheckValue cell={healthCheck(full)[c.key]} />
+                    </td>
+                  </tr>
+                ))}
               </tbody>
             </table>
           </section>
@@ -383,13 +425,16 @@ export function DatasetPage({
               {full.schemaVersion !== null && ` (stats schema ${full.schemaVersion})`}.
               {ds?.medsVersion && ` MEDS ${ds.medsVersion}.`}
               {full.minCellSize !== null && ` Counts backed by fewer than ${full.minCellSize} subjects are withheld.`}
+              {datasetTitle(full).overridden && ` The dataset's name and version (${datasetTitle(full).text}) are set in the MEDS website's configuration rather than taken from the stats file.`}
               {demo && (
                 <>
                   {" "}
-                  A demo of this dataset has its own{" "}
+                  Its demo, {demo.label}, has its own{" "}
                   <a href={statsFileUrl(demo)} target="_blank" rel="noreferrer">
                     stats file
                   </a>
+                  {demo.stats &&
+                    `: ${formatCompact(demo.stats.counts.subjects ?? 0)} subjects, ${formatCompact(demo.stats.counts.events ?? 0)} events and ${formatCompact(demo.stats.counts.uniqueCodes ?? 0)} unique codes`}
                   .
                 </>
               )}
@@ -401,7 +446,17 @@ export function DatasetPage({
                 <a href={MEDS_DATASETS_PAGE} target="_blank" rel="noreferrer">
                   MEDS website&rsquo;s Datasets page
                 </a>{" "}
-                compares all datasets.
+                compares all datasets, as does this site&rsquo;s{" "}
+                <a
+                  href="?view=datasets"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    onBack();
+                  }}
+                >
+                  Datasets page
+                </a>
+                .
               </p>
             )}
           </section>
@@ -427,8 +482,6 @@ function rankSub(entries: EtlStatsEntry[], e: EtlStatsEntry, value: (e: EtlStats
   if (!r || r.of < 2) return undefined;
   return `#${r.rank} of ${r.of} by ${what}`;
 }
-const sumOrNull = (...xs: (number | null)[]) => (xs.every((x) => x === null) ? null : xs.reduce<number>((a, x) => a + (x ?? 0), 0));
-const countOrPass = (n: number | null) => (n === null ? "Not reported" : n === 0 ? "None" : `${formatCount(n)} found`);
 
 /** Where the numbers on the page were loaded from. */
 function provenance(e: EtlStatsEntry, data: DatasetStatsData): string {

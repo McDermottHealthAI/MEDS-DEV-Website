@@ -1,0 +1,39 @@
+# SYNTHETIC: a small stand-in for the MEDS website's static/data/dataset_locations.yaml, in its format, for
+# `?data=fixtures` and the unit tests. The institutions are real places, but which datasets they list is made up.
+locations:
+  - institution: Beth Israel Deaconess Medical Center
+    openalex: I1316535847
+    city: Boston
+    country: US
+    latitude: 42.34
+    longitude: -71.11
+    datasets:
+      - label: MIMIC-IV
+        source: https://physionet.org/content/mimiciv/3.1/
+      - label: MIMIC-IV demo
+        source: https://physionet.org/content/mimic-iv-demo/2.2/
+    note: Ignored, like every `note`.
+  - institution: 208 hospitals throughout the US
+    coordinates_source: https://en.wikipedia.org/wiki/Geographic_center_of_the_United_States
+    city: Centre of the contiguous US
+    country: US
+    latitude: 39.83
+    longitude: -98.58
+    caveat: A multi-centre dataset; the pin is at the centre of the contiguous US.
+    datasets:
+      - label: eICU
+        source: https://physionet.org/content/eicu-crd/2.0/
+        caveat: Synthetic caveat for a dataset.
+  - institution: A location without a valid latitude
+    openalex: I1
+    city: Nowhere
+    country: US
+    latitude: north
+    longitude: 0
+    datasets:
+      - label: Broken
+        source: https://example.org/
+unplaced:
+  - datasets: [INSPECT]
+    reason: Synthetic reason for leaving it off the map.
+    source: https://example.org/inspect

@@ -2,6 +2,7 @@
  * Offline data for `?data=fixtures` and the unit tests. `all_results.json` is a 10-result subset of
  * the real public MEDS-DEV aggregate; the issues and the local file are SYNTHETIC Ask-MEDS results.
  * The task page's files for `mortality/in_icu/first_24h` (config, Taskviz figure and tables) are SYNTHETIC,
+ * and so are the dataset locations and the map's outline (`dataset_locations.yaml`, `world_outline.txt`),
  * and so are the docs and API reference (`docs.json`, `api.json`), which follow the `_web` schema.
  */
 // Imported as text: like the live file, it contains bare NaN values that JSON.parse rejects.
@@ -12,12 +13,14 @@ import datasets from "../fixtures/entities_datasets.json";
 import models from "../fixtures/entities_models.json";
 import tasks from "../fixtures/entities_tasks.json";
 import statsSnapshot from "../fixtures/etl_summary_stats.snapshot.json";
+import datasetLocations from "../fixtures/dataset_locations.yaml?raw";
 import issues from "../fixtures/issues.json";
 import localResult from "../fixtures/local_result.json";
 import taskConfig from "../fixtures/task_config.yaml?raw";
 import taskFigure from "../fixtures/task_figure.svg?url";
 import taskPredicates from "../fixtures/task_predicates.md?raw";
 import taskWindows from "../fixtures/task_windows.md?raw";
+import worldOutline from "../fixtures/world_outline.txt?raw";
 import { resolveConfig, type DataConfig } from "./config";
 import { parseWithNote, type Fetcher } from "./sources";
 import { taskFigureUrls, taskFiles, type TextFetcher } from "./tasks";
@@ -63,3 +66,13 @@ export function fixtureTextFetcher(cfg: Pick<DataConfig, "repo" | "webRef"> = re
 
 /** The bundled figure for the fixture task (other tasks: none, as before the figures workflow ran). */
 export const fixtureFigureUrl = (task: string): string | undefined => (task === FIXTURE_TASK ? taskFigure : undefined);
+
+/** A `TextFetcher` for where the datasets come from: the configured locations file and map outline, from the fixtures. */
+export function fixturePlacesFetcher(cfg: Pick<DataConfig, "locationsUrl" | "worldOutlineUrl">, delayMs = 0): TextFetcher {
+  const table: Record<string, string> = { [cfg.locationsUrl]: datasetLocations, [cfg.worldOutlineUrl]: worldOutline };
+  return async (url) => {
+    if (delayMs) await new Promise((r) => setTimeout(r, delayMs));
+    if (!(url in table)) throw new Error(`No fixture for ${url}`);
+    return table[url];
+  };
+}

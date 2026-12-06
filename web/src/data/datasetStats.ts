@@ -5,11 +5,11 @@
  * the current version of each ETL-hosted file from its repository's default branch. Everything here is aggregate
  * and already suppressed by `meds_summary_stats` (cells with fewer than `minCellSize` subjects are withheld).
  */
-import { STATS_FOR_DATASET } from "../content/datasetStats";
+import { MEDS_LABEL_FOR_DATASET, STATS_FOR_DATASET } from "../content/datasetStats";
 import { isEtlStatsData, normalizeStatsDocument } from "./summaryStats/normalize";
-import type { EtlStats, EtlStatsEntry } from "./summaryStats/types";
+import type { EtlStats, EtlStatsEntry, RepoWithoutStats } from "./summaryStats/types";
 
-export type { EtlStats, EtlStatsEntry };
+export type { EtlStats, EtlStatsEntry, RepoWithoutStats };
 
 export const MEDS_SITE_REPO = "Medical-Event-Data-Standard/medical-event-data-standard.github.io";
 /** The MEDS website's page these stats come from, for comparisons across all datasets. */
@@ -25,6 +25,8 @@ export interface DatasetStatsData {
   /** When the MEDS website last collected the files (ISO 8601). */
   updatedAt: string | null;
   entries: EtlStatsEntry[];
+  /** ETL repositories in the MEDS ecosystem that publish no stats file yet. */
+  reposWithoutStats: RepoWithoutStats[];
   live: {
     /** False when only the snapshot was read (fixtures, or `?statslive=0`). */
     checked: boolean;
@@ -51,7 +53,8 @@ export async function loadDatasetStats({
   const snapshot = await fetchJson(snapshotUrl);
   if (!isEtlStatsData(snapshot)) throw new Error("The MEDS website's stats snapshot is not in the expected format.");
   const base = snapshot.datasets;
-  if (!live) return { updatedAt: snapshot.updatedAt, entries: base, live: { checked: false, loaded: 0, failed: [] } };
+  const reposWithoutStats = snapshot.reposWithoutStats ?? [];
+  if (!live) return { updatedAt: snapshot.updatedAt, entries: base, reposWithoutStats, live: { checked: false, loaded: 0, failed: [] } };
   const results = await Promise.all(
     base.map(async (entry) => {
       if (entry.host !== "etl") return { entry, status: "kept" as const };
@@ -66,6 +69,7 @@ export async function loadDatasetStats({
   return {
     updatedAt: snapshot.updatedAt,
     entries: results.map((r) => r.entry),
+    reposWithoutStats,
     live: {
       checked: true,
       loaded: results.filter((r) => r.status === "loaded").length,
@@ -96,6 +100,24 @@ export function statsForDataset(entries: EtlStatsEntry[], dataset: { name: strin
   const demo = own.find((e) => e.variant === "demo");
   if (full) out.full = full;
   if (demo) out.demo = demo;
+  return out;
+}
+
+/**
+ * The MEDS website's name (label) for a MEDS-DEV dataset, which its other files, such as the dataset locations, use:
+ * that of the dataset's stats file, or else an explicit entry in content/datasetStats.ts. Null if neither has one.
+ */
+export function medsLabelForDataset(entries: EtlStatsEntry[], dataset: { name: string; links: string[] }): string | null {
+  return statsForDataset(entries, dataset).full?.label ?? MEDS_LABEL_FOR_DATASET[dataset.name] ?? null;
+}
+
+/** The MEDS-DEV dataset that each full stats file describes, by the file's `id`; files of no MEDS-DEV dataset are left out. */
+export function datasetsByEntry(entries: EtlStatsEntry[], datasets: { name: string; links: string[] }[]): Map<string, string> {
+  const out = new Map<string, string>();
+  for (const d of datasets) {
+    const full = statsForDataset(entries, d).full;
+    if (full && !out.has(full.id)) out.set(full.id, d.name);
+  }
   return out;
 }
 

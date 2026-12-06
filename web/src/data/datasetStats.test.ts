@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import snapshot from "../fixtures/etl_summary_stats.snapshot.json";
 import doc from "../fixtures/summary_stats_doc.json";
-import { datasetLinks, liveStatsUrl, loadDatasetStats, rankBy, statsForDataset } from "./datasetStats";
+import { datasetLinks, datasetsByEntry, liveStatsUrl, loadDatasetStats, medsLabelForDataset, rankBy, statsForDataset } from "./datasetStats";
 import { normalizeStatsDocument } from "./summaryStats/normalize";
 import type { EtlStatsEntry } from "./summaryStats/types";
 
@@ -57,6 +57,12 @@ describe("loadDatasetStats", () => {
     expect(urls.some((u) => u.includes("inspect_full_summary_stats"))).toBe(false);
   });
 
+  it("keeps the snapshot's list of ETL repositories without a stats file", async () => {
+    const withMissing = { ...structuredClone(snapshot), reposWithoutStats: [{ githubRepo: "a/b", name: "AB" }] };
+    const res = await loadDatasetStats({ snapshotUrl: SNAPSHOT_URL, live: false, fetchJson: async () => withMissing });
+    expect(res.reposWithoutStats).toEqual([{ githubRepo: "a/b", name: "AB" }]);
+  });
+
   it("fails when the snapshot cannot be read", async () => {
     await expect(loadDatasetStats({ snapshotUrl: SNAPSHOT_URL, live: false, fetchJson: async () => ({ nope: 1 }) })).rejects.toThrow(/snapshot/);
   });
@@ -72,6 +78,29 @@ describe("statsForDataset", () => {
   it("uses the explicit mapping where the stats come from a shared ETL, and finds nothing otherwise", () => {
     expect(statsForDataset(entries, { name: "INSPECT-OMOP", links: ["https://github.com/rvandewater/OMOP_MEDS"] }).full?.label).toBe("INSPECT");
     expect(statsForDataset(entries, { name: "Synthetic-SNUH", links: ["https://github.com/rvandewater/OMOP_MEDS"] })).toEqual({});
+  });
+});
+
+describe("medsLabelForDataset", () => {
+  it("names a MEDS-DEV dataset as the MEDS website does: by its stats file, or else by the explicit mapping", () => {
+    expect(medsLabelForDataset(entries, { name: "MIMIC-IV", links: ["https://github.com/Medical-Event-Data-Standard/MIMIC_IV_MEDS"] })).toBe("MIMIC-IV");
+    // MEDS-DEV's EHRShot (built with meds_etl) has no stats file of its own, but is the dataset the MEDS website calls EHRSHOT.
+    expect(medsLabelForDataset(entries, { name: "EHRShot", links: [] })).toBe("EHRSHOT");
+    expect(medsLabelForDataset(entries, { name: "Synthetic-SNUH", links: ["https://github.com/rvandewater/OMOP_MEDS"] })).toBeNull();
+  });
+});
+
+describe("datasetsByEntry", () => {
+  it("links each full stats file to the MEDS-DEV dataset it describes, and leaves the rest unlinked", () => {
+    const m = datasetsByEntry(entries, [
+      { name: "MIMIC-IV", links: ["https://github.com/Medical-Event-Data-Standard/MIMIC_IV_MEDS"] },
+      { name: "INSPECT-OMOP", links: ["https://github.com/rvandewater/OMOP_MEDS"] },
+      { name: "Synthetic-SNUH", links: [] },
+    ]);
+    expect(Object.fromEntries([...m].map(([id, name]) => [byLabel(entries, entries.find((e) => e.id === id)!.label).label, name]))).toEqual({
+      "MIMIC-IV": "MIMIC-IV",
+      INSPECT: "INSPECT-OMOP",
+    });
   });
 });
 

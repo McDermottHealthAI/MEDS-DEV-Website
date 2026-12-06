@@ -1,0 +1,14 @@
+{
+  "repo": "Medical-Event-Data-Standard/medical-event-data-standard.github.io",
+  "commit": "a4de28935e5acbfdb055ec5445b3e4d00166d83e",
+  "files": {
+    "types.ts": {
+      "from": "src/lib/etlSummaryStats/types.ts",
+      "sha256": "35b61d56720295f18fcf863c064815582b9a54a46408b66586ab3578a554fa1c"
+    },
+    "normalize.ts": {
+      "from": "src/lib/etlSummaryStats/normalize.ts",
+      "sha256": "9713e741cfcb4fd776d4af409da1f18c4803dfaee0a766bde0a1978e3b40da87"
+    }
+  }
+}

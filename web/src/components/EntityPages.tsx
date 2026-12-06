@@ -9,10 +9,12 @@ import { ASK_MEDS_MODELS } from "../data/normalize";
 import { benchmarkMembers, bibLink, entityPapers, shortAuthors, type Curated, type EntityPapers } from "../data/papers";
 import { entityReadme, newTaskUrl } from "../data/tasks";
 import type { DataConfig } from "../data/config";
-import { datasetLinks, statsForDataset, type EtlStatsEntry } from "../data/datasetStats";
+import { placeOf as placeOfLabel } from "../data/datasetPlaces";
+import { datasetLinks, medsLabelForDataset, statsForDataset, type EtlStatsEntry } from "../data/datasetStats";
 import { formatCompact } from "../data/statsFormat";
 import type { Registry, ResultRow } from "../data/types";
-import { distribution, useDatasetStats } from "./DatasetStats";
+import { DatasetComparison, PlaceLine } from "./DatasetCompare";
+import { distribution, useDatasetPlaces, useDatasetStats } from "./DatasetStats";
 import { AskMedsLink } from "./AskMedsLink";
 import { DOCS } from "./Layout";
 import { ReadmeDetails } from "./Markdown";
@@ -252,6 +254,10 @@ export function DatasetsPage({
   const [q, setQ] = useState("");
   const tasksFor = (d: string) => o.tasks.filter((t) => t.supportedDatasets.includes(d)).map((t) => t.name);
   const shown = o.datasets.filter((d) => matches(q, d.name, d.description, d.accessPolicy));
+  const stats = useDatasetStats(cfg);
+  const places = useDatasetPlaces(cfg);
+  const statsEntries = stats.state === "ok" ? stats.data.entries : [];
+  const medsLabel = (name: string) => medsLabelForDataset(statsEntries, { name, links: datasetLinks(registry.raw?.datasets, name) });
   return (
     <main className="container margin-vert--lg">
       <PageHeader
@@ -263,6 +269,7 @@ export function DatasetsPage({
         count={o.datasets.length}
       />
       <DatasetSizes datasets={shown} registry={registry} cfg={cfg} onOpenDataset={onOpenDataset} />
+      <DatasetComparison registry={registry} cfg={cfg} datasetNames={o.datasets.map((d) => d.name)} onOpenDataset={onOpenDataset} />
       <div className="row">
         {shown.map((d) => (
           <EntityCard
@@ -284,6 +291,13 @@ export function DatasetsPage({
                 {d.accessPolicy && <span className="badge badge--policy">{d.accessPolicy.replace(/_/g, " ")}</span>}
                 {!d.registered && <span className="badge badge--unregistered">not registered</span>}
               </>
+            }
+            subtitle={
+              places?.locations && placeOfLabel(places.locations, medsLabel(d.name)) ? (
+                <div className="entity-place small muted">
+                  <PlaceLine locations={places.locations} label={medsLabel(d.name)} />
+                </div>
+              ) : undefined
             }
             footer={
               <>
