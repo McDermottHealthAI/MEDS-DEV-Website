@@ -252,6 +252,28 @@ export function HomePage({
           </div>
         </section>
 
+        <section className="container margin-top--xl">
+          <div className="featured">
+            <h2>Submit a result</h2>
+            <ol className="steps">
+              <li>Run a MEDS-DEV task on your MEDS dataset.</li>
+              <li>Submit the result from Ask-MEDS or with the GitHub issue form.</li>
+              <li>It appears here as pending at once, and as accepted when MEDS-DEV has validated it.</li>
+            </ol>
+            <div className="hero-buttons">
+              <AskMedsLink href={ASK_MEDS.home} className="button button--primary button--lg">
+                Open Ask-MEDS
+              </AskMedsLink>
+              <a className="button button--secondary button--lg" href={newResultIssueUrl(repo)} target="_blank" rel="noreferrer">
+                Open the submission form
+              </a>
+            </div>
+            <p className="margin-top--md margin-bottom--none">
+              <AskMedsLink href={ASK_MEDS.submitGuide}>How Ask-MEDS submits a result</AskMedsLink>
+            </p>
+          </div>
+        </section>
+
         <section className="container margin-vert--xl">
           <div className="section-head">
             <div>
@@ -367,28 +389,6 @@ export function HomePage({
                 ))}
               </ul>
             </div>
-          </div>
-        </section>
-
-        <section className="container margin-bottom--xl">
-          <div className="featured">
-            <h2>Submit a result</h2>
-            <ol className="steps">
-              <li>Run a MEDS-DEV task on your MEDS dataset.</li>
-              <li>Submit the result from Ask-MEDS or with the GitHub issue form.</li>
-              <li>It appears here as pending at once, and as accepted when MEDS-DEV has validated it.</li>
-            </ol>
-            <div className="hero-buttons">
-              <AskMedsLink href={ASK_MEDS.home} className="button button--primary button--lg">
-                Open Ask-MEDS
-              </AskMedsLink>
-              <a className="button button--secondary button--lg" href={newResultIssueUrl(repo)} target="_blank" rel="noreferrer">
-                Open the submission form
-              </a>
-            </div>
-            <p className="margin-top--md margin-bottom--none">
-              <AskMedsLink href={ASK_MEDS.submitGuide}>How Ask-MEDS submits a result</AskMedsLink>
-            </p>
           </div>
         </section>
       </main>
