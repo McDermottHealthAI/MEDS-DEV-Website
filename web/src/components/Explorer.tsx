@@ -69,19 +69,13 @@ interface ItemProps {
   className?: string;
 }
 
-/** A model's color, and the period and phase of the node's float (used only where the grid floats). */
-function itemStyle(node: string, color?: string): CSSProperties {
-  const { duration, delay } = floatTiming(node);
-  return { ...(color && { "--model": color }), "--float-duration": `${duration}s`, "--float-delay": `${delay}s` } as CSSProperties;
-}
-
 /** One row in a column: a button that selects it, its result count and the link to its page. */
 function Item({ node, column, name, label, title, count, selected, dim, href, color, caret, onClick, onHover, className = "" }: ItemProps) {
   return (
     <div
       className={`explorer__item${selected ? " explorer__item--selected" : ""}${dim ? " explorer__item--dim" : ""} ${className}`}
       data-node={node}
-      style={itemStyle(node, color)}
+      style={color ? ({ "--model": color } as CSSProperties) : undefined}
       onMouseEnter={() => onHover({ column, name })}
       onMouseLeave={() => onHover(null)}
     >
@@ -104,14 +98,24 @@ interface Point {
   x0: number;
   x1: number;
   y: number;
+  /** The node's column (0 datasets, 1 tasks, 2 models), which floats as a whole. */
+  col: number;
 }
 
-/** A horizontal S-curve from the right edge of node `a` to the left edge of node `b`. */
-const curve = (a: Point, b: Point) => {
+/**
+ * A horizontal S-curve from the right edge of node `a` to the left edge of node `b`, with each end moved by its
+ * column's current float (`lift`, in pixels per column).
+ */
+const curve = (a: Point, b: Point, lift: readonly number[] = NO_LIFT) => {
   const [x0, x1] = [a.x1, b.x0];
+  const [y0, y1] = [a.y + (lift[a.col] ?? 0), b.y + (lift[b.col] ?? 0)];
   const dx = (x1 - x0) / 2;
-  return `M${x0},${a.y} C${x0 + dx},${a.y} ${x1 - dx},${b.y} ${x1},${b.y}`;
+  return `M${x0},${y0} C${x0 + dx},${y0} ${x1 - dx},${y1} ${x1},${y1}`;
 };
+const NO_LIFT = [0, 0, 0] as const;
+/** How far (px) each column drifts up and down, and the column names its period and phase come from. */
+const FLOAT_PX = 4;
+const FLOAT_KEYS = ["datasets", "tasks", "models"];
 
 /** A line lighting up for a moment: `key` is the edge (`from>to`), `n` makes each run unique. */
 interface Glint {
@@ -133,8 +137,8 @@ function Glints({ glints, pos, color }: { glints: Glint[]; pos: Map<string, Poin
         const style = { color: color(g.key), animationDelay: `${g.delay}ms` } as CSSProperties;
         return (
           <g key={g.n} className="explorer__glint" style={style}>
-            <path d={d} className="explorer__glint-base" pathLength={1} style={{ animationDelay: `${g.delay}ms` }} />
-            <path d={d} className="explorer__glint-spark" pathLength={1} style={{ animationDelay: `${g.delay}ms` }} />
+            <path d={d} data-a={from} data-b={to} className="explorer__glint-base" pathLength={1} style={{ animationDelay: `${g.delay}ms` }} />
+            <path d={d} data-a={from} data-b={to} className="explorer__glint-spark" pathLength={1} style={{ animationDelay: `${g.delay}ms` }} />
           </g>
         );
       })}
@@ -159,6 +163,8 @@ function Lines({ edges: es, pos, lit, color }: { edges: Edge[]; pos: Map<string,
           <path
             key={`${e.from}>${e.to}`}
             d={curve(a, b)}
+            data-a={e.from}
+            data-b={e.to}
             className={`explorer__edge${on ? " explorer__edge--on" : lit ? " explorer__edge--off" : ""}${stroke ? " explorer__edge--model" : ""}`}
             style={{ strokeWidth: w, ...(stroke ? { stroke } : {}) }}
           >
@@ -176,6 +182,75 @@ function Lines({ edges: es, pos, lit, color }: { edges: Edge[]; pos: Map<string,
  * selections of different columns combine, and the matching results are listed under the band. Every item
  * links to its own page in a new tab. Selection, unfolded categories and collapsed columns are in the URL.
  */
+/** A model's results in a pop-up (the banner's explorer opens it when a model is picked). */
+function ModelPopup({
+  model,
+  rows,
+  sel,
+  color,
+  weighting,
+  metric,
+  colors,
+  onSelect,
+  onClose,
+}: {
+  model: string;
+  rows: ResultRow[];
+  sel: Selection;
+  color?: string;
+  weighting: string;
+  metric: string;
+  colors: Map<string, string>;
+  onSelect: (row: ResultRow) => void;
+  onClose: () => void;
+}) {
+  const ref = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    const d = ref.current;
+    if (d && !d.open) d.showModal?.();
+  }, []);
+  const scope = [sel.dataset, sel.task && (sel.task.includes("/") ? taskLabel(sel.task) : `${categoryLabel(sel.task)} tasks`)].filter(Boolean);
+  return (
+    <dialog
+      ref={ref}
+      className="explorer-popup"
+      aria-labelledby="explorer-popup-title"
+      onClose={onClose}
+      // A click on the backdrop (the dialog itself, outside its content) closes it.
+      onClick={(e) => e.target === e.currentTarget && ref.current?.close()}
+    >
+      <div className="explorer-popup__body">
+        <div className="explorer-popup__head">
+          <h2 id="explorer-popup-title">
+            <span className="explorer__dot" style={{ "--model": color ?? "#8a8a8a" } as CSSProperties} aria-hidden /> {model}
+          </h2>
+          <button className="explorer-popup__close" onClick={() => ref.current?.close()} aria-label="Close">
+            ×
+          </button>
+        </div>
+        <p className="muted">
+          {rows.length} result{rows.length === 1 ? "" : "s"}
+          {scope.length ? ` on ${scope.join(", ")}` : ""} ·{" "}
+          <a href={viewHref({ view: "model", model })} target="_blank" rel="noopener">
+            Model page ↗
+          </a>
+        </p>
+        <ResultsTable
+          rows={rows}
+          weighting={weighting}
+          metric={metric}
+          colors={colors}
+          showDataset
+          onSelect={(r) => {
+            ref.current?.close();
+            onSelect(r);
+          }}
+        />
+      </div>
+    </dialog>
+  );
+}
+
 export function Explorer({
   rows,
   weighting,
@@ -262,27 +337,35 @@ export function Explorer({
   };
   const allOpen = cols.groups.every((g) => layout.openCategories.has(g.category));
   const pick = (column: Column, name: string) => setSel(toggleSelection(rows, sel, column, name));
+  // In the banner, picking a model also opens its results in a pop-up.
+  const [popup, setPopup] = useState("");
+  const pickModel = (name: string) => {
+    const next = toggleSelection(rows, sel, "model", name);
+    setSel(next);
+    if (variant === "hero" && next.model === name) setPopup(name);
+  };
 
   // Line ends: each node's left and right edge and vertical middle, relative to the grid; measured after
   // every render that can move them, and when the grid resizes.
   const grid = useRef<HTMLDivElement>(null);
   const [pos, setPos] = useState<Map<string, Point>>(new Map());
   const [size, setSize] = useState({ w: 0, h: 0 });
+  // How far each column has floated just now (px); positions are kept at rest, and lines add this when drawn.
+  const lift = useRef<number[]>([0, 0, 0]);
   const measure = useCallback(() => {
     const g = grid.current;
     if (!g) return;
     const box = g.getBoundingClientRect();
+    const columns = [...g.querySelectorAll(":scope > .explorer__col")];
     const next = new Map<string, Point>();
     g.querySelectorAll<HTMLElement>("[data-node]").forEach((el) => {
       const r = el.getBoundingClientRect();
-      // Lines meet a floating node at its resting place, not wherever its float has it now.
-      const t = getComputedStyle(el).transform;
-      const dy = t && t !== "none" && typeof DOMMatrixReadOnly !== "undefined" ? new DOMMatrixReadOnly(t).m42 : 0;
-      let y = r.top - dy + r.height / 2;
+      const col = Math.max(0, columns.indexOf(el.closest(".explorer__col")!));
+      let y = r.top + r.height / 2;
       // While a group folds or unfolds, lines to its hidden part end at its moving edge.
       const clip = el.closest(".explorer__unfold--moving")?.getBoundingClientRect();
       if (clip) y = Math.max(clip.top, Math.min(y, clip.bottom));
-      next.set(el.dataset.node!, { x0: r.left - box.left, x1: r.right - box.left, y: y - box.top });
+      next.set(el.dataset.node!, { x0: r.left - box.left, x1: r.right - box.left, y: y - box.top - lift.current[col], col });
     });
     setPos(next);
     setSize({ w: box.width, h: box.height });
@@ -338,6 +421,45 @@ export function Explorer({
       setGlints([]);
     };
   }, [animate, inside]);
+  // In the banner the three columns float, each on its own slow period, and every line is redrawn each frame so
+  // its ends stay on their nodes. The float holds still while the pointer is over the explorer.
+  const posRef = useRef(pos);
+  posRef.current = pos;
+  const applyLift = useCallback(() => {
+    const g = grid.current;
+    if (!g) return;
+    g.querySelectorAll<HTMLElement>(":scope > .explorer__col").forEach((c, i) => {
+      c.style.transform = lift.current[i] ? `translateY(${lift.current[i].toFixed(2)}px)` : "";
+    });
+    g.querySelectorAll<SVGPathElement>("path[data-a]").forEach((path) => {
+      const a = posRef.current.get(path.dataset.a!);
+      const b = posRef.current.get(path.dataset.b!);
+      if (a && b) path.setAttribute("d", curve(a, b, lift.current));
+    });
+  }, []);
+  // React draws lines at rest; put them back on their floating nodes before the frame is painted.
+  useLayoutEffect(applyLift);
+  const floating = variant === "hero" && animate;
+  const paused = useRef(false);
+  paused.current = inside;
+  useEffect(() => {
+    if (!floating || reducedMotion()) return;
+    const timing = FLOAT_KEYS.map(floatTiming);
+    let clock = 0;
+    let last = performance.now();
+    let frame = requestAnimationFrame(function tick(now) {
+      if (!paused.current) clock += (now - last) / 1000;
+      last = now;
+      lift.current = timing.map(({ duration, delay }) => FLOAT_PX * Math.sin((2 * Math.PI * (clock - delay)) / duration));
+      applyLift();
+      frame = requestAnimationFrame(tick);
+    });
+    return () => {
+      cancelAnimationFrame(frame);
+      lift.current = [0, 0, 0];
+      applyLift();
+    };
+  }, [floating, applyLift]);
   const glintColor = (key: string) => {
     const to = key.split(">")[1];
     return to.startsWith("m:") && to !== "m:*" ? colors.get(to.slice(2)) : undefined;
@@ -400,10 +522,8 @@ export function Explorer({
       </Unfold>
     );
   };
-  const float = variant === "hero" && animate;
-
   const band = (
-    <div className={`explorer__grid${float ? " explorer__grid--float" : ""}`} ref={grid} onKeyDown={onKeyDown}>
+    <div className="explorer__grid" ref={grid} onKeyDown={onKeyDown}>
       <svg className="explorer__lines" width={size.w} height={size.h} aria-hidden>
         <Lines edges={lines.left} pos={pos} lit={lit} />
         <Lines edges={lines.right} pos={pos} lit={lit} color={(to) => (to === "m:*" ? undefined : colors.get(to.slice(2)))} />
@@ -521,7 +641,7 @@ export function Explorer({
               selected={sel.model === m.name}
               dim={dim(reach.model, m.name)}
               href={viewHref({ view: "model", model: m.name })}
-              onClick={() => pick("model", m.name)}
+              onClick={() => pickModel(m.name)}
               onHover={setHover}
             />
           )),
@@ -587,6 +707,19 @@ export function Explorer({
           </div>
         </header>
         {any && <div className="container margin-vert--lg explorer__results">{results}</div>}
+        {popup && (
+          <ModelPopup
+            model={popup}
+            rows={filterRows(rows, { ...sel, model: popup })}
+            sel={sel}
+            color={colors.get(popup)}
+            weighting={weighting}
+            metric={metric}
+            colors={colors}
+            onSelect={onSelect}
+            onClose={() => setPopup("")}
+          />
+        )}
       </>
     );
 

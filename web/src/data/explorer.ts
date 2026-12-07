@@ -170,8 +170,9 @@ export const encodeSet = (s: Set<string>) => [...s].sort().join(",");
 export const decodeSet = (v: string) => new Set(v.split(",").filter(Boolean));
 
 /**
- * The slow float of one node in the home page's explorer: a period of 6 to 10 seconds and a phase (a negative
- * delay, so it starts mid-swing), both fixed by the node's id so nodes drift out of step but never jump on a re-render.
+ * The slow float of one column (or any named thing) in the home page's explorer: a period of 6 to 10 seconds and a
+ * phase (a negative delay, so it starts mid-swing), both fixed by the name, so the columns drift out of step but
+ * never jump on a re-render.
  */
 export function floatTiming(id: string): { duration: number; delay: number } {
   let h = 2166136261;
