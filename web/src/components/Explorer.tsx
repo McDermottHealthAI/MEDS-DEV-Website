@@ -1,4 +1,4 @@
-import { useCallback, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
 import {
   NO_SELECTION,
   connected,
@@ -87,6 +87,42 @@ interface Point {
   y: number;
 }
 
+/** A horizontal S-curve from the right edge of node `a` to the left edge of node `b`. */
+const curve = (a: Point, b: Point) => {
+  const [x0, x1] = [a.x1, b.x0];
+  const dx = (x1 - x0) / 2;
+  return `M${x0},${a.y} C${x0 + dx},${a.y} ${x1 - dx},${b.y} ${x1},${b.y}`;
+};
+
+/** A line lighting up for a moment: `key` is the edge (`from>to`), `n` makes each run unique. */
+interface Glint {
+  key: string;
+  n: number;
+  delay: number;
+}
+
+/** Glints running along lines: a bright segment travels from one end to the other, then fades. */
+function Glints({ glints, pos, color }: { glints: Glint[]; pos: Map<string, Point>; color: (key: string) => string | undefined }) {
+  return (
+    <>
+      {glints.map((g) => {
+        const [from, to] = g.key.split(">");
+        const a = pos.get(from);
+        const b = pos.get(to);
+        if (!a || !b) return null;
+        const d = curve(a, b);
+        const style = { color: color(g.key), animationDelay: `${g.delay}ms` } as CSSProperties;
+        return (
+          <g key={g.n} className="explorer__glint" style={style}>
+            <path d={d} className="explorer__glint-base" pathLength={1} style={{ animationDelay: `${g.delay}ms` }} />
+            <path d={d} className="explorer__glint-spark" pathLength={1} style={{ animationDelay: `${g.delay}ms` }} />
+          </g>
+        );
+      })}
+    </>
+  );
+}
+
 /** The lines between two columns, as horizontal S-curves from the right edge of one node to the left edge of the next. */
 function Lines({ edges: es, pos, lit, color }: { edges: Edge[]; pos: Map<string, Point>; lit: boolean; color?: (to: string) => string | undefined }) {
   // Matching lines are drawn last, so they are on top.
@@ -97,15 +133,13 @@ function Lines({ edges: es, pos, lit, color }: { edges: Edge[]; pos: Map<string,
         const a = pos.get(e.from);
         const b = pos.get(e.to);
         if (!a || !b) return null;
-        const [x0, x1] = [a.x1, b.x0];
-        const dx = (x1 - x0) / 2;
         const on = lit && e.matching > 0;
         const w = Math.min(4, 0.8 + Math.log2(1 + (lit ? e.matching : e.results)) * 0.55);
         const stroke = color?.(e.to);
         return (
           <path
             key={`${e.from}>${e.to}`}
-            d={`M${x0},${a.y} C${x0 + dx},${a.y} ${x1 - dx},${b.y} ${x1},${b.y}`}
+            d={curve(a, b)}
             className={`explorer__edge${on ? " explorer__edge--on" : lit ? " explorer__edge--off" : ""}${stroke ? " explorer__edge--model" : ""}`}
             style={{ strokeWidth: w, ...(stroke ? { stroke } : {}) }}
           >
@@ -129,12 +163,20 @@ export function Explorer({
   metric,
   colors,
   onSelect,
+  variant = "page",
+  hero,
+  animate = false,
 }: {
   rows: ResultRow[];
   weighting: string;
   metric: string;
   colors: Map<string, string>;
   onSelect: (row: ResultRow) => void;
+  /** `page`: the `?view=explore` page. `hero`: a floating card in the home page's banner, under `hero.intro`. */
+  variant?: "page" | "hero";
+  hero?: { background?: ReactNode; intro: ReactNode };
+  /** Let lines light up now and then while the pointer is elsewhere (off for reduced motion). */
+  animate?: boolean;
 }) {
   const [ds, setDs] = useQueryState("x_ds", "");
   const [task, setTask] = useQueryState("x_task", "");
@@ -208,6 +250,42 @@ export function Explorer({
     return () => ro.disconnect();
   }, [measure]);
 
+  // Now and then, while the pointer is not over the explorer, a dataset -> task -> model path lights up.
+  const [inside, setInside] = useState(false);
+  const [glints, setGlints] = useState<Glint[]>([]);
+  const linesRef = useRef(lines);
+  linesRef.current = lines;
+  useEffect(() => {
+    const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
+    if (!animate || inside || reduced) return;
+    let n = 0;
+    const timers: number[] = [];
+    const fire = () => {
+      if (document.hidden) return;
+      const { left, right } = linesRef.current;
+      if (!left.length) return;
+      const first = left[Math.floor(Math.random() * left.length)];
+      const next = right.filter((e) => e.from === first.to);
+      const second = next[Math.floor(Math.random() * next.length)];
+      const run = [{ key: `${first.from}>${first.to}`, n: ++n, delay: 0 }];
+      if (second) run.push({ key: `${second.from}>${second.to}`, n: ++n, delay: 650 });
+      setGlints((g) => [...g.slice(-6), ...run]);
+      const ids = new Set(run.map((r) => r.n));
+      timers.push(window.setTimeout(() => setGlints((g) => g.filter((x) => !ids.has(x.n))), 2600));
+    };
+    const id = window.setInterval(fire, 1800);
+    timers.push(window.setTimeout(fire, 600));
+    return () => {
+      window.clearInterval(id);
+      timers.forEach((t) => window.clearTimeout(t));
+      setGlints([]);
+    };
+  }, [animate, inside]);
+  const glintColor = (key: string) => {
+    const to = key.split(">")[1];
+    return to.startsWith("m:") && to !== "m:*" ? colors.get(to.slice(2)) : undefined;
+  };
+
   // Arrow keys move between items: up and down within a column, left and right to the nearest item of the next column.
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
     const t = e.target as HTMLElement;
@@ -254,6 +332,191 @@ export function Explorer({
     </div>
   );
 
+  const band = (
+    <div className="explorer__grid" ref={grid} onKeyDown={onKeyDown}>
+      <svg className="explorer__lines" width={size.w} height={size.h} aria-hidden>
+        <Lines edges={lines.left} pos={pos} lit={lit} />
+        <Lines edges={lines.right} pos={pos} lit={lit} color={(to) => (to === "m:*" ? undefined : colors.get(to.slice(2)))} />
+          <Glints glints={glints} pos={pos} color={glintColor} />
+      </svg>
+
+      <div className="explorer__col" role="group" aria-label="Datasets">
+        {head("dataset", cols.datasets.length)}
+        {layout.collapsed.has("dataset")
+          ? folded("dataset", cols.datasets.length)
+          : cols.datasets.map((d) => (
+              <Item
+                key={d.name}
+                node={nodeId("dataset", d.name, layout)}
+                column="dataset"
+                name={d.name}
+                label={
+                  <>
+                    {d.name}
+                    {isDemoDataset(d.name) && <span className="badge badge--demo">demo</span>}
+                  </>
+                }
+                count={count(reach.dataset, d.name, d.results)}
+                selected={sel.dataset === d.name}
+                dim={dim(reach.dataset, d.name)}
+                href={viewHref({ view: "dataset", dataset: d.name })}
+                onClick={() => pick("dataset", d.name)}
+                onHover={setHover}
+              />
+            ))}
+      </div>
+
+      <div className="explorer__col explorer__col--tasks" role="group" aria-label="Tasks">
+        {head(
+          "task",
+          cols.groups.reduce((n, g) => n + g.tasks.length, 0),
+          !layout.collapsed.has("task") && (
+            <button
+              className="explorer__fold explorer__fold--all"
+              onClick={() => setOpenParam(allOpen ? "" : encodeSet(new Set(cols.groups.map((g) => g.category))))}
+            >
+              {allOpen ? "Fold all" : "Unfold all"}
+            </button>
+          ),
+        )}
+        {layout.collapsed.has("task")
+          ? folded("task", cols.groups.reduce((n, g) => n + g.tasks.length, 0))
+          : cols.groups.map((g) => {
+              const open = layout.openCategories.has(g.category);
+              return (
+                <div key={g.category} className={`explorer__group${open ? " explorer__group--open" : ""}`}>
+                  <Item
+                    node={open ? `g:${g.category}` : nodeId("task", `${g.category}/`, layout)}
+                    column="task"
+                    name={g.category}
+                    label={
+                      <>
+                        {categoryLabel(g.category)} <span className="muted">· {g.tasks.length}</span>
+                      </>
+                    }
+                    title={`Select every ${categoryLabel(g.category).toLowerCase()} task`}
+                    count={count(reach.category, g.category, g.results)}
+                    selected={sel.task === g.category}
+                    dim={dim(reach.category, g.category)}
+                    caret={{ open, onToggle: () => toggleCategory(g.category) }}
+                    onClick={() => pick("task", g.category)}
+                    onHover={setHover}
+                    className="explorer__item--category"
+                  />
+                  {open &&
+                    g.tasks.map((t) => (
+                      <Item
+                        key={t.name}
+                        node={nodeId("task", t.name, layout)}
+                        column="task"
+                        name={t.name}
+                        label={taskLabel(t.name)}
+                        title={t.name}
+                        count={count(reach.task, t.name, t.results)}
+                        selected={sel.task === t.name}
+                        dim={dim(reach.task, t.name)}
+                        href={viewHref({ view: "task", task: t.name })}
+                        onClick={() => pick("task", t.name)}
+                        onHover={setHover}
+                        className="explorer__item--task"
+                      />
+                    ))}
+                </div>
+              );
+            })}
+      </div>
+
+      <div className="explorer__col" role="group" aria-label="Models">
+        {head("model", cols.models.length)}
+        {layout.collapsed.has("model")
+          ? folded("model", cols.models.length)
+          : cols.models.map((m) => (
+              <Item
+                key={m.name}
+                node={nodeId("model", m.name, layout)}
+                column="model"
+                name={m.name}
+                label={m.name}
+                color={colors.get(m.name) ?? "#8a8a8a"}
+                count={count(reach.model, m.name, m.results)}
+                selected={sel.model === m.name}
+                dim={dim(reach.model, m.name)}
+                href={viewHref({ view: "model", model: m.name })}
+                onClick={() => pick("model", m.name)}
+                onHover={setHover}
+              />
+            ))}
+      </div>
+    </div>
+  );
+
+  const results = (
+    <>
+      {any ? (
+        <>
+          <div className="explorer__chips" aria-label="Selection">
+            <strong>
+              {shown.length} result{shown.length === 1 ? "" : "s"}
+            </strong>{" "}
+            for
+            {(["dataset", "task", "model"] as Column[])
+              .filter((c) => sel[c])
+              .map((c) => (
+                <button key={c} className="explorer__chip" onClick={() => setSel({ ...sel, [c]: "" })} title={`Clear the ${NOUN[c]}`}>
+                  <span className="muted">{NOUN[c]}</span> {c === "task" && !sel.task.includes("/") ? `${categoryLabel(sel.task)} (all)` : sel[c]} <span aria-hidden>×</span>
+                </button>
+              ))}
+            <button className="button button--sm button--secondary" onClick={() => setSel(NO_SELECTION)}>
+              Clear
+            </button>
+          </div>
+          <ResultsTable rows={shown} weighting={weighting} metric={metric} colors={colors} showDataset onSelect={onSelect} />
+        </>
+      ) : (
+        <p className="muted explorer__hint">
+          {rows.length} results. Select a dataset, task (or a whole category) or model above to list its results here.
+        </p>
+      )}
+    </>
+  );
+
+  if (variant === "hero")
+    return (
+      <>
+        <header className="hero hero--primary hero-banner hero-banner--explorer">
+          {hero?.background}
+          <div className="container">
+            {hero?.intro}
+            <div className={`explorer-float${animate ? "" : " explorer-float--still"}`}>
+              <section
+                className="explorer explorer--hero"
+                aria-label="Explore datasets, tasks and models"
+                onMouseEnter={() => setInside(true)}
+                onMouseLeave={() => setInside(false)}
+                onFocus={() => setInside(true)}
+                onBlur={() => setInside(false)}
+              >
+                <div className="explorer__top explorer__top--hero">
+                  <div>
+                    <h2>Explore the results</h2>
+                    <p className="muted">
+                      Lines join datasets, tasks and models that share results. Click to select; <span aria-hidden>↗</span> opens a page in a
+                      new tab.
+                    </p>
+                  </div>
+                  <a className="explorer__full" href={viewHref({ view: "explore" })}>
+                    Full page
+                  </a>
+                </div>
+                {band}
+              </section>
+            </div>
+          </div>
+        </header>
+        {any && <div className="container margin-vert--lg explorer__results">{results}</div>}
+      </>
+    );
+
   return (
     <main className="explorer-page">
       <section className="explorer" aria-label="Explore datasets, tasks and models">
@@ -268,150 +531,11 @@ export function Explorer({
             </div>
             <span className="explorer__badge badge">Prototype</span>
           </div>
-          <div className="explorer__grid" ref={grid} onKeyDown={onKeyDown}>
-            <svg className="explorer__lines" width={size.w} height={size.h} aria-hidden>
-              <Lines edges={lines.left} pos={pos} lit={lit} />
-              <Lines edges={lines.right} pos={pos} lit={lit} color={(to) => (to === "m:*" ? undefined : colors.get(to.slice(2)))} />
-            </svg>
-
-            <div className="explorer__col" role="group" aria-label="Datasets">
-              {head("dataset", cols.datasets.length)}
-              {layout.collapsed.has("dataset")
-                ? folded("dataset", cols.datasets.length)
-                : cols.datasets.map((d) => (
-                    <Item
-                      key={d.name}
-                      node={nodeId("dataset", d.name, layout)}
-                      column="dataset"
-                      name={d.name}
-                      label={
-                        <>
-                          {d.name}
-                          {isDemoDataset(d.name) && <span className="badge badge--demo">demo</span>}
-                        </>
-                      }
-                      count={count(reach.dataset, d.name, d.results)}
-                      selected={sel.dataset === d.name}
-                      dim={dim(reach.dataset, d.name)}
-                      href={viewHref({ view: "dataset", dataset: d.name })}
-                      onClick={() => pick("dataset", d.name)}
-                      onHover={setHover}
-                    />
-                  ))}
-            </div>
-
-            <div className="explorer__col explorer__col--tasks" role="group" aria-label="Tasks">
-              {head(
-                "task",
-                cols.groups.reduce((n, g) => n + g.tasks.length, 0),
-                !layout.collapsed.has("task") && (
-                  <button
-                    className="explorer__fold explorer__fold--all"
-                    onClick={() => setOpenParam(allOpen ? "" : encodeSet(new Set(cols.groups.map((g) => g.category))))}
-                  >
-                    {allOpen ? "Fold all" : "Unfold all"}
-                  </button>
-                ),
-              )}
-              {layout.collapsed.has("task")
-                ? folded("task", cols.groups.reduce((n, g) => n + g.tasks.length, 0))
-                : cols.groups.map((g) => {
-                    const open = layout.openCategories.has(g.category);
-                    return (
-                      <div key={g.category} className={`explorer__group${open ? " explorer__group--open" : ""}`}>
-                        <Item
-                          node={open ? `g:${g.category}` : nodeId("task", `${g.category}/`, layout)}
-                          column="task"
-                          name={g.category}
-                          label={
-                            <>
-                              {categoryLabel(g.category)} <span className="muted">· {g.tasks.length}</span>
-                            </>
-                          }
-                          title={`Select every ${categoryLabel(g.category).toLowerCase()} task`}
-                          count={count(reach.category, g.category, g.results)}
-                          selected={sel.task === g.category}
-                          dim={dim(reach.category, g.category)}
-                          caret={{ open, onToggle: () => toggleCategory(g.category) }}
-                          onClick={() => pick("task", g.category)}
-                          onHover={setHover}
-                          className="explorer__item--category"
-                        />
-                        {open &&
-                          g.tasks.map((t) => (
-                            <Item
-                              key={t.name}
-                              node={nodeId("task", t.name, layout)}
-                              column="task"
-                              name={t.name}
-                              label={taskLabel(t.name)}
-                              title={t.name}
-                              count={count(reach.task, t.name, t.results)}
-                              selected={sel.task === t.name}
-                              dim={dim(reach.task, t.name)}
-                              href={viewHref({ view: "task", task: t.name })}
-                              onClick={() => pick("task", t.name)}
-                              onHover={setHover}
-                              className="explorer__item--task"
-                            />
-                          ))}
-                      </div>
-                    );
-                  })}
-            </div>
-
-            <div className="explorer__col" role="group" aria-label="Models">
-              {head("model", cols.models.length)}
-              {layout.collapsed.has("model")
-                ? folded("model", cols.models.length)
-                : cols.models.map((m) => (
-                    <Item
-                      key={m.name}
-                      node={nodeId("model", m.name, layout)}
-                      column="model"
-                      name={m.name}
-                      label={m.name}
-                      color={colors.get(m.name) ?? "#8a8a8a"}
-                      count={count(reach.model, m.name, m.results)}
-                      selected={sel.model === m.name}
-                      dim={dim(reach.model, m.name)}
-                      href={viewHref({ view: "model", model: m.name })}
-                      onClick={() => pick("model", m.name)}
-                      onHover={setHover}
-                    />
-                  ))}
-            </div>
-          </div>
+          {band}
         </div>
       </section>
 
-      <div className="container margin-vert--lg explorer__results">
-        {any ? (
-          <>
-            <div className="explorer__chips" aria-label="Selection">
-              <strong>
-                {shown.length} result{shown.length === 1 ? "" : "s"}
-              </strong>{" "}
-              for
-              {(["dataset", "task", "model"] as Column[])
-                .filter((c) => sel[c])
-                .map((c) => (
-                  <button key={c} className="explorer__chip" onClick={() => setSel({ ...sel, [c]: "" })} title={`Clear the ${NOUN[c]}`}>
-                    <span className="muted">{NOUN[c]}</span> {c === "task" && !sel.task.includes("/") ? `${categoryLabel(sel.task)} (all)` : sel[c]} <span aria-hidden>×</span>
-                  </button>
-                ))}
-              <button className="button button--sm button--secondary" onClick={() => setSel(NO_SELECTION)}>
-                Clear
-              </button>
-            </div>
-            <ResultsTable rows={shown} weighting={weighting} metric={metric} colors={colors} showDataset onSelect={onSelect} />
-          </>
-        ) : (
-          <p className="muted explorer__hint">
-            {rows.length} results. Select a dataset, task (or a whole category) or model above to list its results here.
-          </p>
-        )}
-      </div>
+      <div className="container margin-vert--lg explorer__results">{results}</div>
     </main>
   );
 }

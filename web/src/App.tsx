@@ -281,7 +281,7 @@ export function App() {
         {!data && <LoadingScreen statuses={progress} error={loadError} onRetry={() => void reload(true)} />}
 
         {page === "home" && data && (
-          <HomePage registry={data.registry} rows={data.rows} repo={cfg.repo} colors={colors} onNavigate={navigate} onOpenDataset={openDataset} />
+          <HomePage registry={data.registry} rows={data.rows} repo={cfg.repo} colors={colors} onNavigate={navigate} onOpenDataset={openDataset} onSelect={setSelected} />
         )}
 
         {page === "datasets" && !datasetPage && data && (

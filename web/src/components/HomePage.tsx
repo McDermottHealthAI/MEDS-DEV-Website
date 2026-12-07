@@ -9,6 +9,8 @@ import { AskMedsLink } from "./AskMedsLink";
 import { ModelPill } from "./ModelPill";
 import { UpsetPlot } from "./UpsetPlot";
 import { HeroDrift } from "./HeroDrift";
+import { Explorer } from "./Explorer";
+import { DEFAULT_METRIC, DEFAULT_WEIGHTING } from "../data/leaderboard";
 import { buildLanes } from "../data/drift";
 import { useStyle } from "../styleOptions";
 
@@ -184,6 +186,7 @@ export function HomePage({
   colors,
   onNavigate,
   onOpenDataset,
+  onSelect,
 }: {
   registry: Registry;
   rows: ResultRow[];
@@ -191,6 +194,8 @@ export function HomePage({
   colors: Map<string, string>;
   onNavigate: (page: "leaderboard" | "papers" | "datasets" | "tasks" | "models", dataset?: string) => void;
   onOpenDataset: (name: string) => void;
+  /** Opens a result in the drawer (from the explorer's results list). */
+  onSelect: (row: ResultRow) => void;
 }) {
   const o = useMemo(() => buildOverview(registry, rows), [registry, rows]);
   const registered = {
@@ -212,23 +217,34 @@ export function HomePage({
 
   return (
     <>
-      <header className="hero hero--primary hero-banner">
-        {settings.motion === "on" && <HeroDrift lanes={lanes} colors={colors} />}
-        <div className="container">
-          <h1 className="hero__title">MEDS-DEV</h1>
-          <p className="hero__subtitle">
-            A decentralized, extensible benchmark for reproducible and comparable machine learning on health data in MEDS
-          </p>
-          <div className="hero-buttons">
-            <button className="button button--secondary button--lg" onClick={() => onNavigate("leaderboard")}>
-              View the leaderboard
-            </button>
-            <a className="button button--secondary button--lg" href={newResultIssueUrl(repo)} target="_blank" rel="noreferrer">
-              Submit a result
-            </a>
-          </div>
-        </div>
-      </header>
+      <Explorer
+        variant="hero"
+        rows={rows}
+        weighting={DEFAULT_WEIGHTING}
+        metric={DEFAULT_METRIC}
+        colors={colors}
+        onSelect={onSelect}
+        animate={settings.motion === "on"}
+        hero={{
+          background: settings.motion === "on" && <HeroDrift lanes={lanes} colors={colors} />,
+          intro: (
+            <>
+            <h1 className="hero__title">MEDS-DEV</h1>
+            <p className="hero__subtitle">
+              A decentralized, extensible benchmark for reproducible and comparable machine learning on health data in MEDS
+            </p>
+            <div className="hero-buttons">
+              <button className="button button--secondary button--lg" onClick={() => onNavigate("leaderboard")}>
+                View the leaderboard
+              </button>
+              <a className="button button--secondary button--lg" href={newResultIssueUrl(repo)} target="_blank" rel="noreferrer">
+                Submit a result
+              </a>
+            </div>
+            </>
+          ),
+        }}
+      />
 
       <main>
         <section className="stats-band">

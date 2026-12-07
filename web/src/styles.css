@@ -853,3 +853,28 @@ html[data-theme="dark"] .work-type--dataset { color: var(--ifm-color-success-lig
 .explorer__chip:hover { border-color: var(--chart-hi-strong); }
 .explorer__hint { font-size: var(--fs-md); }
 @media (max-width: 800px) { .explorer__grid { column-gap: 2.5rem; } .explorer__newtab { width: 1.4rem; } }
+
+/* The explorer in the home page's banner: a card floating in front of the drifting names. */
+.hero-banner--explorer { padding-bottom: 3rem; }
+.explorer-float { position: relative; z-index: 1; margin: 2.5rem auto 0; max-width: 72rem; animation: explorer-float 7s ease-in-out infinite; }
+.explorer-float--still { animation: none; }
+@keyframes explorer-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-6px); } }
+.explorer--hero {
+  text-align: left; color: var(--ifm-font-color-base);
+  background: color-mix(in srgb, var(--surface) 95%, transparent); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+  border: 1px solid color-mix(in srgb, var(--surface) 60%, transparent); border-radius: 16px; padding: 1.25rem 1.5rem 1.6rem;
+  box-shadow: 0 12px 32px rgb(0 0 0 / 0.18), 0 2px 6px rgb(0 0 0 / 0.08);
+  transition: transform 0.35s ease, box-shadow 0.35s ease;
+}
+.explorer--hero:hover, .explorer--hero:focus-within { transform: translateY(-4px); box-shadow: 0 20px 44px rgb(0 0 0 / 0.24), 0 4px 10px rgb(0 0 0 / 0.1); }
+.explorer__top--hero { margin-bottom: 1rem; align-items: center; }
+.explorer__top--hero h2 { margin: 0 0 0.15rem; font-size: var(--fs-lg); }
+.explorer__full { font-size: var(--fs-sm); white-space: nowrap; }
+/* A glint: the whole line brightens briefly while a spark runs along it. */
+.explorer__glint path { fill: none; stroke: currentColor; stroke-linecap: round; }
+.explorer__glint { color: var(--chart-hi-strong); }
+.explorer__glint-base { stroke-width: 2.5; opacity: 0; animation: explorer-glint-base 1.6s ease-in-out both; }
+.explorer__glint-spark { stroke-width: 3.5; stroke-dasharray: 0.16 1.2; stroke-dashoffset: 0.16; opacity: 0; filter: drop-shadow(0 0 4px currentColor); animation: explorer-glint-spark 1.6s ease-in-out both; }
+@keyframes explorer-glint-base { 0% { opacity: 0; } 35% { opacity: 0.55; } 100% { opacity: 0; } }
+@keyframes explorer-glint-spark { 0% { stroke-dashoffset: 0.16; opacity: 0; } 12% { opacity: 1; } 88% { opacity: 1; } 100% { stroke-dashoffset: -1; opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .explorer-float { animation: none; } .explorer--hero { transition: none; } .explorer__glint { display: none; } }
