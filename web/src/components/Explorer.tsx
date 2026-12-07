@@ -7,6 +7,7 @@ import {
   encodeSet,
   explorerColumns,
   filterRows,
+  floatTiming,
   hasSelection,
   nodeId,
   toggleSelection,
@@ -24,6 +25,18 @@ import { ResultsTable } from "./ResultsTable";
 
 const TITLES: Record<Column, string> = { dataset: "Datasets", task: "Tasks", model: "Models" };
 const NOUN: Record<Column, string> = { dataset: "dataset", task: "task", model: "model" };
+/** How long folding or unfolding a column or category takes; keep in step with `explorer-unfold` in styles.css. */
+const FOLD_MS = 280;
+const reducedMotion = () => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
+
+/** Content that unfolds when it appears and folds away (`closing`) before it is removed. */
+function Unfold({ moving, closing, children }: { moving: boolean; closing: boolean; children: ReactNode }) {
+  return (
+    <div className={`explorer__unfold${moving ? " explorer__unfold--moving" : ""}${closing ? " explorer__unfold--closing" : ""}`}>
+      <div className="explorer__unfold-inner">{children}</div>
+    </div>
+  );
+}
 
 /** The ↗ link to an item's own page, in a new tab. */
 function NewTab({ href, label }: { href: string; label: string }) {
@@ -56,13 +69,19 @@ interface ItemProps {
   className?: string;
 }
 
+/** A model's color, and the period and phase of the node's float (used only where the grid floats). */
+function itemStyle(node: string, color?: string): CSSProperties {
+  const { duration, delay } = floatTiming(node);
+  return { ...(color && { "--model": color }), "--float-duration": `${duration}s`, "--float-delay": `${delay}s` } as CSSProperties;
+}
+
 /** One row in a column: a button that selects it, its result count and the link to its page. */
 function Item({ node, column, name, label, title, count, selected, dim, href, color, caret, onClick, onHover, className = "" }: ItemProps) {
   return (
     <div
       className={`explorer__item${selected ? " explorer__item--selected" : ""}${dim ? " explorer__item--dim" : ""} ${className}`}
       data-node={node}
-      style={color ? ({ "--model": color } as CSSProperties) : undefined}
+      style={itemStyle(node, color)}
       onMouseEnter={() => onHover({ column, name })}
       onMouseLeave={() => onHover(null)}
     >
@@ -172,10 +191,10 @@ export function Explorer({
   metric: string;
   colors: Map<string, string>;
   onSelect: (row: ResultRow) => void;
-  /** `page`: the `?view=explore` page. `hero`: a floating card in the home page's banner, under `hero.intro`. */
+  /** `page`: the `?view=explore` page. `hero`: the home page's banner, with the columns above `hero.intro`. */
   variant?: "page" | "hero";
   hero?: { background?: ReactNode; intro: ReactNode };
-  /** Let lines light up now and then while the pointer is elsewhere (off for reduced motion). */
+  /** Let lines light up now and then while the pointer is elsewhere, and the nodes float (off for reduced motion). */
   animate?: boolean;
 }) {
   const [ds, setDs] = useQueryState("x_ds", "");
@@ -207,17 +226,39 @@ export function Explorer({
   const lit = hasSelection(preview);
   const any = hasSelection(sel);
 
+  // Folding animates: content that closes folds away first and only then leaves the layout; content that opens
+  // unfolds as it appears. `moving` holds what is animating: `c:<column>` or `g:<category>`.
+  const [moving, setMoving] = useState<Map<string, "open" | "close">>(new Map());
+  const fold = (key: string, closing: boolean, commit: () => void) => {
+    if (reducedMotion()) return commit();
+    const set = (on: boolean) =>
+      setMoving((m) => {
+        const next = new Map(m);
+        if (on) next.set(key, closing ? "close" : "open");
+        else next.delete(key);
+        return next;
+      });
+    set(true);
+    if (!closing) commit();
+    window.setTimeout(() => {
+      if (closing) commit();
+      set(false);
+    }, FOLD_MS);
+  };
+  // Each commit rereads its set from the URL, so two folds that overlap in time both land.
+  const flip = (param: string, set: (v: string) => void, item: string, add: boolean) => {
+    const now = decodeSet(new URLSearchParams(window.location.search).get(param) ?? "");
+    if (add) now.add(item);
+    else now.delete(item);
+    set(encodeSet(now));
+  };
   const toggleColumn = (c: Column) => {
-    const next = new Set(layout.collapsed);
-    if (next.has(c)) next.delete(c);
-    else next.add(c);
-    setFoldParam(encodeSet(next));
+    const closing = !layout.collapsed.has(c);
+    fold(`c:${c}`, closing, () => flip("x_fold", setFoldParam, c, closing));
   };
   const toggleCategory = (cat: string) => {
-    const next = new Set(layout.openCategories);
-    if (next.has(cat)) next.delete(cat);
-    else next.add(cat);
-    setOpenParam(encodeSet(next));
+    const closing = layout.openCategories.has(cat);
+    fold(`g:${cat}`, closing, () => flip("x_open", setOpenParam, cat, !closing));
   };
   const allOpen = cols.groups.every((g) => layout.openCategories.has(g.category));
   const pick = (column: Column, name: string) => setSel(toggleSelection(rows, sel, column, name));
@@ -234,12 +275,28 @@ export function Explorer({
     const next = new Map<string, Point>();
     g.querySelectorAll<HTMLElement>("[data-node]").forEach((el) => {
       const r = el.getBoundingClientRect();
-      next.set(el.dataset.node!, { x0: r.left - box.left, x1: r.right - box.left, y: r.top - box.top + r.height / 2 });
+      // Lines meet a floating node at its resting place, not wherever its float has it now.
+      const t = getComputedStyle(el).transform;
+      const dy = t && t !== "none" && typeof DOMMatrixReadOnly !== "undefined" ? new DOMMatrixReadOnly(t).m42 : 0;
+      let y = r.top - dy + r.height / 2;
+      // While a group folds or unfolds, lines to its hidden part end at its moving edge.
+      const clip = el.closest(".explorer__unfold--moving")?.getBoundingClientRect();
+      if (clip) y = Math.max(clip.top, Math.min(y, clip.bottom));
+      next.set(el.dataset.node!, { x0: r.left - box.left, x1: r.right - box.left, y: y - box.top });
     });
     setPos(next);
     setSize({ w: box.width, h: box.height });
   }, []);
-  useLayoutEffect(measure, [measure, cols, layout, reach]);
+  useLayoutEffect(measure, [measure, cols, layout, reach, moving]);
+  // Lines follow the nodes frame by frame while anything folds or unfolds.
+  useEffect(() => {
+    if (!moving.size) return;
+    let frame = requestAnimationFrame(function tick() {
+      measure();
+      frame = requestAnimationFrame(tick);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [moving, measure]);
   useLayoutEffect(() => {
     const g = grid.current;
     if (!g) return;
@@ -332,8 +389,21 @@ export function Explorer({
     </div>
   );
 
+  /** A column's items, or while it is folded the one node that stands for them; either side animates in. */
+  const body = (c: Column, n: number, items: ReactNode) => {
+    const m = moving.get(`c:${c}`);
+    return layout.collapsed.has(c) ? (
+      <div className={m ? "explorer__appear" : undefined}>{folded(c, n)}</div>
+    ) : (
+      <Unfold moving={!!m} closing={m === "close"}>
+        {items}
+      </Unfold>
+    );
+  };
+  const float = variant === "hero" && animate;
+
   const band = (
-    <div className="explorer__grid" ref={grid} onKeyDown={onKeyDown}>
+    <div className={`explorer__grid${float ? " explorer__grid--float" : ""}`} ref={grid} onKeyDown={onKeyDown}>
       <svg className="explorer__lines" width={size.w} height={size.h} aria-hidden>
         <Lines edges={lines.left} pos={pos} lit={lit} />
         <Lines edges={lines.right} pos={pos} lit={lit} color={(to) => (to === "m:*" ? undefined : colors.get(to.slice(2)))} />
@@ -342,28 +412,30 @@ export function Explorer({
 
       <div className="explorer__col" role="group" aria-label="Datasets">
         {head("dataset", cols.datasets.length)}
-        {layout.collapsed.has("dataset")
-          ? folded("dataset", cols.datasets.length)
-          : cols.datasets.map((d) => (
-              <Item
-                key={d.name}
-                node={nodeId("dataset", d.name, layout)}
-                column="dataset"
-                name={d.name}
-                label={
-                  <>
-                    {d.name}
-                    {isDemoDataset(d.name) && <span className="badge badge--demo">demo</span>}
-                  </>
-                }
-                count={count(reach.dataset, d.name, d.results)}
-                selected={sel.dataset === d.name}
-                dim={dim(reach.dataset, d.name)}
-                href={viewHref({ view: "dataset", dataset: d.name })}
-                onClick={() => pick("dataset", d.name)}
-                onHover={setHover}
-              />
-            ))}
+        {body(
+          "dataset",
+          cols.datasets.length,
+          cols.datasets.map((d) => (
+            <Item
+              key={d.name}
+              node={nodeId("dataset", d.name, layout)}
+              column="dataset"
+              name={d.name}
+              label={
+                <>
+                  {d.name}
+                  {isDemoDataset(d.name) && <span className="badge badge--demo">demo</span>}
+                </>
+              }
+              count={count(reach.dataset, d.name, d.results)}
+              selected={sel.dataset === d.name}
+              dim={dim(reach.dataset, d.name)}
+              href={viewHref({ view: "dataset", dataset: d.name })}
+              onClick={() => pick("dataset", d.name)}
+              onHover={setHover}
+            />
+          )),
+        )}
       </div>
 
       <div className="explorer__col explorer__col--tasks" role="group" aria-label="Tasks">
@@ -373,38 +445,41 @@ export function Explorer({
           !layout.collapsed.has("task") && (
             <button
               className="explorer__fold explorer__fold--all"
-              onClick={() => setOpenParam(allOpen ? "" : encodeSet(new Set(cols.groups.map((g) => g.category))))}
+              onClick={() => cols.groups.forEach((g) => layout.openCategories.has(g.category) === allOpen && toggleCategory(g.category))}
             >
               {allOpen ? "Fold all" : "Unfold all"}
             </button>
           ),
         )}
-        {layout.collapsed.has("task")
-          ? folded("task", cols.groups.reduce((n, g) => n + g.tasks.length, 0))
-          : cols.groups.map((g) => {
-              const open = layout.openCategories.has(g.category);
-              return (
-                <div key={g.category} className={`explorer__group${open ? " explorer__group--open" : ""}`}>
-                  <Item
-                    node={open ? `g:${g.category}` : nodeId("task", `${g.category}/`, layout)}
-                    column="task"
-                    name={g.category}
-                    label={
-                      <>
-                        {categoryLabel(g.category)} <span className="muted">· {g.tasks.length}</span>
-                      </>
-                    }
-                    title={`Select every ${categoryLabel(g.category).toLowerCase()} task`}
-                    count={count(reach.category, g.category, g.results)}
-                    selected={sel.task === g.category}
-                    dim={dim(reach.category, g.category)}
-                    caret={{ open, onToggle: () => toggleCategory(g.category) }}
-                    onClick={() => pick("task", g.category)}
-                    onHover={setHover}
-                    className="explorer__item--category"
-                  />
-                  {open &&
-                    g.tasks.map((t) => (
+        {body(
+          "task",
+          cols.groups.reduce((n, g) => n + g.tasks.length, 0),
+          cols.groups.map((g) => {
+            const open = layout.openCategories.has(g.category);
+            const m = moving.get(`g:${g.category}`);
+            return (
+              <div key={g.category} className={`explorer__group${open ? " explorer__group--open" : ""}`}>
+                <Item
+                  node={open ? `g:${g.category}` : nodeId("task", `${g.category}/`, layout)}
+                  column="task"
+                  name={g.category}
+                  label={
+                    <>
+                      {categoryLabel(g.category)} <span className="muted">· {g.tasks.length}</span>
+                    </>
+                  }
+                  title={`Select every ${categoryLabel(g.category).toLowerCase()} task`}
+                  count={count(reach.category, g.category, g.results)}
+                  selected={sel.task === g.category}
+                  dim={dim(reach.category, g.category)}
+                  caret={{ open, onToggle: () => toggleCategory(g.category) }}
+                  onClick={() => pick("task", g.category)}
+                  onHover={setHover}
+                  className="explorer__item--category"
+                />
+                {open && (
+                  <Unfold moving={!!m} closing={m === "close"}>
+                    {g.tasks.map((t) => (
                       <Item
                         key={t.name}
                         node={nodeId("task", t.name, layout)}
@@ -421,31 +496,36 @@ export function Explorer({
                         className="explorer__item--task"
                       />
                     ))}
-                </div>
-              );
-            })}
+                  </Unfold>
+                )}
+              </div>
+            );
+          }),
+        )}
       </div>
 
       <div className="explorer__col" role="group" aria-label="Models">
         {head("model", cols.models.length)}
-        {layout.collapsed.has("model")
-          ? folded("model", cols.models.length)
-          : cols.models.map((m) => (
-              <Item
-                key={m.name}
-                node={nodeId("model", m.name, layout)}
-                column="model"
-                name={m.name}
-                label={m.name}
-                color={colors.get(m.name) ?? "#8a8a8a"}
-                count={count(reach.model, m.name, m.results)}
-                selected={sel.model === m.name}
-                dim={dim(reach.model, m.name)}
-                href={viewHref({ view: "model", model: m.name })}
-                onClick={() => pick("model", m.name)}
-                onHover={setHover}
-              />
-            ))}
+        {body(
+          "model",
+          cols.models.length,
+          cols.models.map((m) => (
+            <Item
+              key={m.name}
+              node={nodeId("model", m.name, layout)}
+              column="model"
+              name={m.name}
+              label={m.name}
+              color={colors.get(m.name) ?? "#8a8a8a"}
+              count={count(reach.model, m.name, m.results)}
+              selected={sel.model === m.name}
+              dim={dim(reach.model, m.name)}
+              href={viewHref({ view: "model", model: m.name })}
+              onClick={() => pick("model", m.name)}
+              onHover={setHover}
+            />
+          )),
+        )}
       </div>
     </div>
   );
@@ -486,8 +566,7 @@ export function Explorer({
         <header className="hero hero--primary hero-banner hero-banner--explorer">
           {hero?.background}
           <div className="container">
-            {hero?.intro}
-            <div className={`explorer-float${animate ? "" : " explorer-float--still"}`}>
+            <div className="explorer-float">
               <section
                 className="explorer explorer--hero"
                 aria-label="Explore datasets, tasks and models"
@@ -504,6 +583,7 @@ export function Explorer({
                 {band}
               </section>
             </div>
+            {hero?.intro}
           </div>
         </header>
         {any && <div className="container margin-vert--lg explorer__results">{results}</div>}
