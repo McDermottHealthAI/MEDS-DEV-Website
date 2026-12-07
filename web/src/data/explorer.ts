@@ -168,3 +168,15 @@ export function toggleSelection(rows: ResultRow[], s: Selection, column: Column,
 /** A set of names in a URL parameter: a sorted comma list. */
 export const encodeSet = (s: Set<string>) => [...s].sort().join(",");
 export const decodeSet = (v: string) => new Set(v.split(",").filter(Boolean));
+
+/**
+ * The slow float of one node in the home page's explorer: a period of 6 to 10 seconds and a phase (a negative
+ * delay, so it starts mid-swing), both fixed by the node's id so nodes drift out of step but never jump on a re-render.
+ */
+export function floatTiming(id: string): { duration: number; delay: number } {
+  let h = 2166136261;
+  for (let i = 0; i < id.length; i++) h = Math.imul(h ^ id.charCodeAt(i), 16777619) >>> 0;
+  const duration = 6 + ((h & 0xffff) / 0x10000) * 4;
+  const delay = -((h >>> 16) / 0x10000) * duration;
+  return { duration: Math.round(duration * 100) / 100, delay: Math.round(delay * 100) / 100 };
+}

@@ -832,8 +832,22 @@ html[data-theme="dark"] .work-type--dataset { color: var(--ifm-color-success-lig
 .explorer__item--dim { opacity: 0.38; }
 .explorer__item--all { border-style: dashed; }
 .explorer__item--category .explorer__label { font-weight: 600; }
-.explorer__group { display: flex; flex-direction: column; gap: 0.2rem; }
-.explorer__group--open { padding-bottom: 0.35rem; }
+.explorer__group { display: flex; flex-direction: column; }
+/* Folding and unfolding: the content's row grows from or shrinks to nothing while it fades. Its spacing is margin
+   inside the clipped part, so nothing jumps when it leaves. Keep the length in step with FOLD_MS in Explorer.tsx. */
+.explorer__unfold { display: grid; grid-template-rows: 1fr; }
+.explorer__unfold-inner { min-height: 0; display: flex; flex-direction: column; gap: 0.3rem; }
+.explorer__group .explorer__unfold-inner { gap: 0.2rem; }
+.explorer__group .explorer__unfold-inner > :first-child { margin-top: 0.2rem; }
+.explorer__group .explorer__unfold-inner > :last-child { margin-bottom: 0.35rem; }
+.explorer__unfold--moving > .explorer__unfold-inner { overflow: hidden; }
+.explorer__unfold--moving { animation: explorer-unfold 0.28s ease-out both; }
+.explorer__unfold--closing { animation-name: explorer-fold; animation-timing-function: ease-in; }
+.explorer__appear { animation: explorer-appear 0.28s ease-out both; }
+@keyframes explorer-unfold { from { grid-template-rows: 0fr; opacity: 0; } to { grid-template-rows: 1fr; opacity: 1; } }
+@keyframes explorer-fold { from { grid-template-rows: 1fr; opacity: 1; } to { grid-template-rows: 0fr; opacity: 0; } }
+@keyframes explorer-appear { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .explorer__unfold--moving, .explorer__appear { animation: none; } }
 .explorer__item--task { margin-left: 1.1rem; min-height: 1.75rem; font-size: var(--fs-sm); }
 .explorer__select { flex: 1; min-width: 0; display: flex; align-items: center; gap: 0.45rem; background: none; border: 0; padding: 0.3rem 0.4rem 0.3rem 0.6rem; font: inherit; color: inherit; text-align: left; cursor: pointer; border-radius: var(--radius-lg); }
 .explorer__select:focus-visible, .explorer__caret:focus-visible, .explorer__newtab:focus-visible { outline: 2px solid var(--chart-hi-strong); outline-offset: 1px; }
@@ -854,11 +868,13 @@ html[data-theme="dark"] .work-type--dataset { color: var(--ifm-color-success-lig
 .explorer__hint { font-size: var(--fs-md); }
 @media (max-width: 800px) { .explorer__grid { column-gap: 2.5rem; } .explorer__newtab { width: 1.4rem; } }
 
-/* The explorer in the home page's banner: no card of its own; the columns float in front of the drifting names. */
-.hero-banner--explorer { padding-bottom: 3rem; }
-.explorer-float { position: relative; z-index: 1; margin: 2.5rem auto 0; max-width: 72rem; animation: explorer-float 7s ease-in-out infinite; }
-.explorer-float--still { animation: none; }
-@keyframes explorer-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-6px); } }
+/* The explorer in the home page's banner: no card of its own; the columns sit above the title, in front of the
+   drifting names, and each node drifts up and down on its own slow period (set per node in Explorer.tsx). */
+.hero-banner--explorer { padding-top: 2.5rem; }
+.explorer-float { position: relative; z-index: 1; margin: 0 auto 3rem; max-width: 72rem; }
+.explorer__grid--float .explorer__item { animation: explorer-node-float var(--float-duration, 8s) ease-in-out var(--float-delay, 0s) infinite alternate; }
+.explorer--hero:hover .explorer__item { animation-play-state: paused; }
+@keyframes explorer-node-float { from { transform: translateY(-2.5px); } to { transform: translateY(2.5px); } }
 .explorer--hero { text-align: left; color: inherit; background: none; border: 0; padding: 0; }
 .explorer--hero .explorer__head { border-bottom-color: color-mix(in srgb, currentColor 30%, transparent); }
 .explorer--hero .explorer__fold, .explorer--hero .explorer__full { color: inherit; }
@@ -875,4 +891,4 @@ html[data-theme="dark"] .work-type--dataset { color: var(--ifm-color-success-lig
 .explorer__glint-spark { stroke-width: 3.5; stroke-dasharray: 0.16 1.2; stroke-dashoffset: 0.16; opacity: 0; filter: drop-shadow(0 0 4px currentColor); animation: explorer-glint-spark 1.6s ease-in-out both; }
 @keyframes explorer-glint-base { 0% { opacity: 0; } 35% { opacity: 0.55; } 100% { opacity: 0; } }
 @keyframes explorer-glint-spark { 0% { stroke-dashoffset: 0.16; opacity: 0; } 12% { opacity: 1; } 88% { opacity: 1; } 100% { stroke-dashoffset: -1; opacity: 0; } }
-@media (prefers-reduced-motion: reduce) { .explorer-float { animation: none; } .explorer__glint { display: none; } }
+@media (prefers-reduced-motion: reduce) { .explorer__grid--float .explorer__item { animation: none; } .explorer__glint { display: none; } }

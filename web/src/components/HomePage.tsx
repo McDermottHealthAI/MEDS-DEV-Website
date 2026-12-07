@@ -231,7 +231,7 @@ export function HomePage({
             <>
             <h1 className="hero__title">MEDS-DEV</h1>
             <p className="hero__subtitle">
-              A decentralized, extensible benchmark for reproducible and comparable machine learning on health data in MEDS
+              A Decentralized, Extensible Validation for machine learning research on health data.
             </p>
             <div className="hero-buttons">
               <button className="button button--secondary button--lg" onClick={() => onNavigate("leaderboard")}>

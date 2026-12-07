@@ -7,6 +7,7 @@ import {
   encodeSet,
   explorerColumns,
   filterRows,
+  floatTiming,
   hasSelection,
   nodeId,
   taskMatches,
@@ -173,5 +174,20 @@ describe("encodeSet / decodeSet", () => {
     expect(encodeSet(new Set(["b", "a"]))).toBe("a,b");
     expect([...decodeSet("a,b")]).toEqual(["a", "b"]);
     expect(decodeSet("").size).toBe(0);
+  });
+});
+
+describe("floatTiming", () => {
+  it("gives each node its own slow period and phase, the same on every render", () => {
+    const ids = ["d:MIMIC-IV", "d:eICU", "t:mortality/in_icu/first_24h", "g:readmission", "m:meds_tab/large"];
+    const timings = ids.map(floatTiming);
+    for (const t of timings) {
+      expect(t.duration).toBeGreaterThanOrEqual(6);
+      expect(t.duration).toBeLessThan(10);
+      expect(t.delay).toBeLessThanOrEqual(0);
+      expect(t.delay).toBeGreaterThan(-t.duration);
+    }
+    expect(ids.map(floatTiming)).toEqual(timings);
+    expect(new Set(timings.map((t) => t.delay)).size).toBe(ids.length);
   });
 });
