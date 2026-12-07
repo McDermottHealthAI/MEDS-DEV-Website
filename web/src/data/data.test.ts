@@ -199,6 +199,33 @@ describe("buildMatrix", () => {
     expect(b2?.parts.map((p) => p.unit)).toEqual(["B", "C"]);
   });
 
+  it("with matched units, averages each row only over the datasets every model in it has", () => {
+    const rows = [
+      rowIn("A", "a", "t", 0.9),
+      rowIn("B", "a", "t", 0.7),
+      rowIn("C", "a", "t", 0.5),
+      rowIn("A", "b", "t", 0.8),
+      rowIn("B", "b", "t", 0.6),
+      rowIn("C", "b", "t", null),
+      rowIn("A", "c", "u", 0.6),
+      rowIn("B", "d", "u", 0.7),
+    ];
+    const m = buildMatrix(rows, "w", "roc_auc_score", { rows: "task", over: "dataset", matched: true });
+    const cell = (k: string, t: string) => m.entries.find((e) => e.key === k)?.cells.get(t);
+    // t: a has A, B, C; b has A, B (C is null), so both average over A and B only.
+    expect(cell("a", "t")?.value).toBeCloseTo(0.8, 12);
+    expect(cell("a", "t")?.stats?.n).toBe(2);
+    expect(cell("a", "t")?.parts.map((p) => p.unit)).toEqual(["A", "B"]);
+    expect(cell("b", "t")?.value).toBeCloseTo(0.7, 12);
+    expect(cell("a", "t")?.rank).toBe(1);
+    // u: c and d share no dataset: both cells stay, without a value, and are marked.
+    expect(cell("c", "u")?.value).toBeNull();
+    expect(cell("c", "u")?.unmatched).toBe(true);
+    expect(cell("c", "u")?.rank).toBeUndefined();
+    // Without matching, every dataset with a value counts.
+    expect(buildMatrix(rows, "w", "roc_auc_score", { rows: "task", over: "dataset" }).entries.find((e) => e.key === "a")?.cells.get("t")?.stats?.n).toBe(3);
+  });
+
   it("uses the newest result per dataset before averaging", () => {
     const m = buildMatrix(
       [rowIn("A", "a", "t", 0.5, "2025-01-01T00:00:00Z"), rowIn("A", "a", "t", 0.7, "2025-06-01T00:00:00Z"), rowIn("B", "a", "t", 0.9)],

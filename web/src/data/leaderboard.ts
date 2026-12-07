@@ -58,6 +58,8 @@ export interface Cell {
   parts: Part[];
   /** Mean, SD and CI over the parts' values; undefined when no part has a value. */
   stats?: Spread;
+  /** With matched units: the row's models share no unit with a value, so the cell has none. */
+  unmatched?: boolean;
   /** 1 = best in this row; undefined when the value is null. */
   rank?: number;
   /** Value scaled to [0, 1] within its row (1 = best), for the heatmap color by rank. */
@@ -91,6 +93,11 @@ export interface MatrixLayout {
   rows: RowKind;
   /** What a cell averages over: the other one. */
   over: RowKind;
+  /**
+   * Average each row only over the units (datasets, or tasks) that every model with a value in that
+   * row has a value for, so a row's cells compare like with like.
+   */
+  matched?: boolean;
 }
 
 /** One row per task, averaged over datasets (a single dataset gives one value per cell). */
@@ -158,6 +165,8 @@ export function buildMatrix(rows: ResultRow[], weighting: string, metric: string
   });
 
   // Tasks in code-unit order (as before: categories stay together); datasets alphabetically, ignoring case.
+  if (layout.matched) matchUnits(entries);
+
   const rowKeys = [...new Set(rows.map((r) => keyOf(r, layout.rows)))].sort(
     layout.rows === "dataset" ? (a, b) => a.localeCompare(b) : undefined,
   );
@@ -213,6 +222,26 @@ export function buildMatrix(rows: ResultRow[], weighting: string, metric: string
       (a.meanRank ?? Infinity) - (b.meanRank ?? Infinity) || b.tasksCovered - a.tasksCovered || a.key.localeCompare(b.key),
   );
   return { rowKind: layout.rows, rowKeys, entries, range };
+}
+
+/** Restricts every row's cells to the units all its valued cells share (see `MatrixLayout.matched`). */
+function matchUnits(entries: Entry[]) {
+  const byRow = new Map<string, Cell[]>();
+  for (const e of entries)
+    for (const [rk, c] of e.cells) if (c.parts.some((p) => p.value !== null)) byRow.set(rk, [...(byRow.get(rk) ?? []), c]);
+  for (const cells of byRow.values()) {
+    const valued = (c: Cell) => new Set(c.parts.flatMap((p) => (p.value === null ? [] : [p.unit])));
+    const common = cells.map(valued).reduce((a, b) => new Set([...a].filter((u) => b.has(u))));
+    for (const c of cells) {
+      if (common.size === 0) {
+        Object.assign(c, { value: null, stats: undefined, unmatched: true });
+        continue;
+      }
+      c.parts = c.parts.filter((p) => common.has(p.unit));
+      c.stats = summarize(c.parts.map((p) => p.value as number));
+      c.value = c.stats?.mean ?? null;
+    }
+  }
 }
 
 /** Datasets with results, full datasets first, then demos; each group alphabetical. */

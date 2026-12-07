@@ -91,6 +91,8 @@ export function App() {
   const lbView: LeaderboardView = LB_VIEWS.some(([v]) => v === lbParam) ? (lbParam as LeaderboardView) : "dataset";
   const [datasetsParam, setDatasetsParam] = useQueryState("datasets", "");
   const [spreadParam, setSpread] = useQueryState("spread", "sd");
+  // Average only over the datasets (or tasks) every model in a row has, so a row compares like with like.
+  const [matchParam, setMatch] = useQueryState("match", "0");
   const spread: SpreadKind = spreadParam === "ci" ? "ci" : "sd";
   const [colorParam, setColorBy] = useQueryState("color", "value");
   const colorBy: ColorBy = colorParam === "rank" ? "rank" : "value";
@@ -179,8 +181,12 @@ export function App() {
   }, [rows, multi, chosenDatasets, activeDataset]);
   const catalog = useMemo(() => metricCatalog(datasetRows), [datasetRows]);
   const matrix = useMemo(
-    () => buildMatrix(datasetRows, weighting, metric, lbView === "pooled" ? DATASET_ROWS : TASK_ROWS),
-    [datasetRows, weighting, metric, lbView],
+    () =>
+      buildMatrix(datasetRows, weighting, metric, {
+        ...(lbView === "pooled" ? DATASET_ROWS : TASK_ROWS),
+        matched: lbView !== "dataset" && matchParam === "1",
+      }),
+    [datasetRows, weighting, metric, lbView, matchParam],
   );
   const toggleDataset = (d: string) =>
     setDatasetsParam(
@@ -361,7 +367,11 @@ export function App() {
               {lbView === "across" &&
                 "Each cell is a model's mean on a task over the chosen datasets with a result for it (newest result per dataset), with the spread across those datasets. "}
               {lbView === "pooled" &&
-                "Each cell is a model's mean over a dataset's tasks (newest result per task), with the spread across those tasks; models covering different tasks are not strictly comparable, so check n. "}
+                "Each cell is a model's mean over a dataset's tasks (newest result per task), with the spread across those tasks. "}
+              {multi &&
+                (matchParam === "1"
+                  ? `Only ${lbView === "pooled" ? "tasks" : "datasets"} that every model in a row has a result for are averaged, so each row compares like with like. `
+                  : `Models in a row may be averaged over different ${lbView === "pooled" ? "tasks" : "datasets"} (see n), so their ranking is not like for like; tick "Same ${lbView === "pooled" ? "tasks" : "datasets"} only" to compare on shared ones. `)}
               Pending and local results get their own columns and are marked.
             </p>
 
@@ -392,6 +402,10 @@ export function App() {
                 <button className="button button--sm button--secondary" onClick={() => setDatasetsParam("-")} disabled={chosenDatasets.length === 0}>
                   None
                 </button>
+                <label className="lb-match" title="Average each row only over what every model in it has a result for">
+                  <input type="checkbox" checked={matchParam === "1"} onChange={(e) => setMatch(e.target.checked ? "1" : "0")} /> Same{" "}
+                  {lbView === "pooled" ? "tasks" : "datasets"} only
+                </label>
                 {datasets.length > fullDatasets.length && <span className="muted lb-datasets__note">Demo datasets are left out of these views.</span>}
               </div>
             ) : (
