@@ -9,7 +9,7 @@ import { DatasetsPage, ModelsPage, TasksPage } from "./components/EntityPages";
 import { LoadingScreen } from "./components/LoadingScreen";
 import { HomePage } from "./components/HomePage";
 import { Footer, Navbar, PAGES, type Page } from "./components/Layout";
-import { Leaderboard } from "./components/Leaderboard";
+import { Leaderboard, type SpreadKind } from "./components/Leaderboard";
 import { PapersView } from "./components/PapersView";
 import { LiteratureProvider } from "./components/Literature";
 import { ResultDrawer } from "./components/ResultDrawer";
@@ -22,7 +22,17 @@ import benchmarksYaml from "./content/benchmarks.yaml?raw";
 import { resolveConfig } from "./data/config";
 import { fixtureFetcher } from "./data/fixtures";
 import * as leaderboard from "./data/leaderboard";
-import { DEFAULT_METRIC, DEFAULT_WEIGHTING, buildMatrix, datasetsOf, metricCatalog } from "./data/leaderboard";
+import {
+  DATASET_ROWS,
+  DEFAULT_METRIC,
+  DEFAULT_WEIGHTING,
+  TASK_ROWS,
+  buildMatrix,
+  datasetsOf,
+  decodeDatasets,
+  encodeDatasets,
+  metricCatalog,
+} from "./data/leaderboard";
 import * as normalize from "./data/normalize";
 import { buildOverview, modelColors } from "./data/overview";
 import { checkBenchmarkTags, checkCuratedNames, parseCurated } from "./data/papers";
@@ -30,6 +40,15 @@ import { httpFetcher, loadAll, withApiCache, type LoadResult } from "./data/sour
 import type { ResultRow, SourceKind, SourceStatus } from "./data/types";
 
 const ALL_SOURCES: SourceKind[] = ["accepted", "pending", "local"];
+type LeaderboardView = "dataset" | "across" | "pooled";
+
+/** The leaderboard's views: URL value, label, tooltip. */
+const LB_VIEWS: [LeaderboardView, string, string][] = [
+  ["dataset", "One dataset", "Every task in one dataset"],
+  ["across", "Across datasets", "Each task averaged over the datasets you choose, with SD or 95% CI"],
+  ["pooled", "All tasks per dataset", "Each dataset's tasks averaged into one score per model, with SD or 95% CI"],
+];
+
 const SOURCE_HELP: Record<SourceKind, string> = {
   accepted: "Validated and stored by MEDS-DEV's submission workflow",
   pending: "Open submission issues on MEDS-DEV, not yet accepted",
@@ -62,6 +81,12 @@ export function App() {
   const [metric, setMetric] = useQueryState("metric", DEFAULT_METRIC);
   const [sourcesParam, setSourcesParam] = useQueryState("sources", ALL_SOURCES.join(","));
   const sources = useMemo(() => new Set(sourcesParam.split(",") as SourceKind[]), [sourcesParam]);
+  // Leaderboard view: one dataset, tasks averaged across the chosen datasets, or each dataset's tasks pooled.
+  const [lbParam, setLbView] = useQueryState("lb", "dataset");
+  const lbView: LeaderboardView = LB_VIEWS.some(([v]) => v === lbParam) ? (lbParam as LeaderboardView) : "dataset";
+  const [datasetsParam, setDatasetsParam] = useQueryState("datasets", "");
+  const [spreadParam, setSpread] = useQueryState("spread", "sd");
+  const spread: SpreadKind = spreadParam === "ci" ? "ci" : "sd";
 
   const reload = useCallback(
     async (force = false) => {
@@ -149,9 +174,23 @@ export function App() {
   const rows = useMemo(() => (data?.rows ?? []).filter((r) => sources.has(r.source)), [data, sources]);
   const datasets = useMemo(() => datasetsOf(rows), [rows]);
   const activeDataset = datasets.includes(dataset) ? dataset : (datasets.find((d) => d === "MIMIC-IV") ?? datasets[0] ?? "");
-  const datasetRows = useMemo(() => rows.filter((r) => r.dataset === activeDataset), [rows, activeDataset]);
+  // Demo datasets are never ranked against full ones, so the cross-dataset views leave them out.
+  const fullDatasets = useMemo(() => datasets.filter((d) => !normalize.isDemoDataset(d)), [datasets]);
+  const chosenDatasets = useMemo(() => decodeDatasets(datasetsParam, fullDatasets), [datasetsParam, fullDatasets]);
+  const multi = lbView !== "dataset";
+  const datasetRows = useMemo(() => {
+    const keep = multi ? new Set(chosenDatasets) : new Set([activeDataset]);
+    return rows.filter((r) => keep.has(r.dataset));
+  }, [rows, multi, chosenDatasets, activeDataset]);
   const catalog = useMemo(() => metricCatalog(datasetRows), [datasetRows]);
-  const matrix = useMemo(() => buildMatrix(datasetRows, weighting, metric), [datasetRows, weighting, metric]);
+  const matrix = useMemo(
+    () => buildMatrix(datasetRows, weighting, metric, lbView === "pooled" ? DATASET_ROWS : TASK_ROWS),
+    [datasetRows, weighting, metric, lbView],
+  );
+  const toggleDataset = (d: string) =>
+    setDatasetsParam(
+      encodeDatasets(chosenDatasets.includes(d) ? chosenDatasets.filter((x) => x !== d) : [...chosenDatasets, d], fullDatasets),
+    );
   // One color per model across every page: registered models plus any model seen in any source
   // (an Ask-MEDS model with only pending or local results still gets its own color).
   const { dark } = useStyle(); // model colors are stepped for the background
@@ -183,14 +222,14 @@ export function App() {
         matrix,
         curated: CURATED.curated,
         contentProblems,
-        view: { page, dataset: activeDataset, weighting, metric, sources: [...sources] },
+        view: { page, dataset: activeDataset, leaderboard: lbView, datasets: chosenDatasets, weighting, metric, sources: [...sources] },
         reload,
         normalize,
         leaderboard,
         build: __BUILD_INFO__,
       },
     });
-  }, [cfg, data, matrix, contentProblems, page, activeDataset, weighting, metric, sources, reload]);
+  }, [cfg, data, matrix, contentProblems, page, activeDataset, lbView, chosenDatasets, weighting, metric, sources, reload]);
 
   const toggleSource = (s: SourceKind) => {
     const next = new Set(sources);
@@ -282,11 +321,70 @@ export function App() {
             <div className="alert alert--warning margin-bottom--md" role="note">
               <strong>Work in progress.</strong> MEDS-DEV results, while in principle reproducible, are not yet finalized.
             </div>
+            <ul className="pills lb-views" role="radiogroup" aria-label="Leaderboard view">
+              {LB_VIEWS.map(([v, label, help]) => (
+                <li
+                  key={v}
+                  role="radio"
+                  aria-checked={v === lbView}
+                  tabIndex={0}
+                  title={help}
+                  className={`pills__item${v === lbView ? " pills__item--active" : ""}`}
+                  onClick={() => setLbView(v)}
+                  onKeyDown={(e) => e.key === "Enter" && setLbView(v)}
+                >
+                  {label}
+                </li>
+              ))}
+            </ul>
+
             <p>
-              {datasetRows.length} results from {modelsShown} models on {tasksShown} tasks in <strong>{activeDataset || "…"}</strong>.
-              Pending and local results get their own rows and are marked.
+              {datasetRows.length} results from {modelsShown} models on {tasksShown} tasks in{" "}
+              {multi ? (
+                <strong>
+                  {chosenDatasets.length} of {fullDatasets.length} datasets
+                </strong>
+              ) : (
+                <strong>{activeDataset || "…"}</strong>
+              )}
+              .{" "}
+              {lbView === "across" &&
+                "Each cell is a model's mean on a task over the chosen datasets with a result for it (newest result per dataset), with the spread across those datasets. "}
+              {lbView === "pooled" &&
+                "Each cell is a model's mean over a dataset's tasks (newest result per task), with the spread across those tasks; models covering different tasks are not strictly comparable, so check n. "}
+              Pending and local results get their own columns and are marked.
             </p>
 
+            {multi ? (
+              <div className="lb-datasets" role="group" aria-label="Datasets to include">
+                <ul className="pills">
+                  {fullDatasets.map((d) => {
+                    const on = chosenDatasets.includes(d);
+                    return (
+                      <li
+                        key={d}
+                        role="checkbox"
+                        aria-checked={on}
+                        tabIndex={0}
+                        className={`pills__item${on ? " pills__item--active" : ""}`}
+                        onClick={() => toggleDataset(d)}
+                        onKeyDown={(e) => e.key === "Enter" && toggleDataset(d)}
+                      >
+                        {d}
+                        {data?.registry.loaded && !data.registry.datasets.has(d) && <span className="badge badge--unregistered">unregistered</span>}
+                      </li>
+                    );
+                  })}
+                </ul>
+                <button className="button button--sm button--secondary" onClick={() => setDatasetsParam("")} disabled={chosenDatasets.length === fullDatasets.length}>
+                  All
+                </button>
+                <button className="button button--sm button--secondary" onClick={() => setDatasetsParam("-")} disabled={chosenDatasets.length === 0}>
+                  None
+                </button>
+                {datasets.length > fullDatasets.length && <span className="muted lb-datasets__note">Demo datasets are left out of these views.</span>}
+              </div>
+            ) : (
             <ul className="tabs dataset-tabs" role="tablist" aria-label="Dataset">
               {datasets.map((d) => (
                 <li
@@ -304,6 +402,7 @@ export function App() {
                 </li>
               ))}
             </ul>
+            )}
 
             <div className="filters">
               <label className="field">
@@ -314,6 +413,13 @@ export function App() {
                       {m} {leaderboard.higherIsBetter(m) ? "↑" : "↓"}
                     </option>
                   ))}
+                </select>
+              </label>
+              <label className="field" title="How a mean of several results shows their spread">
+                <span className="field__label">Spread</span>
+                <select value={spread} onChange={(e) => setSpread(e.target.value)}>
+                  <option value="sd">± standard deviation</option>
+                  <option value="ci">95% confidence interval</option>
                 </select>
               </label>
               <label className="field">
@@ -359,11 +465,24 @@ export function App() {
             {!data ? (
               <p className="muted">Loading…</p>
             ) : datasetRows.length === 0 ? (
-              <div className="alert alert--info">No results for the selected sources. The navbar status dot and the debug panel (d) say what loaded.</div>
+              <div className="alert alert--info">
+                {multi && chosenDatasets.length === 0
+                  ? "Choose at least one dataset."
+                  : "No results for the selected sources. The navbar status dot and the debug panel (d) say what loaded."}
+              </div>
             ) : (
               <>
-                <Leaderboard matrix={matrix} metric={metric} weighting={weighting} colors={colors} onSelect={setSelected} />
-                <ResultsTable rows={datasetRows} weighting={weighting} metric={metric} colors={colors} onSelect={setSelected} />
+                <Leaderboard
+                  matrix={matrix}
+                  metric={metric}
+                  weighting={weighting}
+                  colors={colors}
+                  spread={spread}
+                  onSelect={setSelected}
+                  onOpenTask={openTask}
+                  onOpenDataset={openDataset}
+                />
+                <ResultsTable rows={datasetRows} weighting={weighting} metric={metric} colors={colors} showDataset={multi} onSelect={setSelected} />
               </>
             )}
           </main>

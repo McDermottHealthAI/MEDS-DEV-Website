@@ -1,6 +1,8 @@
 /**
- * Leaderboard aggregation: a model x task matrix for one dataset and one metric, with per-task ranks.
+ * Leaderboard aggregation: a model x task matrix for one metric, with per-row ranks; for one dataset,
+ * averaged over several datasets, or with each dataset's tasks pooled into one row.
  */
+import { summarize, type Spread } from "./spread";
 import type { ResultRow, SourceKind } from "./types";
 
 export const DEFAULT_WEIGHTING = "samples_equally_weighted";
@@ -35,15 +37,30 @@ export function entryKey(row: Pick<ResultRow, "model" | "source">): string {
   return row.source === "accepted" ? row.model : `${row.model} [${row.source}]`;
 }
 
-export interface Cell {
+/** One dataset's (or task's) contribution to a cell: its newest result there. */
+export interface Part {
+  /** The dataset (task rows) or the task (dataset rows) this value comes from. */
+  unit: string;
   value: number | null;
-  /** The result shown (the most recent one when there are several). */
   row: ResultRow;
-  /** All results for this model and task, newest first. */
+  /** All results for this model, row and unit, newest first. */
   all: ResultRow[];
-  /** 1 = best on this task; undefined when the value is null. */
+}
+
+export interface Cell {
+  /** The mean over the parts with a value; null when none has one. */
+  value: number | null;
+  /** The newest result in the cell; the one a click opens when the cell holds a single result. */
+  row: ResultRow;
+  /** All results for this model and row, newest first. */
+  all: ResultRow[];
+  /** The newest result per unit, sorted by unit. */
+  parts: Part[];
+  /** Mean, SD and CI over the parts' values; undefined when no part has a value. */
+  stats?: Spread;
+  /** 1 = best in this row; undefined when the value is null. */
   rank?: number;
-  /** Value scaled to [0, 1] within its task column (1 = best), for the heatmap color. */
+  /** Value scaled to [0, 1] within its row (1 = best), for the heatmap color. */
   scaled?: number;
 }
 
@@ -53,47 +70,82 @@ export interface Entry {
   source: SourceKind;
   askMeds: boolean;
   unregistered: boolean;
+  /** Keyed by row (a task, or a dataset). */
   cells: Map<string, Cell>;
   meanRank?: number;
+  /** Mean of the entry's cell values over the rows it has a value for (`summary.mean`). */
   meanValue?: number;
+  /** Mean, SD and CI of the entry's cell values over its rows. */
+  summary?: Spread;
+  /** How many rows the entry has a value for. */
   tasksCovered: number;
 }
 
+/** What a leaderboard row is: a task, or a dataset. */
+export type RowKind = "task" | "dataset";
+
+export interface MatrixLayout {
+  /** One row per task, or per dataset. */
+  rows: RowKind;
+  /** What a cell averages over: the other one. */
+  over: RowKind;
+}
+
+/** One row per task, averaged over datasets (a single dataset gives one value per cell). */
+export const TASK_ROWS: MatrixLayout = { rows: "task", over: "dataset" };
+/** One row per dataset, averaged over its tasks. */
+export const DATASET_ROWS: MatrixLayout = { rows: "dataset", over: "task" };
+
 export interface Matrix {
-  tasks: string[];
+  rowKind: RowKind;
+  /** Row keys (task or dataset names), sorted. */
+  rowKeys: string[];
   entries: Entry[];
 }
 
 const newest = (a: ResultRow, b: ResultRow) => Date.parse(b.timestamp) - Date.parse(a.timestamp);
+const keyOf = (r: ResultRow, kind: RowKind) => (kind === "task" ? r.task : r.dataset);
 
 /**
- * Builds the matrix for `rows` (already filtered to one dataset). Ties share a rank (competition
- * ranking: 1, 1, 3). Entries are sorted by mean rank (missing = last place on that task), then by
- * how many tasks they cover.
+ * Builds the matrix for `rows`. By default one row per task, with each cell averaging the model's
+ * newest result per dataset (so for one dataset's rows, the newest result). With
+ * `{ rows: "dataset", over: "task" }`, one row per dataset, averaging its tasks.
+ *
+ * Ranks are per row; ties share a rank (competition ranking: 1, 1, 3). Entries are sorted by mean
+ * rank (missing = last place in that row), then by how many rows they cover.
  */
-export function buildMatrix(rows: ResultRow[], weighting: string, metric: string): Matrix {
+export function buildMatrix(rows: ResultRow[], weighting: string, metric: string, layout: MatrixLayout = TASK_ROWS): Matrix {
   const hib = higherIsBetter(metric);
-  const groups = new Map<string, Map<string, ResultRow[]>>();
+  const groups = new Map<string, Map<string, Map<string, ResultRow[]>>>();
   for (const r of rows) {
     const k = entryKey(r);
-    const byTask = groups.get(k) ?? new Map<string, ResultRow[]>();
-    byTask.set(r.task, [...(byTask.get(r.task) ?? []), r]);
-    groups.set(k, byTask);
+    const byRow = groups.get(k) ?? new Map<string, Map<string, ResultRow[]>>();
+    const rk = keyOf(r, layout.rows);
+    const byUnit = byRow.get(rk) ?? new Map<string, ResultRow[]>();
+    const u = keyOf(r, layout.over);
+    byUnit.set(u, [...(byUnit.get(u) ?? []), r]);
+    byRow.set(rk, byUnit);
+    groups.set(k, byRow);
   }
 
-  const entries: Entry[] = [...groups].map(([key, byTask]) => {
-    const any = [...byTask.values()][0][0];
+  const entries: Entry[] = [...groups].map(([key, byRow]) => {
+    const allRows = [...byRow.values()].flatMap((byUnit) => [...byUnit.values()].flat());
     const cells = new Map<string, Cell>();
-    for (const [task, rs] of byTask) {
-      const all = [...rs].sort(newest);
-      const v = metricValue(all[0], weighting, metric);
-      cells.set(task, { value: v ?? null, row: all[0], all });
+    for (const [rk, byUnit] of byRow) {
+      const parts: Part[] = [...byUnit]
+        .sort(([a], [b]) => a.localeCompare(b))
+        .map(([unit, rs]) => {
+          const all = [...rs].sort(newest);
+          return { unit, value: metricValue(all[0], weighting, metric) ?? null, row: all[0], all };
+        });
+      const all = parts.flatMap((p) => p.all).sort(newest);
+      const stats = summarize(parts.flatMap((p) => (p.value === null ? [] : [p.value])));
+      cells.set(rk, { value: stats?.mean ?? null, row: all[0], all, parts, stats });
     }
-    const allRows = [...byTask.values()].flat();
     return {
       key,
-      model: any.model,
-      source: any.source,
+      model: allRows[0].model,
+      source: allRows[0].source,
       askMeds: allRows.some((r) => r.askMeds),
       unregistered: allRows.some((r) => r.unregistered.includes("model")),
       cells,
@@ -101,10 +153,13 @@ export function buildMatrix(rows: ResultRow[], weighting: string, metric: string
     };
   });
 
-  const tasks = [...new Set(rows.map((r) => r.task))].sort();
-  for (const task of tasks) {
+  // Tasks in code-unit order (as before: categories stay together); datasets alphabetically, ignoring case.
+  const rowKeys = [...new Set(rows.map((r) => keyOf(r, layout.rows)))].sort(
+    layout.rows === "dataset" ? (a, b) => a.localeCompare(b) : undefined,
+  );
+  for (const rk of rowKeys) {
     const cells = entries.flatMap((e) => {
-      const c = e.cells.get(task);
+      const c = e.cells.get(rk);
       return c && c.value !== null ? [c] : [];
     });
     const values = cells.map((c) => c.value as number);
@@ -118,27 +173,31 @@ export function buildMatrix(rows: ResultRow[], weighting: string, metric: string
     }
   }
 
-  // Mean rank over every task that has at least one value. A model without a (non-NaN) value on a
-  // task counts as last there: one below the number of models that have a value. Otherwise a model
+  // Mean rank over every row that has at least one value. A model without a (non-NaN) value in a
+  // row counts as last there: one below the number of models that have a value. Otherwise a model
   // with a single good result would top a model that was evaluated everywhere.
-  const scoredPerTask = new Map(
-    tasks.map((t) => [t, entries.filter((e) => e.cells.get(t)?.rank !== undefined).length] as const),
+  const scoredPerRow = new Map(
+    rowKeys.map((t) => [t, entries.filter((e) => e.cells.get(t)?.rank !== undefined).length] as const),
   );
-  const rankedTasks = tasks.filter((t) => (scoredPerTask.get(t) ?? 0) > 0);
+  const rankedRows = rowKeys.filter((t) => (scoredPerRow.get(t) ?? 0) > 0);
   for (const e of entries) {
-    const scored = [...e.cells.values()].filter((c) => c.rank !== undefined);
+    const scored = rowKeys.flatMap((t) => {
+      const c = e.cells.get(t);
+      return c?.rank !== undefined ? [c] : [];
+    });
     e.tasksCovered = scored.length;
     if (scored.length) {
-      const ranks = rankedTasks.map((t) => e.cells.get(t)?.rank ?? (scoredPerTask.get(t) as number) + 1);
+      const ranks = rankedRows.map((t) => e.cells.get(t)?.rank ?? (scoredPerRow.get(t) as number) + 1);
       e.meanRank = ranks.reduce((s, r) => s + r, 0) / ranks.length;
-      e.meanValue = scored.reduce((s, c) => s + (c.value as number), 0) / scored.length;
+      e.summary = summarize(scored.map((c) => c.value as number));
+      e.meanValue = e.summary?.mean;
     }
   }
   entries.sort(
     (a, b) =>
       (a.meanRank ?? Infinity) - (b.meanRank ?? Infinity) || b.tasksCovered - a.tasksCovered || a.key.localeCompare(b.key),
   );
-  return { tasks, entries };
+  return { rowKind: layout.rows, rowKeys, entries };
 }
 
 /** Datasets with results, full datasets first, then demos; each group alphabetical. */
@@ -146,4 +205,21 @@ export function datasetsOf(rows: ResultRow[]): string[] {
   const ds = [...new Set(rows.map((r) => r.dataset))];
   const demo = (d: string) => (/-demo$/i.test(d) ? 1 : 0);
   return ds.sort((a, b) => demo(a) - demo(b) || a.localeCompare(b));
+}
+
+/**
+ * The datasets chosen for a cross-dataset view, from the `datasets` URL parameter: absent means all
+ * of `available`, `-` none, otherwise a comma-separated list (names not in `available` are dropped).
+ */
+export function decodeDatasets(param: string, available: string[]): string[] {
+  if (param === "") return available;
+  const picked = new Set(param.split(","));
+  return available.filter((d) => picked.has(d));
+}
+
+/** The inverse of `decodeDatasets`, in `available`'s order. */
+export function encodeDatasets(chosen: string[], available: string[]): string {
+  const picked = new Set(chosen);
+  const list = available.filter((d) => picked.has(d));
+  return list.length === available.length ? "" : list.length === 0 ? "-" : list.join(",");
 }
