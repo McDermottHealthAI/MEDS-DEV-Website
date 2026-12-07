@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { resolveConfig } from "./config";
 import { fixtureFetcher } from "./fixtures";
-import { buildMatrix, datasetsOf, entryKey, higherIsBetter } from "./leaderboard";
+import { buildMatrix, datasetsOf, decodeDatasets, encodeDatasets, entryKey, higherIsBetter } from "./leaderboard";
 import { extractJsonBlock, isAskMeds, parseLenientJson, toRow } from "./normalize";
 import { loadAll, rowsFromAllResults, rowsFromIssues, rowsFromLocalFiles, withApiCache, withTimeout } from "./sources";
 import type { ResultRow } from "./types";
@@ -143,7 +143,7 @@ describe("buildMatrix", () => {
       "w",
       "roc_auc_score",
     );
-    expect(m.tasks).toEqual(["t1", "t2"]);
+    expect(m.rowKeys).toEqual(["t1", "t2"]);
     const ranks = Object.fromEntries(m.entries.map((e) => [e.key, [...e.cells.values()].map((c) => c.rank)]));
     expect(ranks).toEqual({ a: [1, 2], b: [1], c: [3, 1] });
     // a: (1 + 2) / 2; c: (3 + 1) / 2; b: (1 + 3, missing on t2) / 2. c and b tie; c covers more tasks.
@@ -159,6 +159,83 @@ describe("buildMatrix", () => {
     const m = buildMatrix([row("a", "t", 0.1), row("b", "t", 0.2)], "w", "calibration_error");
     expect(m.entries[0].key).toBe("a");
     expect(m.entries[0].cells.get("t")?.scaled).toBe(1);
+  });
+
+  const rowIn = (dataset: string, model: string, task: string, auc: number | null, timestamp = "2025-10-17T17:49:30+00:00") =>
+    toRow(blob({ dataset, model, task, timestamp, result: { w: { roc_auc_score: auc } } }), {
+      ...ctx,
+      source: "accepted",
+      id: `accepted:${dataset}:${model}:${task}:${timestamp}`,
+    });
+
+  it("averages each task over datasets, with SD and CI from two datasets on", () => {
+    const m = buildMatrix(
+      [
+        rowIn("A", "a", "t1", 0.7),
+        rowIn("B", "a", "t1", 0.9),
+        rowIn("A", "b", "t1", 0.75),
+        rowIn("B", "b", "t2", 0.6),
+        rowIn("C", "b", "t2", null),
+      ],
+      "w",
+      "roc_auc_score",
+      { rows: "task", over: "dataset" },
+    );
+    expect(m.rowKind).toBe("task");
+    expect(m.rowKeys).toEqual(["t1", "t2"]);
+    const a = m.entries.find((e) => e.key === "a")?.cells.get("t1");
+    expect(a?.value).toBeCloseTo(0.8, 12);
+    expect(a?.stats?.n).toBe(2);
+    expect(a?.stats?.sd).toBeCloseTo(Math.SQRT2 * 0.1, 12);
+    expect(a?.parts.map((p) => [p.unit, p.value])).toEqual([
+      ["A", 0.7],
+      ["B", 0.9],
+    ]);
+    expect(a?.rank).toBe(1);
+    // A null value (C) is listed but not averaged.
+    const b2 = m.entries.find((e) => e.key === "b")?.cells.get("t2");
+    expect(b2?.value).toBe(0.6);
+    expect(b2?.stats).toEqual({ n: 1, mean: 0.6 });
+    expect(b2?.parts.map((p) => p.unit)).toEqual(["B", "C"]);
+  });
+
+  it("uses the newest result per dataset before averaging", () => {
+    const m = buildMatrix(
+      [rowIn("A", "a", "t", 0.5, "2025-01-01T00:00:00Z"), rowIn("A", "a", "t", 0.7, "2025-06-01T00:00:00Z"), rowIn("B", "a", "t", 0.9)],
+      "w",
+      "roc_auc_score",
+      { rows: "task", over: "dataset" },
+    );
+    const c = m.entries[0].cells.get("t");
+    expect(c?.value).toBeCloseTo(0.8, 12);
+    expect(c?.parts.find((p) => p.unit === "A")?.all).toHaveLength(2);
+  });
+
+  it("pools all tasks of each dataset into one row per dataset", () => {
+    const m = buildMatrix(
+      [rowIn("A", "a", "t1", 0.6), rowIn("A", "a", "t2", 0.8), rowIn("B", "a", "t1", 0.9), rowIn("A", "b", "t1", 0.65), rowIn("aa", "b", "t1", 0.5)],
+      "w",
+      "roc_auc_score",
+      { rows: "dataset", over: "task" },
+    );
+    expect(m.rowKind).toBe("dataset");
+    // Alphabetical regardless of case, like the dataset chips.
+    expect(m.rowKeys).toEqual(["A", "aa", "B"]);
+    const a = m.entries.find((e) => e.key === "a");
+    expect(a?.cells.get("A")?.value).toBeCloseTo(0.7, 12);
+    expect(a?.cells.get("A")?.stats?.n).toBe(2);
+    expect(a?.cells.get("B")?.value).toBe(0.9);
+    // The entry's summary is over its rows (datasets): mean of 0.7 and 0.9.
+    expect(a?.summary?.mean).toBeCloseTo(0.8, 12);
+    expect(a?.summary?.n).toBe(2);
+    expect(a?.tasksCovered).toBe(2);
+  });
+
+  it("summarizes an entry over its tasks in the one-dataset view", () => {
+    const m = buildMatrix([row("a", "t1", 0.7), row("a", "t2", 0.9)], "w", "roc_auc_score");
+    expect(m.entries[0].summary?.mean).toBeCloseTo(0.8, 12);
+    expect(m.entries[0].summary?.sd).toBeCloseTo(Math.SQRT2 * 0.1, 12);
+    expect(m.entries[0].meanValue).toBeCloseTo(0.8, 12);
   });
 
   it("keeps pending and local results on their own rows and leaves null values unranked", () => {
@@ -270,5 +347,19 @@ describe("timeouts and progress", () => {
   it("withTimeout passes a settled promise through", async () => {
     await expect(withTimeout(Promise.resolve(1), 50)).resolves.toBe(1);
     await expect(withTimeout(Promise.reject(new Error("x")), 50)).rejects.toThrow("x");
+  });
+});
+
+describe("dataset selection in the URL", () => {
+  const full = ["A", "B", "C"];
+  it("reads an absent parameter as every dataset, '-' as none, and drops unknown names", () => {
+    expect(decodeDatasets("", full)).toEqual(full);
+    expect(decodeDatasets("-", full)).toEqual([]);
+    expect(decodeDatasets("C,X,A", full)).toEqual(["A", "C"]);
+  });
+  it("writes every dataset as absent and none as '-', in the datasets' order", () => {
+    expect(encodeDatasets(["B", "A", "C"], full)).toBe("");
+    expect(encodeDatasets([], full)).toBe("-");
+    expect(encodeDatasets(["C", "A"], full)).toBe("A,C");
   });
 });

@@ -1,6 +1,7 @@
-import { Fragment, useState } from "react";
+import { Fragment, useState, type MouseEvent } from "react";
 import { higherIsBetter, type Cell, type Entry, type Matrix } from "../data/leaderboard";
 import { categoryLabel } from "../data/overview";
+import type { Spread } from "../data/spread";
 import { taskLabel } from "../data/tasks";
 import type { ResultRow } from "../data/types";
 import { AskMedsBadge, SourceBadge, fmt } from "./Badges";
@@ -10,37 +11,95 @@ import { ModelPill } from "./ModelPill";
 const STEPS = 9;
 const step = (scaled: number) => Math.min(STEPS - 1, Math.round(scaled * (STEPS - 1)));
 
+/** How a cell that averages several values shows their spread. */
+export type SpreadKind = "sd" | "ci";
+
+/** Parts listed in a cell's tooltip before "and N more". */
+const TOOLTIP_PARTS = 12;
 
 interface Hover {
   x: number;
   y: number;
   entry: Entry;
-  task: string;
+  rowKey: string;
   cell: Cell;
 }
 
+/** The spread of averaged values, as text: `±0.031` (SD) or `0.781–0.843` (95% CI); empty for one value. */
+export function spreadText(s: Spread | undefined, kind: SpreadKind): string {
+  if (s?.sd === undefined || !s.ci) return "";
+  return kind === "sd" ? `±${fmt(s.sd)}` : `${fmt(s.ci[0])}–${fmt(s.ci[1])}`;
+}
+
+function SpreadLine({ stats, kind, unit }: { stats?: Spread; kind: SpreadKind; unit: string }) {
+  if (!stats || stats.n < 2) return null;
+  return (
+    <span className="cell__spread" title={`${kind === "sd" ? "Standard deviation" : "95% confidence interval of the mean"} over ${stats.n} ${unit}`}>
+      {spreadText(stats, kind)} <span className="cell__n">n={stats.n}</span>
+    </span>
+  );
+}
+
+/** A link to one of this site's pages that opens in place (and still works as a link: new tab, copy). */
+function PageLink({ href, title, onOpen, children }: { href: string; title?: string; onOpen: () => void; children: React.ReactNode }) {
+  return (
+    <a
+      className="entity-link"
+      href={href}
+      title={title}
+      onClick={(e: MouseEvent) => {
+        if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
+        e.preventDefault();
+        onOpen();
+      }}
+    >
+      {children}
+    </a>
+  );
+}
+
+const pageHref = (params: Record<string, string>) => `?${new URLSearchParams(params).toString()}`;
+
 /**
- * Task x model heatmap for one dataset and metric, laid out like the MEDS website's benchmark table:
- * tasks as rows (grouped by category), models as columns, ranked left to right by mean rank. Color =
- * position within the task's row (darker = better on that task), since metric ranges differ a lot
- * between tasks; the value is always printed, so color is never the only carrier.
+ * Model x row heatmap for one metric, laid out like the MEDS website's benchmark table: rows (tasks
+ * grouped by category, or datasets), models as columns, ranked left to right by mean rank. A cell is
+ * one result, or the mean of several (a task over several datasets, or a dataset's tasks), with the
+ * spread under it. Color = position within the row (darker = better in that row), since metric
+ * ranges differ a lot between tasks; the value is always printed, so color is never the only carrier.
  */
 export function Leaderboard({
   matrix,
   metric,
   weighting,
   colors,
+  spread,
   onSelect,
+  onOpenTask,
+  onOpenDataset,
 }: {
   matrix: Matrix;
   metric: string;
   weighting: string;
   colors: Map<string, string>;
+  spread: SpreadKind;
   onSelect: (row: ResultRow) => void;
+  onOpenTask: (task: string) => void;
+  onOpenDataset: (dataset: string) => void;
 }) {
   const [hover, setHover] = useState<Hover | null>(null);
-  const categories = [...new Set(matrix.tasks.map((t) => t.split("/")[0]))];
+  const byTask = matrix.rowKind === "task";
+  /** What a cell averages over, and what the footer's mean is over. */
+  const over = byTask ? "datasets" : "tasks";
+  const rowNoun = byTask ? "tasks" : "datasets";
+  const groups: [string, string[]][] = byTask
+    ? [...new Set(matrix.rowKeys.map((t) => t.split("/")[0]))].map((cat) => [
+        categoryLabel(cat),
+        matrix.rowKeys.filter((t) => t.split("/")[0] === cat),
+      ])
+    : [["Datasets, each averaged over its tasks", matrix.rowKeys]];
   const entries = matrix.entries;
+
+  const show = (x: number, y: number, entry: Entry, rowKey: string, cell: Cell) => setHover({ x, y, entry, rowKey, cell });
 
   return (
     <section className="card">
@@ -53,14 +112,14 @@ export function Leaderboard({
           {Array.from({ length: STEPS }, (_, i) => (
             <span key={i} className="legend-swatch" style={{ background: `var(--seq-${i})` }} />
           ))}
-          <span>better, within each task</span>
+          <span>better, within each {byTask ? "task" : "dataset"}</span>
         </div>
       </div>
       <div className="table-scroll">
         <table className="heatmap">
           <thead>
             <tr>
-              <th className="sticky task-head">Task</th>
+              <th className="sticky task-head">{byTask ? "Task" : "Dataset"}</th>
               {entries.map((e, i) => (
                 <th key={e.key} className="model-head">
                   <div className="model-head__rank">#{e.meanRank === undefined ? "–" : i + 1}</div>
@@ -79,47 +138,65 @@ export function Leaderboard({
             </tr>
           </thead>
           <tbody>
-            {categories.map((cat) => (
-              <Fragment key={cat}>
+            {groups.map(([label, keys]) => (
+              <Fragment key={label}>
                 <tr className="group-row">
-                  <th colSpan={entries.length + 1}>{categoryLabel(cat)}</th>
+                  <th colSpan={entries.length + 1}>{label}</th>
                 </tr>
-                {matrix.tasks
-                  .filter((t) => t.split("/")[0] === cat)
-                  .map((t) => (
-                    <tr key={t}>
-                      <th className="sticky task-name" scope="row" title={t}>
-                        {taskLabel(t)}
-                      </th>
-                      {entries.map((e) => {
-                        const c = e.cells.get(t);
-                        if (!c) return <td key={e.key} className="cell empty" aria-label="no result">–</td>;
-                        const s = c.scaled === undefined ? undefined : step(c.scaled);
-                        return (
-                          <td
-                            key={e.key}
-                            className={`cell${s === undefined ? " null" : ""}`}
-                            style={s === undefined ? undefined : { background: `var(--seq-${s})`, color: `var(--seq-ink-${s})` }}
-                            onMouseMove={(ev) => setHover({ x: ev.clientX, y: ev.clientY, entry: e, task: t, cell: c })}
-                            onMouseLeave={() => setHover(null)}
-                            onClick={() => onSelect(c.row)}
-                            tabIndex={0}
-                            onKeyDown={(ev) => ev.key === "Enter" && onSelect(c.row)}
-                          >
-                            {fmt(c.value)}
-                            {c.rank === 1 && <span aria-label="best on this task"> ★</span>}
-                            {c.all.length > 1 && <sup title={`${c.all.length} results; newest shown`}>×{c.all.length}</sup>}
-                          </td>
-                        );
-                      })}
-                    </tr>
-                  ))}
+                {keys.map((rk) => (
+                  <tr key={rk}>
+                    <th className="sticky task-name" scope="row">
+                      {byTask ? (
+                        <PageLink href={pageHref({ view: "task", task: rk })} title={`${rk}: open the task's page`} onOpen={() => onOpenTask(rk)}>
+                          {taskLabel(rk)}
+                        </PageLink>
+                      ) : (
+                        <PageLink href={pageHref({ view: "dataset", dataset: rk })} title={`Open ${rk}'s page`} onOpen={() => onOpenDataset(rk)}>
+                          {rk}
+                        </PageLink>
+                      )}
+                    </th>
+                    {entries.map((e) => {
+                      const c = e.cells.get(rk);
+                      if (!c) return <td key={e.key} className="cell empty" aria-label="no result">–</td>;
+                      const s = c.scaled === undefined ? undefined : step(c.scaled);
+                      // A cell with one result opens it; an average shows its parts in the tooltip.
+                      const single = c.parts.length === 1;
+                      const repeats = single && c.all.length > 1;
+                      return (
+                        <td
+                          key={e.key}
+                          className={`cell${s === undefined ? " null" : ""}${single ? "" : " cell--mean"}`}
+                          style={s === undefined ? undefined : { background: `var(--seq-${s})`, color: `var(--seq-ink-${s})` }}
+                          onMouseMove={(ev) => show(ev.clientX, ev.clientY, e, rk, c)}
+                          onMouseLeave={() => setHover(null)}
+                          onFocus={(ev) => {
+                            const r = ev.currentTarget.getBoundingClientRect();
+                            show(r.right, r.bottom, e, rk, c);
+                          }}
+                          onBlur={() => setHover(null)}
+                          onClick={single ? () => onSelect(c.row) : undefined}
+                          tabIndex={0}
+                          onKeyDown={(ev) => single && ev.key === "Enter" && onSelect(c.row)}
+                        >
+                          {fmt(c.value)}
+                          {c.rank === 1 && <span aria-label={`best in this ${byTask ? "task" : "dataset"}`}> ★</span>}
+                          {repeats && <sup title={`${c.all.length} results; newest shown`}>×{c.all.length}</sup>}
+                          <SpreadLine stats={c.stats} kind={spread} unit={over} />
+                        </td>
+                      );
+                    })}
+                  </tr>
+                ))}
               </Fragment>
             ))}
           </tbody>
           <tfoot>
             <tr>
-              <th className="sticky task-name" title="Mean of per-task ranks; a task without a value for this model counts as last place">
+              <th
+                className="sticky task-name"
+                title={`Mean of per-${byTask ? "task" : "dataset"} ranks; a ${byTask ? "task" : "dataset"} without a value for this model counts as last place`}
+              >
                 Mean rank
               </th>
               {entries.map((e) => (
@@ -129,34 +206,62 @@ export function Leaderboard({
               ))}
             </tr>
             <tr>
-              <th className="sticky task-name" title={`Mean ${metric} over the tasks this model has a value for`}>
-                Mean {metric}
+              <th className="sticky task-name" title={`Mean ${metric} over the ${rowNoun} this model has a value for, with its spread over them`}>
+                Mean {metric} over {rowNoun}
               </th>
               {entries.map((e) => (
                 <td key={e.key} className="summary">
-                  {fmt(e.meanValue)} <span className="muted">({e.tasksCovered}/{matrix.tasks.length})</span>
+                  {fmt(e.meanValue)} <span className="muted">({e.tasksCovered}/{matrix.rowKeys.length})</span>
+                  <SpreadLine stats={e.summary} kind={spread} unit={rowNoun} />
                 </td>
               ))}
             </tr>
           </tfoot>
         </table>
       </div>
-      {hover && (
-        <div className="tooltip" style={{ left: hover.x + 14, top: hover.y + 14 }} role="tooltip">
-          <div className="tt-title">
-            {hover.entry.model} on {hover.task}
-          </div>
-          <div>
-            {metric}: <strong>{fmt(hover.cell.value, 4)}</strong>
-            {hover.cell.rank !== undefined && `, rank ${hover.cell.rank}`}
-          </div>
-          <div className="muted">
-            {hover.cell.row.source}
-            {hover.cell.row.issue !== undefined && `, issue #${hover.cell.row.issue}`}, {hover.cell.row.version}
-          </div>
-          {hover.cell.all.length > 1 && <div className="muted">{hover.cell.all.length} results; newest shown</div>}
-                  </div>
-      )}
+      {hover && <CellTooltip hover={hover} metric={metric} byTask={byTask} over={over} />}
     </section>
+  );
+}
+
+function CellTooltip({ hover, metric, byTask, over }: { hover: Hover; metric: string; byTask: boolean; over: string }) {
+  const { cell, entry, rowKey } = hover;
+  const single = cell.parts.length === 1;
+  const stats = cell.stats;
+  const shown = cell.parts.slice(0, TOOLTIP_PARTS);
+  return (
+    <div className="tooltip" style={{ left: hover.x + 14, top: hover.y + 14 }} role="tooltip">
+      <div className="tt-title">
+        {entry.model} on {byTask ? rowKey : `${rowKey}, all tasks`}
+      </div>
+      <div>
+        {single ? metric : `Mean ${metric}`}: <strong>{fmt(cell.value, 4)}</strong>
+        {cell.rank !== undefined && `, rank ${cell.rank}`}
+      </div>
+      {stats && stats.n > 1 && stats.sd !== undefined && stats.ci && (
+        <div>
+          SD {fmt(stats.sd, 4)}, 95% CI {fmt(stats.ci[0], 4)}–{fmt(stats.ci[1], 4)} over {stats.n} {over}
+        </div>
+      )}
+      {single ? (
+        <>
+          <div className="muted">
+            {cell.row.source}
+            {cell.row.issue !== undefined && `, issue #${cell.row.issue}`}, {cell.row.version}
+          </div>
+          {cell.all.length > 1 && <div className="muted">{cell.all.length} results; newest shown</div>}
+        </>
+      ) : (
+        <ul className="tt-parts">
+          {shown.map((p) => (
+            <li key={p.unit}>
+              <span>{byTask ? p.unit : taskLabel(p.unit)}</span> <strong>{fmt(p.value)}</strong>
+              {p.all.length > 1 && <span className="muted"> (newest of {p.all.length})</span>}
+            </li>
+          ))}
+          {cell.parts.length > shown.length && <li className="muted">and {cell.parts.length - shown.length} more</li>}
+        </ul>
+      )}
+    </div>
   );
 }

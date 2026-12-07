@@ -215,6 +215,17 @@
 .heatmap .cell.empty, .heatmap .cell.null { background: var(--surface-alt); color: var(--muted); cursor: default; font-weight: 400; }
 .heatmap .cell.null { cursor: pointer; }
 .heatmap sup { font-size: var(--fs-xs); margin-left: 2px; }
+.heatmap .cell--mean { cursor: default; }
+.heatmap .cell__spread { display: block; font-size: var(--fs-xs); font-weight: 400; opacity: 0.85; }
+.heatmap .cell__n { opacity: 0.8; }
+.heatmap .task-name .entity-link { color: inherit; }
+.heatmap .task-name .entity-link:hover { color: var(--ifm-link-color); }
+.lb-views { margin-bottom: 0.75rem; }
+.lb-datasets { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin-bottom: 1rem; }
+.lb-datasets .pills { display: flex; flex-wrap: wrap; gap: 0.25rem; }
+.lb-datasets__note { font-size: var(--fs-sm); }
+.tt-parts { list-style: none; margin: 0.25rem 0 0; padding: 0; font-size: var(--fs-sm); }
+.tt-parts li { display: flex; justify-content: space-between; gap: 1rem; }
 .heatmap tfoot th, .heatmap tfoot td { background: var(--surface-alt); font-size: var(--fs-sm); }
 .heatmap .summary { text-align: center; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .results td, .results th { padding: 0.4rem 0.6rem; }
@@ -609,9 +620,9 @@ html[data-font="serif"] .ds-tile__value { font-family: var(--ifm-heading-font-fa
 .dataset-sizes .card-head h2 { font-size: var(--fs-lg); }
 .entity-link { text-decoration: none; color: var(--ifm-link-color); }
 .entity-link:hover { text-decoration: underline; }
-.ds-measures .pills__item, .style-panel__presets .pills__item { border: 0; background: none; font: inherit; font-size: var(--fs-sm); color: inherit; cursor: pointer; }
-.ds-measures .pills__item--active, .style-panel__presets .pills__item--active { background: var(--ifm-color-primary); color: var(--on-primary); }
-.ds-measures .pills__item:not(.pills__item--active):hover, .style-panel__presets .pills__item:not(.pills__item--active):hover { background: var(--ifm-color-emphasis-200); }
+.ds-measures .pills__item, .style-panel__presets .pills__item, .lb-views .pills__item { border: 0; background: none; font: inherit; font-size: var(--fs-sm); color: inherit; cursor: pointer; }
+.ds-measures .pills__item--active, .style-panel__presets .pills__item--active, .lb-views .pills__item--active { background: var(--ifm-color-primary); color: var(--on-primary); }
+.ds-measures .pills__item:not(.pills__item--active):hover, .style-panel__presets .pills__item:not(.pills__item--active):hover, .lb-views .pills__item:not(.pills__item--active):hover { background: var(--ifm-color-emphasis-200); }
 .task-subtitle .badge:first-child { margin-left: 0; }
 
 /* The Datasets page's comparison of all MEDS datasets, and the dataset pages' map, tail and health check
