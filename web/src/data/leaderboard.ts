@@ -385,16 +385,20 @@ export interface RankedModel {
   tasks: number;
   /** Mean, SD and CI of the model's values over its units (not comparable between models with different units). */
   stats?: Spread;
+  /** With a set of tasks chosen: the model's rank over all tasks (see `withBaseRanks`). */
+  baseRank?: number;
 }
 
 /**
  * The overall ranking: every model (pending and local results apart, see `entryKey`) over every
  * (dataset, task) pair it has a value for (its newest result there), ranked head to head (see
- * `headToHead`). Models without any value come last, unranked.
+ * `headToHead`). Models without any value come last, unranked. With `tasks`, only those tasks count, on
+ * every dataset that has them.
  */
-export function rankModels(rows: ResultRow[], weighting: string, metric: string): RankedModel[] {
+export function rankModels(rows: ResultRow[], weighting: string, metric: string, tasks?: ReadonlySet<string>): RankedModel[] {
   const byEntry = new Map<string, Map<string, ResultRow>>();
   for (const r of rows) {
+    if (tasks && !tasks.has(r.task)) continue;
     const k = entryKey(r);
     const units = byEntry.get(k) ?? new Map<string, ResultRow>();
     const u = `${r.dataset}\u0000${r.task}`;
@@ -482,4 +486,10 @@ export function encodeDatasets(chosen: string[], available: string[]): string {
   const picked = new Set(chosen);
   const list = available.filter((d) => picked.has(d));
   return list.length === available.length ? "" : list.length === 0 ? "-" : list.join(",");
+}
+
+/** `ranking` (over a set of tasks) with each model's rank over all tasks (`all`) as `baseRank`. */
+export function withBaseRanks(ranking: RankedModel[], all: RankedModel[]): RankedModel[] {
+  const base = new Map(all.map((m) => [m.key, m.rank]));
+  return ranking.map((m) => ({ ...m, baseRank: base.get(m.key) }));
 }

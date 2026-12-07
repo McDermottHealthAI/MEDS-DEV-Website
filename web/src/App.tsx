@@ -13,6 +13,7 @@ import { ModelPage } from "./components/ModelPage";
 import { ModelLinkContext } from "./components/ModelPill";
 import { DEFAULT_DECIMALS, Leaderboard, type ColorBy, type SpreadKind } from "./components/Leaderboard";
 import { ModelRanking } from "./components/ModelRanking";
+import { TaskPicker } from "./components/TaskPicker";
 import { PapersView } from "./components/PapersView";
 import { LiteratureProvider } from "./components/Literature";
 import { ResultDrawer } from "./components/ResultDrawer";
@@ -36,6 +37,7 @@ import {
   encodeDatasets,
   metricCatalog,
   rankModels,
+  withBaseRanks,
 } from "./data/leaderboard";
 import * as normalize from "./data/normalize";
 import { buildOverview, modelColors } from "./data/overview";
@@ -102,6 +104,8 @@ export function App() {
   const [decimalsParam, setDecimals] = useQueryState("decimals", String(DEFAULT_DECIMALS));
   const decimals = [1, 2, 3, 4].includes(Number(decimalsParam)) ? Number(decimalsParam) : DEFAULT_DECIMALS;
   const [datasetsParam, setDatasetsParam] = useQueryState("datasets", "");
+  // The overall ranking's tasks: absent = all of them; `-` = none.
+  const [lbTasksParam, setLbTasksParam] = useQueryState("lbtasks", "");
   const [spreadParam, setSpread] = useQueryState("spread", "sd");
   // Average only over the datasets (or tasks) every model in a row has, so a row compares like with like.
   const [matchParam, setMatch] = useQueryState("match", "0");
@@ -193,10 +197,19 @@ export function App() {
     return rows.filter((r) => keep.has(r.dataset));
   }, [rows, multi, chosenDatasets, activeDataset]);
   const catalog = useMemo(() => metricCatalog(datasetRows), [datasetRows]);
-  const ranking = useMemo(
-    () => (lbView === "overall" ? rankModels(datasetRows, weighting, metric) : []),
-    [datasetRows, weighting, metric, lbView],
-  );
+  const taskCounts = useMemo(() => {
+    const m = new Map<string, number>();
+    for (const r of datasetRows) m.set(r.task, (m.get(r.task) ?? 0) + 1);
+    return m;
+  }, [datasetRows]);
+  const taskOptions = useMemo(() => [...taskCounts.keys()].sort(), [taskCounts]);
+  const chosenTasks = useMemo(() => decodeDatasets(lbTasksParam, taskOptions), [lbTasksParam, taskOptions]);
+  const taskSubset = chosenTasks.length < taskOptions.length;
+  const ranking = useMemo(() => {
+    if (lbView !== "overall") return [];
+    const all = rankModels(datasetRows, weighting, metric);
+    return taskSubset ? withBaseRanks(rankModels(datasetRows, weighting, metric, new Set(chosenTasks)), all) : all;
+  }, [datasetRows, weighting, metric, lbView, taskSubset, chosenTasks]);
   const matrix = useMemo(
     () =>
       buildMatrix(datasetRows, weighting, metric, {
@@ -381,6 +394,15 @@ export function App() {
                 <strong>{activeDataset || "…"}</strong>
               )}
               .{" "}
+              {lbView === "overall" && taskSubset && (
+                <>
+                  Ranked on{" "}
+                  <strong>
+                    {chosenTasks.length} of {taskOptions.length} tasks
+                  </strong>{" "}
+                  only; the arrow beside a rank is its change from the ranking over all tasks.{" "}
+                </>
+              )}
               {lbView === "overall" &&
                 "Models are ranked head to head: each pair is compared on every (dataset, task) both have a result for, and the pair goes to whoever wins more of them. A model ranks by head-to-heads won minus lost, then by its mean share of shared pairs won. A high score on an easy dataset only counts against models evaluated there too. The mean is shown for reference; it does not rank, since models cover different pairs. "}
               {lbView === "across" &&
@@ -449,6 +471,14 @@ export function App() {
                 </li>
               ))}
             </ul>
+            )}
+            {lbView === "overall" && taskOptions.length > 0 && (
+              <TaskPicker
+                tasks={taskOptions}
+                counts={taskCounts}
+                chosen={chosenTasks}
+                onChange={(ts) => setLbTasksParam(ts.length === taskOptions.length ? "" : ts.length === 0 ? "-" : ts.join(","))}
+              />
             )}
 
             <div className="filters">

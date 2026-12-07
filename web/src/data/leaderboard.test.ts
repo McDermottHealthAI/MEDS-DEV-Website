@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildMatrix, headToHead, rankModels, unitBreakdown } from "./leaderboard";
+import { buildMatrix, headToHead, rankModels, unitBreakdown, withBaseRanks } from "./leaderboard";
 import { toRow } from "./normalize";
 
 const ctx = { id: "t:1", source: "accepted" as const, sourceRef: "test" };
@@ -154,5 +154,45 @@ describe("rankModels", () => {
     expect(other?.stats?.n).toBe(3);
     expect(r[3]).toMatchObject({ units: 0, best: false });
     expect(r[3].h2h).toBeUndefined();
+  });
+});
+
+describe("rankModels over a set of tasks", () => {
+  const rows = [
+    rowIn("E", "easy", "t1", 0.99),
+    rowIn("E", "steady", "t1", 0.995),
+    rowIn("H", "steady", "t1", 0.7),
+    rowIn("H", "steady", "t2", 0.6),
+    rowIn("H", "other", "t1", 0.65),
+    rowIn("H", "other", "t2", 0.62),
+    rowIn("F", "other", "t2", 0.7),
+    rowIn("F", "steady", "t2", 0.66),
+    // On t1, steady beats other on E, H and F, and easy beats other on E.
+    rowIn("E", "other", "t1", 0.9),
+    rowIn("F", "steady", "t1", 0.8),
+    rowIn("F", "other", "t1", 0.7),
+  ];
+  it("ranks only on the chosen tasks, across every dataset that has them", () => {
+    const r = rankModels(rows, "w", "roc_auc_score", new Set(["t2"]));
+    // On t2, other beats steady on H and F; easy has no t2 result.
+    expect(r.map((m) => [m.key, m.rank])).toEqual([
+      ["other", 1],
+      ["steady", 2],
+    ]);
+    expect(r[0]).toMatchObject({ units: 2, datasets: 2, tasks: 1, best: true });
+    expect(r[0].h2h?.winRate).toBe(1);
+  });
+  it("marks each model's rank over all tasks, so the change can be shown", () => {
+    const all = rankModels(rows, "w", "roc_auc_score");
+    const sub = withBaseRanks(rankModels(rows, "w", "roc_auc_score", new Set(["t2"])), all);
+    expect(all.map((m) => [m.key, m.rank])).toEqual([
+      ["steady", 1],
+      ["easy", 2],
+      ["other", 3],
+    ]);
+    expect(sub.map((m) => [m.key, m.rank, m.baseRank])).toEqual([
+      ["other", 1, 3],
+      ["steady", 2, 1],
+    ]);
   });
 });
