@@ -191,7 +191,9 @@ describe("buildMatrix", () => {
       ["A", 0.7],
       ["B", 0.9],
     ]);
-    expect(a?.rank).toBe(1);
+    // Ranked head to head, not by mean: on A, the dataset both have, b (0.75) beats a (0.7).
+    expect(a?.rank).toBe(2);
+    expect(m.entries.find((e) => e.key === "b")?.cells.get("t1")?.best).toBe(true);
     // A null value (C) is listed but not averaged.
     const b2 = m.entries.find((e) => e.key === "b")?.cells.get("t2");
     expect(b2?.value).toBe(0.6);
