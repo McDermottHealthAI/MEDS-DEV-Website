@@ -60,8 +60,16 @@ export interface Cell {
   stats?: Spread;
   /** With matched units: the row's models share no unit with a value, so the cell has none. */
   unmatched?: boolean;
-  /** 1 = best in this row; undefined when the value is null. */
+  /**
+   * 1 = best in this row; undefined when the value is null. A row whose cells average several units
+   * (or single units that differ) is ranked by head-to-head comparisons on shared units (`h2h`), not
+   * by the mean; a row of single results on the same unit, by value.
+   */
   rank?: number;
+  /** The row's best model (the star): rank 1, and in a head-to-head row at least one opponent. */
+  best?: boolean;
+  /** In a head-to-head row: the cell's record against the row's other models. */
+  h2h?: HeadToHead;
   /** Value scaled to [0, 1] within its row (1 = best), for the heatmap color by rank. */
   scaled?: number;
   /** Value scaled to [0, 1] over the whole table's `range` (1 = best), for the heatmap color by value. */
@@ -181,8 +189,27 @@ export function buildMatrix(rows: ResultRow[], weighting: string, metric: string
     for (const c of cells) {
       const v = c.value as number;
       c.rank = 1 + values.filter((o) => (hib ? o > v : o < v)).length;
+      c.best = c.rank === 1;
       const t = hi === lo ? 1 : (v - lo) / (hi - lo);
       c.scaled = hib ? t : 1 - t;
+    }
+    // A mean over several units is not comparable between models with different (or differently
+    // hard) units: rank such a row by head-to-head comparisons on the units each pair shares.
+    const units = cells.map(valuedUnits);
+    const oneUnit = units.every((u) => u.size === 1) && new Set(units.map((u) => [...u][0])).size === 1;
+    if (cells.length > 1 && !oneUnit) {
+      const keyed = entries.flatMap((e) => {
+        const c = e.cells.get(rk);
+        return c && c.value !== null ? [[e.key, c] as const] : [];
+      });
+      const h2h = headToHead(
+        new Map(keyed.map(([k, c]) => [k, new Map(c.parts.flatMap((p) => (p.value === null ? [] : [[p.unit, p.value] as const])))])),
+        hib,
+      );
+      for (const [k, c] of keyed) {
+        const h = h2h.get(k) as HeadToHead;
+        Object.assign(c, { h2h: h, rank: h.rank, best: h.rank === 1 && h.opponents > 0 });
+      }
     }
   }
 
@@ -224,14 +251,203 @@ export function buildMatrix(rows: ResultRow[], weighting: string, metric: string
   return { rowKind: layout.rows, rowKeys, entries, range };
 }
 
+/** The units a cell has a value for. */
+const valuedUnits = (c: Cell) => new Set(c.parts.flatMap((p) => (p.value === null ? [] : [p.unit])));
+
+/** A model's record against the others, over the units each pair has values for. */
+export interface HeadToHead {
+  /** Opponents beaten, lost to and drawn with: by the majority of the units the pair shares. */
+  wins: number;
+  losses: number;
+  ties: number;
+  /** Opponents sharing at least one unit. */
+  opponents: number;
+  /** Units won, lost and tied, summed over opponents. */
+  unitWins: number;
+  unitLosses: number;
+  unitTies: number;
+  /** Mean over opponents of the share of shared units won (a tied unit counts half); undefined without opponents. */
+  winRate?: number;
+  /** Copeland score: `wins - losses`. */
+  score: number;
+  /** 1 = best; by score, then win rate (equal ones share a rank). Models without opponents come last. */
+  rank: number;
+  /** Units won, lost and tied against each opponent sharing a unit. */
+  vs: Map<string, { won: number; lost: number; tied: number }>;
+}
+
+/**
+ * Head-to-head (Copeland) ranking of models from their values per unit (a dataset, a task, or a
+ * dataset and task): each pair is compared only on the units both have, and the pair goes to whoever
+ * wins more of them. A model ranks by pairs won minus pairs lost, ties broken by its mean per-unit win
+ * rate. So a high score on one easy unit cannot outrank models that were compared on more: it only
+ * counts against the models that have that unit too. Keys keep `values`' order.
+ */
+export function headToHead(values: Map<string, Map<string, number>>, hib: boolean): Map<string, HeadToHead> {
+  const keys = [...values.keys()];
+  const out = new Map<string, HeadToHead>(
+    keys.map((k) => [
+      k,
+      { wins: 0, losses: 0, ties: 0, opponents: 0, unitWins: 0, unitLosses: 0, unitTies: 0, score: 0, rank: 0, vs: new Map() },
+    ]),
+  );
+  const rates = new Map<string, number[]>(keys.map((k) => [k, []]));
+  for (let i = 0; i < keys.length; i++)
+    for (let j = i + 1; j < keys.length; j++) {
+      const [a, b] = [values.get(keys[i]) as Map<string, number>, values.get(keys[j]) as Map<string, number>];
+      let won = 0;
+      let lost = 0;
+      let tied = 0;
+      for (const [u, va] of a) {
+        const vb = b.get(u);
+        if (vb === undefined) continue;
+        if (va === vb) tied++;
+        else if (va > vb === hib) won++;
+        else lost++;
+      }
+      const n = won + lost + tied;
+      if (n === 0) continue;
+      const [x, y] = [out.get(keys[i]) as HeadToHead, out.get(keys[j]) as HeadToHead];
+      x.vs.set(keys[j], { won, lost, tied });
+      y.vs.set(keys[i], { won: lost, lost: won, tied });
+      x.opponents++;
+      y.opponents++;
+      x.unitWins += won;
+      x.unitLosses += lost;
+      x.unitTies += tied;
+      y.unitWins += lost;
+      y.unitLosses += won;
+      y.unitTies += tied;
+      if (won > lost) (x.wins++, y.losses++);
+      else if (lost > won) (y.wins++, x.losses++);
+      else (x.ties++, y.ties++);
+      rates.get(keys[i])?.push((won + tied / 2) / n);
+      rates.get(keys[j])?.push((lost + tied / 2) / n);
+    }
+  for (const [k, h] of out) {
+    h.score = h.wins - h.losses;
+    const r = rates.get(k) as number[];
+    if (r.length) h.winRate = r.reduce((s, v) => s + v, 0) / r.length;
+  }
+  const all = [...out.values()];
+  const compared = all.filter((h) => h.opponents > 0);
+  for (const h of all)
+    h.rank =
+      h.opponents === 0
+        ? compared.length + 1
+        : 1 + compared.filter((o) => o.score > h.score || (o.score === h.score && (o.winRate as number) > (h.winRate as number))).length;
+  return out;
+}
+
+/** One unit (dataset or task) of a row that averages several: each model's value there. */
+export interface UnitLine {
+  unit: string;
+  /** Keyed by entry key; only models with a result for this unit. */
+  parts: Map<string, Part>;
+  /** Entry keys with the best value on this unit (ties share it); empty when none has a value. */
+  best: Set<string>;
+}
+
+/** The units behind a row's cells, sorted, each with every model's value: the row's breakdown. */
+export function unitBreakdown(matrix: Matrix, rowKey: string, hib: boolean): UnitLine[] {
+  const lines = new Map<string, UnitLine>();
+  for (const e of matrix.entries)
+    for (const p of e.cells.get(rowKey)?.parts ?? []) {
+      const line = lines.get(p.unit) ?? { unit: p.unit, parts: new Map(), best: new Set() };
+      line.parts.set(e.key, p);
+      lines.set(p.unit, line);
+    }
+  for (const line of lines.values()) {
+    const vs = [...line.parts.values()].flatMap((p) => (p.value === null ? [] : [p.value]));
+    if (!vs.length) continue;
+    const top = hib ? Math.max(...vs) : Math.min(...vs);
+    for (const [k, p] of line.parts) if (p.value === top) line.best.add(k);
+  }
+  return [...lines.values()].sort((a, b) => a.unit.localeCompare(b.unit));
+}
+
+/** A model's place in the overall ranking (`rankModels`). */
+export interface RankedModel {
+  key: string;
+  model: string;
+  source: SourceKind;
+  askMeds: boolean;
+  unregistered: boolean;
+  /** 1 = best; undefined without any value. */
+  rank?: number;
+  /** Rank 1 with at least one opponent (or the only model). */
+  best: boolean;
+  /** Undefined without any value. */
+  h2h?: HeadToHead;
+  /** (dataset, task) pairs with a value, and the datasets and tasks among them. */
+  units: number;
+  datasets: number;
+  tasks: number;
+  /** Mean, SD and CI of the model's values over its units (not comparable between models with different units). */
+  stats?: Spread;
+}
+
+/**
+ * The overall ranking: every model (pending and local results apart, see `entryKey`) over every
+ * (dataset, task) pair it has a value for (its newest result there), ranked head to head (see
+ * `headToHead`). Models without any value come last, unranked.
+ */
+export function rankModels(rows: ResultRow[], weighting: string, metric: string): RankedModel[] {
+  const byEntry = new Map<string, Map<string, ResultRow>>();
+  for (const r of rows) {
+    const k = entryKey(r);
+    const units = byEntry.get(k) ?? new Map<string, ResultRow>();
+    const u = `${r.dataset}\u0000${r.task}`;
+    const prev = units.get(u);
+    if (!prev || newest(prev, r) > 0) units.set(u, r);
+    byEntry.set(k, units);
+  }
+  const values = new Map<string, Map<string, number>>();
+  for (const [k, units] of byEntry) {
+    const vs = new Map<string, number>();
+    for (const [u, r] of units) {
+      const v = metricValue(r, weighting, metric);
+      if (typeof v === "number") vs.set(u, v);
+    }
+    if (vs.size) values.set(k, vs);
+  }
+  const h2h = headToHead(values, higherIsBetter(metric));
+  const ranked = [...byEntry].map(([key, units]): RankedModel => {
+    const all = [...units.values()];
+    const vs = values.get(key);
+    const h = h2h.get(key);
+    const valued = all.filter((r) => typeof metricValue(r, weighting, metric) === "number");
+    return {
+      key,
+      model: all[0].model,
+      source: all[0].source,
+      askMeds: all.some((r) => r.askMeds),
+      unregistered: all.some((r) => r.unregistered.includes("model")),
+      rank: h?.rank,
+      best: h !== undefined && h.rank === 1 && (h.opponents > 0 || values.size === 1),
+      h2h: h,
+      units: vs?.size ?? 0,
+      datasets: new Set(valued.map((r) => r.dataset)).size,
+      tasks: new Set(valued.map((r) => r.task)).size,
+      stats: vs ? summarize([...vs.values()]) : undefined,
+    };
+  });
+  return ranked.sort(
+    (a, b) =>
+      (a.rank ?? Infinity) - (b.rank ?? Infinity) ||
+      (b.h2h?.winRate ?? -1) - (a.h2h?.winRate ?? -1) ||
+      b.units - a.units ||
+      a.key.localeCompare(b.key),
+  );
+}
+
 /** Restricts every row's cells to the units all its valued cells share (see `MatrixLayout.matched`). */
 function matchUnits(entries: Entry[]) {
   const byRow = new Map<string, Cell[]>();
   for (const e of entries)
     for (const [rk, c] of e.cells) if (c.parts.some((p) => p.value !== null)) byRow.set(rk, [...(byRow.get(rk) ?? []), c]);
   for (const cells of byRow.values()) {
-    const valued = (c: Cell) => new Set(c.parts.flatMap((p) => (p.value === null ? [] : [p.unit])));
-    const common = cells.map(valued).reduce((a, b) => new Set([...a].filter((u) => b.has(u))));
+    const common = cells.map(valuedUnits).reduce((a, b) => new Set([...a].filter((u) => b.has(u))));
     for (const c of cells) {
       if (common.size === 0) {
         Object.assign(c, { value: null, stats: undefined, unmatched: true });

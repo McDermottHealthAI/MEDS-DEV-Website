@@ -11,11 +11,11 @@ import { HomePage } from "./components/HomePage";
 import { Footer, Navbar, PAGES, type Page } from "./components/Layout";
 import { ModelPage } from "./components/ModelPage";
 import { ModelLinkContext } from "./components/ModelPill";
-import { Leaderboard, type ColorBy, type SpreadKind } from "./components/Leaderboard";
+import { DEFAULT_DECIMALS, Leaderboard, type ColorBy, type SpreadKind } from "./components/Leaderboard";
+import { ModelRanking } from "./components/ModelRanking";
 import { PapersView } from "./components/PapersView";
 import { LiteratureProvider } from "./components/Literature";
 import { ResultDrawer } from "./components/ResultDrawer";
-import { ResultsTable } from "./components/ResultsTable";
 import { TaskPage } from "./components/TaskPage";
 import { StylePanel } from "./components/StylePanel";
 import { useStyle } from "./styleOptions";
@@ -35,6 +35,7 @@ import {
   decodeDatasets,
   encodeDatasets,
   metricCatalog,
+  rankModels,
 } from "./data/leaderboard";
 import * as normalize from "./data/normalize";
 import { buildOverview, modelColors } from "./data/overview";
@@ -43,10 +44,11 @@ import { httpFetcher, loadAll, withApiCache, type LoadResult } from "./data/sour
 import type { ResultRow, SourceKind, SourceStatus } from "./data/types";
 
 const ALL_SOURCES: SourceKind[] = ["accepted", "pending", "local"];
-type LeaderboardView = "dataset" | "across" | "pooled";
+type LeaderboardView = "overall" | "dataset" | "across" | "pooled";
 
 /** The leaderboard's views: URL value, label, tooltip. */
 const LB_VIEWS: [LeaderboardView, string, string][] = [
+  ["overall", "Overall ranking", "Every model ranked head to head over every dataset and task with results"],
   ["dataset", "One dataset", "Every task in one dataset"],
   ["across", "Across datasets", "Each task averaged over the datasets you choose, with SD or 95% CI"],
   ["pooled", "All tasks per dataset", "Each dataset's tasks averaged into one score per model, with SD or 95% CI"],
@@ -87,9 +89,18 @@ export function App() {
   const [metric, setMetric] = useQueryState("metric", DEFAULT_METRIC);
   const [sourcesParam, setSourcesParam] = useQueryState("sources", ALL_SOURCES.join(","));
   const sources = useMemo(() => new Set(sourcesParam.split(",") as SourceKind[]), [sourcesParam]);
-  // Leaderboard view: one dataset, tasks averaged across the chosen datasets, or each dataset's tasks pooled.
-  const [lbParam, setLbView] = useQueryState("lb", "dataset");
-  const lbView: LeaderboardView = LB_VIEWS.some(([v]) => v === lbParam) ? (lbParam as LeaderboardView) : "dataset";
+  // Leaderboard view: the overall ranking, one dataset, tasks averaged across the chosen datasets, or
+  // each dataset's tasks pooled. Without `lb`, the overall ranking; but an older link that names a
+  // dataset (`?view=leaderboard&dataset=X`, from before the overall ranking) still opens that dataset.
+  const [lbParam, setLbView] = useQueryState("lb", "");
+  const lbView: LeaderboardView = LB_VIEWS.some(([v]) => v === lbParam)
+    ? (lbParam as LeaderboardView)
+    : lbParam === "" && dataset
+      ? "dataset"
+      : "overall";
+  // Decimal places shown in the leaderboard; hovering a value shows one more.
+  const [decimalsParam, setDecimals] = useQueryState("decimals", String(DEFAULT_DECIMALS));
+  const decimals = [1, 2, 3, 4].includes(Number(decimalsParam)) ? Number(decimalsParam) : DEFAULT_DECIMALS;
   const [datasetsParam, setDatasetsParam] = useQueryState("datasets", "");
   const [spreadParam, setSpread] = useQueryState("spread", "sd");
   // Average only over the datasets (or tasks) every model in a row has, so a row compares like with like.
@@ -154,7 +165,8 @@ export function App() {
   // Opening another view starts from a clean address: the previous view's settings do not carry over.
   const navigate = useCallback((p: Page, ds?: string) => {
     setSelected(null);
-    openView({ view: p === "home" ? undefined : p, dataset: ds });
+    // A dataset's leaderboard opens on the one-dataset view.
+    openView({ view: p === "home" ? undefined : p, dataset: ds, lb: p === "leaderboard" && ds ? "dataset" : undefined });
   }, []);
   const openDataset = useCallback((name: string) => {
     setSelected(null);
@@ -181,11 +193,15 @@ export function App() {
     return rows.filter((r) => keep.has(r.dataset));
   }, [rows, multi, chosenDatasets, activeDataset]);
   const catalog = useMemo(() => metricCatalog(datasetRows), [datasetRows]);
+  const ranking = useMemo(
+    () => (lbView === "overall" ? rankModels(datasetRows, weighting, metric) : []),
+    [datasetRows, weighting, metric, lbView],
+  );
   const matrix = useMemo(
     () =>
       buildMatrix(datasetRows, weighting, metric, {
         ...(lbView === "pooled" ? DATASET_ROWS : TASK_ROWS),
-        matched: lbView !== "dataset" && matchParam === "1",
+        matched: (lbView === "across" || lbView === "pooled") && matchParam === "1",
       }),
     [datasetRows, weighting, metric, lbView, matchParam],
   );
@@ -333,7 +349,7 @@ export function App() {
         )}
 
         {page === "leaderboard" && data && (
-          <main className="container margin-vert--lg">
+          <main className="container container--fluid lb-page margin-vert--lg">
             <h1>Leaderboard</h1>
             <div className="alert alert--warning margin-bottom--md" role="note">
               <strong>Work in progress.</strong> MEDS-DEV results, while in principle reproducible, are not yet finalized.
@@ -365,15 +381,19 @@ export function App() {
                 <strong>{activeDataset || "…"}</strong>
               )}
               .{" "}
+              {lbView === "overall" &&
+                "Models are ranked head to head: each pair is compared on every (dataset, task) both have a result for, and the pair goes to whoever wins more of them. A model ranks by head-to-heads won minus lost, then by its mean share of shared pairs won. A high score on an easy dataset only counts against models evaluated there too. The mean is shown for reference; it does not rank, since models cover different pairs. "}
               {lbView === "across" &&
                 "Each cell is a model's mean on a task over the chosen datasets with a result for it (newest result per dataset), with the spread across those datasets. "}
               {lbView === "pooled" &&
                 "Each cell is a model's mean over a dataset's tasks (newest result per task), with the spread across those tasks. "}
-              {multi &&
+              {(lbView === "across" || lbView === "pooled") &&
+                "★ marks the best model in a row by head-to-head comparisons on the datasets (or tasks) both models have, not by the mean; open a row (▸) to see each of them. "}
+              {(lbView === "across" || lbView === "pooled") &&
                 (matchParam === "1"
                   ? `Only ${lbView === "pooled" ? "tasks" : "datasets"} that every model in a row has a result for are averaged, so each row compares like with like. `
                   : `Models in a row may be averaged over different ${lbView === "pooled" ? "tasks" : "datasets"} (see n), so their ranking is not like for like; tick "Same ${lbView === "pooled" ? "tasks" : "datasets"} only" to compare on shared ones. `)}
-              Pending and local results get their own columns and are marked.
+              Pending and local results get their own {lbView === "overall" ? "rows" : "columns"} and are marked.
             </p>
 
             {multi ? (
@@ -403,10 +423,12 @@ export function App() {
                 <button className="button button--sm button--secondary" onClick={() => setDatasetsParam("-")} disabled={chosenDatasets.length === 0}>
                   None
                 </button>
-                <label className="lb-match" title="Average each row only over what every model in it has a result for">
-                  <input type="checkbox" checked={matchParam === "1"} onChange={(e) => setMatch(e.target.checked ? "1" : "0")} /> Same{" "}
-                  {lbView === "pooled" ? "tasks" : "datasets"} only
-                </label>
+                {lbView !== "overall" && (
+                  <label className="lb-match" title="Average each row only over what every model in it has a result for">
+                    <input type="checkbox" checked={matchParam === "1"} onChange={(e) => setMatch(e.target.checked ? "1" : "0")} /> Same{" "}
+                    {lbView === "pooled" ? "tasks" : "datasets"} only
+                  </label>
+                )}
                 {datasets.length > fullDatasets.length && <span className="muted lb-datasets__note">Demo datasets are left out of these views.</span>}
               </div>
             ) : (
@@ -440,18 +462,30 @@ export function App() {
                   ))}
                 </select>
               </label>
-              <label className="field" title="Heatmap shading: the value on one scale for the whole table, or the rank within each row">
-                <span className="field__label">Color</span>
-                <select value={colorBy} onChange={(e) => setColorBy(e.target.value)}>
-                  <option value="value">By value, one scale</option>
-                  <option value="rank">By rank within each {lbView === "pooled" ? "dataset" : "task"}</option>
-                </select>
-              </label>
+              {lbView !== "overall" && (
+                <label className="field" title="Heatmap shading: the value on one scale for the whole table, or the rank within each row">
+                  <span className="field__label">Color</span>
+                  <select value={colorBy} onChange={(e) => setColorBy(e.target.value)}>
+                    <option value="value">By value, one scale</option>
+                    <option value="rank">By rank within each {lbView === "pooled" ? "dataset" : "task"}</option>
+                  </select>
+                </label>
+              )}
               <label className="field" title="How a mean of several results shows their spread">
                 <span className="field__label">Spread</span>
                 <select value={spread} onChange={(e) => setSpread(e.target.value)}>
                   <option value="sd">± standard deviation</option>
                   <option value="ci">95% confidence interval</option>
+                </select>
+              </label>
+              <label className="field field--narrow" title="Decimal places shown; hover a value to see one more">
+                <span className="field__label">Decimals</span>
+                <select value={decimals} onChange={(e) => setDecimals(e.target.value)}>
+                  {[1, 2, 3, 4].map((d) => (
+                    <option key={d} value={d}>
+                      {d}
+                    </option>
+                  ))}
                 </select>
               </label>
               <label className="field">
@@ -502,21 +536,21 @@ export function App() {
                   ? "Choose at least one dataset."
                   : "No results for the selected sources. The navbar status dot and the debug panel (d) say what loaded."}
               </div>
+            ) : lbView === "overall" ? (
+              <ModelRanking ranking={ranking} metric={metric} weighting={weighting} colors={colors} spread={spread} decimals={decimals} />
             ) : (
-              <>
-                <Leaderboard
-                  matrix={matrix}
-                  metric={metric}
-                  weighting={weighting}
-                  colors={colors}
-                  spread={spread}
-                  colorBy={colorBy}
-                  onSelect={setSelected}
-                  onOpenTask={openTask}
-                  onOpenDataset={openDataset}
-                />
-                <ResultsTable rows={datasetRows} weighting={weighting} metric={metric} colors={colors} showDataset={multi} onSelect={setSelected} />
-              </>
+              <Leaderboard
+                matrix={matrix}
+                metric={metric}
+                weighting={weighting}
+                colors={colors}
+                spread={spread}
+                colorBy={colorBy}
+                decimals={decimals}
+                onSelect={setSelected}
+                onOpenTask={openTask}
+                onOpenDataset={openDataset}
+              />
             )}
           </main>
         )}

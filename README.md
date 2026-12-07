@@ -13,7 +13,10 @@ It looks like the [MEDS website](https://medical-event-data-standard.github.io):
     what is counted, the result sources, a task category, demo datasets, exactly/at-least combinations, sort
     order and how many rows and columns to show; all kept in `u_*` query parameters); and a grid of every task
     against every dataset showing which models have results there.
-- **Leaderboard** (`?view=leaderboard`): tasks × models for one dataset and metric, plus every result.
+- **Leaderboard** (`?view=leaderboard`): an overall ranking of every model, head to head over every dataset and
+    task with results (`lb=overall`, the default); and tasks × models for one dataset (`lb=dataset`), across datasets
+    (`lb=across`) or with each dataset's tasks pooled (`lb=pooled`). Metric, spread and decimals (`decimals=1..4`,
+    default 2; hovering shows one more) are selectable.
 - **Datasets**, **Tasks**, **Models** (`?view=datasets|tasks|models`): searchable cards built from MEDS-DEV's
     entity manifests: descriptions, supported tasks or datasets, results, papers and links, READMEs, the MEDS-DEV source
     (ACES config for tasks), and Ask-MEDS links. The Tasks page also has filters, shown as tags with counts:
@@ -77,6 +80,11 @@ current release.
     accepted model's score.
 - **Ranking:** each task is ranked separately, with ties sharing a rank. The leaderboard is ordered by mean
     rank. A task where a model has no result, or only `NaN`, counts as last place on that task.
+- **Head to head where values are pooled:** a row that averages several datasets (or tasks), and the overall
+    ranking, rank models by pairwise comparisons, not by the mean: each pair is compared only on the units both
+    have, and the pair goes to whoever wins more of them. Models rank by pairs won minus pairs lost (Copeland), ties
+    broken by the mean share of shared units won. A high score on one easy dataset only counts against models
+    evaluated there too, so it cannot win the ★ on its own.
 
 ## Quick start
 
@@ -309,7 +317,7 @@ web/
     │   ├── config.ts       URLs + query-string overrides
     │   ├── normalize.ts    raw JSON → ResultRow (validation, Ask-MEDS/demo detection, lenient NaN parsing)
     │   ├── sources.ts      loading accepted / pending / local / entity registry
-    │   ├── leaderboard.ts  model × task matrix, per-task ranks, mean rank
+    │   ├── leaderboard.ts  model × task matrix, per-task ranks, mean rank, head-to-head (Copeland) ranking
     │   ├── overview.ts     landing page: task × dataset coverage, model colors
     │   ├── upset.ts        landing page: UpSet plot sets and intersections
     │   ├── datasetStats.ts dataset pages: meds_summary_stats loading and matching (summaryStats/: the MEDS website's reader, mirrored)
@@ -323,7 +331,7 @@ web/
     │   ├── fixtures.ts     offline data for ?data=fixtures and tests
     │   └── data.test.ts
     ├── content/            benchmarks.yaml (curated benchmark → MEDS-DEV task mapping)
-    ├── components/         Layout (navbar, footer), HomePage, UpsetPlot, Leaderboard, PapersView, ResultsTable, ResultDrawer, DebugPanel, DropZone, StylePanel,
+    ├── components/         Layout (navbar, footer), HomePage, UpsetPlot, Leaderboard, ModelRanking, PapersView, ResultsTable, ResultDrawer, DebugPanel, DropZone, StylePanel,
     │                       Markdown (+ markdownRender, the lazily loaded renderer), DocsView, ApiView
     ├── styleOptions.ts     the style panel's options (STYLE_PANEL_ENABLED turns the panel off)
     └── App.tsx
