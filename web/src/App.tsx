@@ -9,7 +9,7 @@ import { DatasetsPage, ModelsPage, TasksPage } from "./components/EntityPages";
 import { LoadingScreen } from "./components/LoadingScreen";
 import { HomePage } from "./components/HomePage";
 import { Footer, Navbar, PAGES, type Page } from "./components/Layout";
-import { Leaderboard, type SpreadKind } from "./components/Leaderboard";
+import { Leaderboard, type ColorBy, type SpreadKind } from "./components/Leaderboard";
 import { PapersView } from "./components/PapersView";
 import { LiteratureProvider } from "./components/Literature";
 import { ResultDrawer } from "./components/ResultDrawer";
@@ -87,6 +87,8 @@ export function App() {
   const [datasetsParam, setDatasetsParam] = useQueryState("datasets", "");
   const [spreadParam, setSpread] = useQueryState("spread", "sd");
   const spread: SpreadKind = spreadParam === "ci" ? "ci" : "sd";
+  const [colorParam, setColorBy] = useQueryState("color", "value");
+  const colorBy: ColorBy = colorParam === "rank" ? "rank" : "value";
 
   const reload = useCallback(
     async (force = false) => {
@@ -415,6 +417,13 @@ export function App() {
                   ))}
                 </select>
               </label>
+              <label className="field" title="Heatmap shading: the value on one scale for the whole table, or the rank within each row">
+                <span className="field__label">Color</span>
+                <select value={colorBy} onChange={(e) => setColorBy(e.target.value)}>
+                  <option value="value">By value, one scale</option>
+                  <option value="rank">By rank within each {lbView === "pooled" ? "dataset" : "task"}</option>
+                </select>
+              </label>
               <label className="field" title="How a mean of several results shows their spread">
                 <span className="field__label">Spread</span>
                 <select value={spread} onChange={(e) => setSpread(e.target.value)}>
@@ -478,6 +487,7 @@ export function App() {
                   weighting={weighting}
                   colors={colors}
                   spread={spread}
+                  colorBy={colorBy}
                   onSelect={setSelected}
                   onOpenTask={openTask}
                   onOpenDataset={openDataset}
