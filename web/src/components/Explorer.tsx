@@ -497,13 +497,6 @@ export function Explorer({
                 onBlur={() => setInside(false)}
               >
                 <div className="explorer__top explorer__top--hero">
-                  <div>
-                    <h2>Explore the results</h2>
-                    <p className="muted">
-                      Lines join datasets, tasks and models that share results. Click to select; <span aria-hidden>↗</span> opens a page in a
-                      new tab.
-                    </p>
-                  </div>
                   <a className="explorer__full" href={viewHref({ view: "explore" })}>
                     Full page
                   </a>
