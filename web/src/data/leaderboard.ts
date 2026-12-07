@@ -60,8 +60,10 @@ export interface Cell {
   stats?: Spread;
   /** 1 = best in this row; undefined when the value is null. */
   rank?: number;
-  /** Value scaled to [0, 1] within its row (1 = best), for the heatmap color. */
+  /** Value scaled to [0, 1] within its row (1 = best), for the heatmap color by rank. */
   scaled?: number;
+  /** Value scaled to [0, 1] over the whole table's `range` (1 = best), for the heatmap color by value. */
+  valueScaled?: number;
 }
 
 export interface Entry {
@@ -101,6 +103,8 @@ export interface Matrix {
   /** Row keys (task or dataset names), sorted. */
   rowKeys: string[];
   entries: Entry[];
+  /** Lowest and highest cell value in the table; undefined when no cell has a value. */
+  range?: [number, number];
 }
 
 const newest = (a: ResultRow, b: ResultRow) => Date.parse(b.timestamp) - Date.parse(a.timestamp);
@@ -173,6 +177,17 @@ export function buildMatrix(rows: ResultRow[], weighting: string, metric: string
     }
   }
 
+  // One scale for the whole table: the same value gets the same color in every row.
+  const valued = entries.flatMap((e) => [...e.cells.values()].filter((c) => c.value !== null));
+  const range: [number, number] | undefined = valued.length
+    ? [Math.min(...valued.map((c) => c.value as number)), Math.max(...valued.map((c) => c.value as number))]
+    : undefined;
+  if (range)
+    for (const c of valued) {
+      const t = range[1] === range[0] ? 1 : ((c.value as number) - range[0]) / (range[1] - range[0]);
+      c.valueScaled = hib ? t : 1 - t;
+    }
+
   // Mean rank over every row that has at least one value. A model without a (non-NaN) value in a
   // row counts as last there: one below the number of models that have a value. Otherwise a model
   // with a single good result would top a model that was evaluated everywhere.
@@ -197,7 +212,7 @@ export function buildMatrix(rows: ResultRow[], weighting: string, metric: string
     (a, b) =>
       (a.meanRank ?? Infinity) - (b.meanRank ?? Infinity) || b.tasksCovered - a.tasksCovered || a.key.localeCompare(b.key),
   );
-  return { rowKind: layout.rows, rowKeys, entries };
+  return { rowKind: layout.rows, rowKeys, entries, range };
 }
 
 /** Datasets with results, full datasets first, then demos; each group alphabetical. */

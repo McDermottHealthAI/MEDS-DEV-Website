@@ -14,6 +14,9 @@ const step = (scaled: number) => Math.min(STEPS - 1, Math.round(scaled * (STEPS 
 /** How a cell that averages several values shows their spread. */
 export type SpreadKind = "sd" | "ci";
 
+/** Heatmap color: the value on one scale for the whole table, or the position within each row. */
+export type ColorBy = "value" | "rank";
+
 /** Parts listed in a cell's tooltip before "and N more". */
 const TOOLTIP_PARTS = 12;
 
@@ -64,8 +67,9 @@ const pageHref = (params: Record<string, string>) => `?${new URLSearchParams(par
  * Model x row heatmap for one metric, laid out like the MEDS website's benchmark table: rows (tasks
  * grouped by category, or datasets), models as columns, ranked left to right by mean rank. A cell is
  * one result, or the mean of several (a task over several datasets, or a dataset's tasks), with the
- * spread under it. Color = position within the row (darker = better in that row), since metric
- * ranges differ a lot between tasks; the value is always printed, so color is never the only carrier.
+ * spread under it. Color (darker = better) is the value on one scale for the whole table, or with
+ * `colorBy="rank"` the position within the row, since metric ranges differ between tasks; the value is
+ * always printed, so color is never the only carrier.
  */
 export function Leaderboard({
   matrix,
@@ -73,6 +77,7 @@ export function Leaderboard({
   weighting,
   colors,
   spread,
+  colorBy,
   onSelect,
   onOpenTask,
   onOpenDataset,
@@ -82,6 +87,7 @@ export function Leaderboard({
   weighting: string;
   colors: Map<string, string>;
   spread: SpreadKind;
+  colorBy: ColorBy;
   onSelect: (row: ResultRow) => void;
   onOpenTask: (task: string) => void;
   onOpenDataset: (dataset: string) => void;
@@ -108,11 +114,15 @@ export function Leaderboard({
           {metric} <span className="muted">{higherIsBetter(metric) ? "higher is better" : "lower is better"}, {weighting.replace(/_/g, " ")}</span>
         </h2>
         <div className="legend" aria-hidden>
-          <span>worse</span>
+          <span>{colorBy === "value" && matrix.range ? fmt(higherIsBetter(metric) ? matrix.range[0] : matrix.range[1]) : "worse"}</span>
           {Array.from({ length: STEPS }, (_, i) => (
             <span key={i} className="legend-swatch" style={{ background: `var(--seq-${i})` }} />
           ))}
-          <span>better, within each {byTask ? "task" : "dataset"}</span>
+          <span>
+            {colorBy === "value" && matrix.range
+              ? `${fmt(higherIsBetter(metric) ? matrix.range[1] : matrix.range[0])}, one scale for the table`
+              : `better, within each ${byTask ? "task" : "dataset"}`}
+          </span>
         </div>
       </div>
       <div className="table-scroll">
@@ -159,7 +169,8 @@ export function Leaderboard({
                     {entries.map((e) => {
                       const c = e.cells.get(rk);
                       if (!c) return <td key={e.key} className="cell empty" aria-label="no result">–</td>;
-                      const s = c.scaled === undefined ? undefined : step(c.scaled);
+                      const shade = colorBy === "value" ? c.valueScaled : c.scaled;
+                      const s = shade === undefined ? undefined : step(shade);
                       // A cell with one result opens it; an average shows its parts in the tooltip.
                       const single = c.parts.length === 1;
                       const repeats = single && c.all.length > 1;

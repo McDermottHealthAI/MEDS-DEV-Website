@@ -238,6 +238,20 @@ describe("buildMatrix", () => {
     expect(m.entries[0].meanValue).toBeCloseTo(0.8, 12);
   });
 
+  it("also scales values on one scale for the whole table, worst to best", () => {
+    const m = buildMatrix([row("a", "t1", 0.9), row("b", "t1", 0.7), row("a", "t2", 0.6)], "w", "roc_auc_score");
+    expect(m.range).toEqual([0.6, 0.9]);
+    const v = (k: string, t: string) => m.entries.find((e) => e.key === k)?.cells.get(t)?.valueScaled;
+    expect(v("a", "t1")).toBe(1);
+    expect(v("b", "t1")).toBeCloseTo(1 / 3, 12);
+    // Alone in its row, t2 is best within the row but worst on the table's scale.
+    expect(m.entries.find((e) => e.key === "a")?.cells.get("t2")?.scaled).toBe(1);
+    expect(v("a", "t2")).toBe(0);
+    // Lower is better: the smallest value is the best end of the scale.
+    const e = buildMatrix([row("a", "t", 0.1), row("b", "t", 0.3)], "w", "calibration_error");
+    expect(e.entries.map((x) => x.cells.get("t")?.valueScaled)).toEqual([1, 0]);
+  });
+
   it("keeps pending and local results on their own rows and leaves null values unranked", () => {
     expect(entryKey({ model: "m", source: "pending" })).toBe("m [pending]");
     const m = buildMatrix([row("a", "t", 0.9), row("a", "t", 0.95, "pending"), row("b", "t", null)], "w", "roc_auc_score");
