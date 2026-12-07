@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { scrollToHash, useQueryState, writeParams } from "./queryState";
+import { openView, scrollToHash, useQueryState } from "./queryState";
 import { ApiView } from "./components/ApiView";
 import { DocsView } from "./components/DocsView";
 import { MarkdownContext } from "./components/Markdown";
@@ -69,9 +69,9 @@ export function App() {
   const [debugOpen, setDebugOpen] = useState(cfg.debug);
   const [selected, setSelected] = useState<ResultRow | null>(null);
 
-  const [viewParam, setView] = useQueryState("view", "home");
+  const [viewParam] = useQueryState("view", "home");
   // A task's own page (`?view=task&task=<name>`) is not a navbar tab: the Tasks tab stays highlighted.
-  const [taskParam, setTaskParam] = useQueryState("task", "");
+  const [taskParam] = useQueryState("task", "");
   const taskPage = viewParam === "task" && taskParam ? taskParam : null;
   const [dataset, setDataset] = useQueryState("dataset", "");
   // A dataset's own page (`?view=dataset&dataset=<name>`); the Datasets tab stays highlighted.
@@ -143,35 +143,19 @@ export function App() {
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
-  const navigate = useCallback(
-    (p: Page, ds?: string) => {
-      setView(p);
-      setTaskParam("");
-      writeParams({ page: null, module: null });
-      if (ds) setDataset(ds);
-      window.scrollTo({ top: 0 });
-    },
-    [setView, setTaskParam, setDataset],
-  );
-  const openDataset = useCallback(
-    (name: string) => {
-      setView("dataset");
-      setTaskParam("");
-      setDataset(name);
-      setSelected(null);
-      window.scrollTo({ top: 0 });
-    },
-    [setView, setTaskParam, setDataset],
-  );
-  const openTask = useCallback(
-    (task: string) => {
-      setView("task");
-      setTaskParam(task);
-      setSelected(null);
-      window.scrollTo({ top: 0 });
-    },
-    [setView, setTaskParam],
-  );
+  // Opening another view starts from a clean address: the previous view's settings do not carry over.
+  const navigate = useCallback((p: Page, ds?: string) => {
+    setSelected(null);
+    openView({ view: p === "home" ? undefined : p, dataset: ds });
+  }, []);
+  const openDataset = useCallback((name: string) => {
+    setSelected(null);
+    openView({ view: "dataset", dataset: name });
+  }, []);
+  const openTask = useCallback((task: string) => {
+    setSelected(null);
+    openView({ view: "task", task });
+  }, []);
 
   const rows = useMemo(() => (data?.rows ?? []).filter((r) => sources.has(r.source)), [data, sources]);
   const datasets = useMemo(() => datasetsOf(rows), [rows]);

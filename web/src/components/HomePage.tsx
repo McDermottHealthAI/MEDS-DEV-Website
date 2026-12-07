@@ -284,11 +284,11 @@ export function HomePage({
           <UpsetPlot rows={rows} colors={colors} onOpenDataset={(d) => onNavigate("leaderboard", d)} />
         </section>
 
-        <section className="container margin-vert--xl">
-          <div className="section-head">
+        <details className="container margin-vert--xl home-fold" open>
+          <summary className="section-head">
             <div>
               <h2>Results by task and dataset</h2>
-              <p>Each dot is a model with an accepted result.</p>
+              <p>Each dot is a model with an accepted result. Click the heading to fold the grid away.</p>
             </div>
             <div className="coverage-legend">
               {o.models
@@ -303,13 +303,13 @@ export function HomePage({
                 <span className="coverage__pending">+1</span> Pending or local
               </span>
             </div>
-          </div>
+          </summary>
           {registry.loaded ? (
             <CoverageGrid o={o} colors={colors} onOpen={(d) => onNavigate("leaderboard", d)} />
           ) : (
             <div className="alert alert--warning">MEDS-DEV's entity registry did not load. The debug panel (press d) has details.</div>
           )}
-        </section>
+        </details>
 
         <section className="container margin-vert--xl">
           <div className="row">

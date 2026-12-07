@@ -59,6 +59,41 @@ export function navigateTo(href: string) {
   else window.scrollTo({ top: 0 });
 }
 
+/** A view's parameters, e.g. `{ view: "task", task: "mortality/..." }`; empty values are left out. */
+export type ViewParams = Record<string, string | undefined>;
+
+/**
+ * The query string for another view: only the data parameters (`?data=fixtures`, `?ref=...`) of
+ * `current` survive, so the previous view's settings (leaderboard view, filters, ...) do not leak into
+ * the new view's address.
+ */
+export function viewSearch(current: string, params: ViewParams): string {
+  const from = new URLSearchParams(current);
+  const q = new URLSearchParams();
+  for (const k of CONFIG_PARAMS) {
+    const v = from.get(k);
+    if (v !== null) q.set(k, v);
+  }
+  for (const [k, v] of Object.entries(params)) if (v) q.set(k, v);
+  const s = q.toString();
+  return s ? `?${s}` : "";
+}
+
+/** A link to another view of this site that keeps the data parameters (for new tabs and copying). */
+export function viewHref(params: ViewParams): string {
+  return `${location.pathname}${viewSearch(location.search, params)}`;
+}
+
+/**
+ * Opens another view in place: a clean address (see `viewSearch`) pushed to the history, so the
+ * back button returns; every `useQueryState` rereads it.
+ */
+export function openView(params: ViewParams) {
+  history.pushState(null, "", viewHref(params));
+  window.dispatchEvent(new Event(NAVIGATE));
+  window.scrollTo({ top: 0 });
+}
+
 /**
  * Scrolls to the element a `#hash` names, waiting up to `timeoutMs` for it to appear (views load their
  * content after they open). Headings in rendered Markdown carry GitHub's `user-content-` prefix.

@@ -794,3 +794,10 @@ html[data-theme="dark"] .work-type--dataset { color: var(--ifm-color-success-lig
 .task-filters__summary { font-size: var(--fs-sm); color: var(--muted); margin: 0 0 0.5rem; }
 @media (max-width: 600px) { .task-filters__row { grid-template-columns: 1fr; gap: 0.2rem; } }
 .tasks-propose > .button { margin-left: auto; }
+
+/* Home page: a section that folds away by clicking its heading. */
+.home-fold > summary { list-style: none; cursor: pointer; }
+.home-fold > summary::-webkit-details-marker { display: none; }
+.home-fold > summary h2::before { content: "▾"; display: inline-block; width: 1em; margin-right: 0.25rem; font-size: 0.9em; line-height: 1; vertical-align: 0.05em; text-align: center; color: var(--muted); transition: transform 0.15s; }
+.home-fold:not([open]) > summary h2::before { transform: rotate(-90deg); }
+.home-fold > summary:hover h2 { color: var(--ifm-link-color); }

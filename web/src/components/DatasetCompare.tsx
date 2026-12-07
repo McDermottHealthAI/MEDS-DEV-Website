@@ -18,7 +18,7 @@ import { MEDS_DATASETS_PAGE, datasetLinks, datasetsByEntry, statsFileUrl, type D
 import { formatCount } from "../data/overview";
 import { formatCompact, formatShare, logTicks } from "../data/statsFormat";
 import type { Registry } from "../data/types";
-import { useQueryState } from "../queryState";
+import { useQueryState, viewHref } from "../queryState";
 import { DistributionChart, MEASURES, distribution, share, useDatasetPlaces, useDatasetStats, type MeasureKey } from "./DatasetStats";
 import { WorldMap } from "./WorldMap";
 
@@ -746,8 +746,9 @@ export function DatasetComparison({
     if (!ds) return <span className={e.variant === "demo" ? "muted" : undefined}>{e.label}</span>;
     return (
       <a
-        href={`?view=dataset&dataset=${encodeURIComponent(ds)}`}
+        href={viewHref({ view: "dataset", dataset: ds })}
         onClick={(ev) => {
+          if (ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.button !== 0) return;
           ev.preventDefault();
           onOpenDataset(ds);
         }}

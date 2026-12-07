@@ -1,6 +1,7 @@
 import { Fragment, useState, type MouseEvent } from "react";
 import { higherIsBetter, type Cell, type Entry, type Matrix } from "../data/leaderboard";
 import { categoryLabel } from "../data/overview";
+import { viewHref } from "../queryState";
 import type { Spread } from "../data/spread";
 import { taskLabel } from "../data/tasks";
 import type { ResultRow } from "../data/types";
@@ -61,7 +62,6 @@ function PageLink({ href, title, onOpen, children }: { href: string; title?: str
   );
 }
 
-const pageHref = (params: Record<string, string>) => `?${new URLSearchParams(params).toString()}`;
 
 /**
  * Model x row heatmap for one metric, laid out like the MEDS website's benchmark table: rows (tasks
@@ -157,11 +157,11 @@ export function Leaderboard({
                   <tr key={rk}>
                     <th className="sticky task-name" scope="row">
                       {byTask ? (
-                        <PageLink href={pageHref({ view: "task", task: rk })} title={`${rk}: open the task's page`} onOpen={() => onOpenTask(rk)}>
+                        <PageLink href={viewHref({ view: "task", task: rk })} title={`${rk}: open the task's page`} onOpen={() => onOpenTask(rk)}>
                           {taskLabel(rk)}
                         </PageLink>
                       ) : (
-                        <PageLink href={pageHref({ view: "dataset", dataset: rk })} title={`Open ${rk}'s page`} onOpen={() => onOpenDataset(rk)}>
+                        <PageLink href={viewHref({ view: "dataset", dataset: rk })} title={`Open ${rk}'s page`} onOpen={() => onOpenDataset(rk)}>
                           {rk}
                         </PageLink>
                       )}

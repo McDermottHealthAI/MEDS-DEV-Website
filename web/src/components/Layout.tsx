@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { ASK_MEDS } from "../content/links";
 import type { SourceStatus } from "../data/types";
-import { navigateTo } from "../queryState";
+import { navigateTo, viewHref } from "../queryState";
 import { AskMedsLink } from "./AskMedsLink";
 
 /** Links into the MEDS website's MEDS-DEV docs and into the MEDS-DEV repository. */
@@ -68,7 +68,7 @@ export function Navbar({
   onOpenDebug: () => void;
   repo: string;
 }) {
-  const href = (p: Page) => (p === "home" ? "?" : `?view=${p}`);
+  const href = (p: Page) => viewHref({ view: p === "home" ? undefined : p });
   return (
     <nav className="navbar navbar--fixed-top shadow--lw" aria-label="Main">
       <div className="navbar__inner">
