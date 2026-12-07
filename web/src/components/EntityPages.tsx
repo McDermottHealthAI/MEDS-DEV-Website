@@ -20,7 +20,7 @@ import { DOCS } from "./Layout";
 import { ReadmeDetails } from "./Markdown";
 import { ModelPill } from "./ModelPill";
 import { TaskGroups, taskLabel } from "./TaskGroups";
-import { useQueryState } from "../queryState";
+import { openView, useQueryState, viewHref } from "../queryState";
 
 type Navigate = (page: "leaderboard", dataset?: string) => void;
 /** Opens a task's own page (`?view=task&task=<name>`). */
@@ -28,7 +28,7 @@ export type OpenTask = (task: string) => void;
 
 export { plainText as plain };
 
-function Description({ text }: { text?: string }) {
+export function Description({ text }: { text?: string }) {
   const [open, setOpen] = useState(false);
   if (!text) return <p className="muted">No description in MEDS-DEV yet.</p>;
   const t = plainText(text);
@@ -148,7 +148,7 @@ function PageHeader({ title, intro, docs, query, setQuery, count }: { title: str
 export { taskLabel };
 
 const matches = (q: string, ...xs: (string | undefined)[]) => !q || xs.some((x) => x?.toLowerCase().includes(q.toLowerCase()));
-const sourceUrl = (repo: string, kind: string, name: string) => `https://github.com/${repo}/tree/main/src/MEDS_DEV/${kind}s/${name}`;
+export const sourceUrl = (repo: string, kind: string, name: string) => `https://github.com/${repo}/tree/main/src/MEDS_DEV/${kind}s/${name}`;
 
 export function useEntities(registry: Registry, rows: ResultRow[], repo: string) {
   return useMemo(() => {
@@ -510,6 +510,14 @@ export function TasksPage({
   );
 }
 
+/** What a model cites: a model's folder may be a category (meds_tab) with the refs, and the model a child (meds_tab/tiny). */
+export function modelPapers(papers: Map<string, EntityPapers>, name: string): EntityPapers | undefined {
+  const own = papers.get(`model:${name}`);
+  const parent = name.includes("/") ? papers.get(`model:${name.split("/")[0]}`) : undefined;
+  if (!own || !parent) return own ?? parent;
+  return { ...own, refs: [...parent.refs, ...own.refs], links: [...new Set([...parent.links, ...own.links])] };
+}
+
 export function ModelsPage({
   registry,
   rows,
@@ -536,13 +544,7 @@ export function ModelsPage({
     for (const r of rows) if (r.source === "accepted" && r.model === model) m.set(r.dataset, (m.get(r.dataset) ?? 0) + 1);
     return [...m].sort((a, b) => b[1] - a[1]);
   };
-  // A model's folder may be a category (meds_tab) with the refs, and the model a child (meds_tab/tiny).
-  const papersFor = (name: string): EntityPapers | undefined => {
-    const own = papers.get(`model:${name}`);
-    const parent = name.includes("/") ? papers.get(`model:${name.split("/")[0]}`) : undefined;
-    if (!own || !parent) return own ?? parent;
-    return { ...own, refs: [...parent.refs, ...own.refs], links: [...new Set([...parent.links, ...own.links])] };
-  };
+  const papersFor = (name: string) => modelPapers(papers, name);
   // Links to a model or its category folder (from READMEs) land on its card; a category on its first card.
   const familyOf = (name: string) => (name.includes("/") ? name.split("/")[0] : undefined);
   const firstOfFamily = new Set<string>();
@@ -590,6 +592,17 @@ export function ModelsPage({
                       {m.results} results on the leaderboard
                     </button>
                   )}
+                  <a
+                    className="button button--sm button--secondary"
+                    href={viewHref({ view: "model", model: m.name })}
+                    onClick={(e) => {
+                      if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
+                      e.preventDefault();
+                      openView({ view: "model", model: m.name });
+                    }}
+                  >
+                    Model page
+                  </a>
                   {m.registered && (
                     <a className="button button--sm button--secondary" href={sourceUrl(repo, "model", m.name)} target="_blank" rel="noreferrer">
                       MEDS-DEV source

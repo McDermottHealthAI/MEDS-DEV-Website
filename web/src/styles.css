@@ -161,6 +161,8 @@
    panel picks tinted (default), dot and name, or solid. */
 .model-pill { display: inline-flex; align-items: center; gap: 0.35rem; border-radius: 999px; padding: 0.05rem 0.55rem 0.05rem 0.45rem; font-size: var(--fs-xs); font-weight: 500; line-height: 1.5; white-space: nowrap; color: var(--ifm-font-color-base); background: color-mix(in srgb, var(--model) 12%, var(--surface)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--model) 30%, var(--surface)); }
 .model-pill::before { content: ""; width: 0.5rem; height: 0.5rem; border-radius: 50%; background: var(--model); flex: none; }
+a.model-pill--link { text-decoration: none; cursor: pointer; }
+a.model-pill--link:hover { text-decoration: underline; text-underline-offset: 2px; box-shadow: inset 0 0 0 1px var(--model); }
 [data-pills="dot"] .model-pill { background: none; box-shadow: none; padding: 0; font-size: var(--fs-sm); }
 [data-pills="solid"] .model-pill { background: var(--model); color: var(--model-ink); box-shadow: none; font-weight: 600; padding: 0.1rem 0.6rem; }
 [data-pills="solid"] .model-pill::before { display: none; }
@@ -224,6 +226,7 @@
 .lb-datasets { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin-bottom: 1rem; }
 .lb-datasets .pills { display: flex; flex-wrap: wrap; gap: 0.25rem; }
 .lb-datasets__note { font-size: var(--fs-sm); }
+.lb-match { display: inline-flex; align-items: center; gap: 0.35rem; font-size: var(--fs-sm); margin-left: 0.5rem; cursor: pointer; }
 .tt-parts { list-style: none; margin: 0.25rem 0 0; padding: 0; font-size: var(--fs-sm); }
 .tt-parts li { display: flex; justify-content: space-between; gap: 1rem; }
 .heatmap tfoot th, .heatmap tfoot td { background: var(--surface-alt); font-size: var(--fs-sm); }
@@ -794,3 +797,18 @@ html[data-theme="dark"] .work-type--dataset { color: var(--ifm-color-success-lig
 .task-filters__summary { font-size: var(--fs-sm); color: var(--muted); margin: 0 0 0.5rem; }
 @media (max-width: 600px) { .task-filters__row { grid-template-columns: 1fr; gap: 0.2rem; } }
 .tasks-propose > .button { margin-left: auto; }
+
+/* Home page: a section that folds away by clicking its heading. */
+.home-fold > summary { list-style: none; cursor: pointer; }
+.home-fold > summary::-webkit-details-marker { display: none; }
+.home-fold > summary h2::before { content: "▾"; display: inline-block; width: 1em; margin-right: 0.25rem; font-size: 0.9em; line-height: 1; vertical-align: 0.05em; text-align: center; color: var(--muted); transition: transform 0.15s; }
+.home-fold:not([open]) > summary h2::before { transform: rotate(-90deg); }
+.home-fold > summary:hover h2 { color: var(--ifm-link-color); }
+
+/* A model's own page. */
+.model-title { display: flex; align-items: center; gap: 0.6rem; }
+.model-title__dot { width: 0.9rem; height: 0.9rem; border-radius: 50%; flex: none; }
+.model-stats { display: flex; flex-wrap: wrap; gap: 0.5rem 2rem; margin: 1rem 0; }
+.model-stats div { display: flex; flex-direction: column; }
+.model-stats strong { font-size: var(--fs-xl); font-variant-numeric: tabular-nums; line-height: 1.1; }
+.model-stats span { color: var(--muted); font-size: var(--fs-sm); }

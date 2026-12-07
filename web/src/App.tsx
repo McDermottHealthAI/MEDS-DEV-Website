@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { scrollToHash, useQueryState, writeParams } from "./queryState";
+import { openView, scrollToHash, useQueryState } from "./queryState";
 import { ApiView } from "./components/ApiView";
 import { DocsView } from "./components/DocsView";
 import { MarkdownContext } from "./components/Markdown";
@@ -9,6 +9,8 @@ import { DatasetsPage, ModelsPage, TasksPage } from "./components/EntityPages";
 import { LoadingScreen } from "./components/LoadingScreen";
 import { HomePage } from "./components/HomePage";
 import { Footer, Navbar, PAGES, type Page } from "./components/Layout";
+import { ModelPage } from "./components/ModelPage";
+import { ModelLinkContext } from "./components/ModelPill";
 import { Leaderboard, type ColorBy, type SpreadKind } from "./components/Leaderboard";
 import { PapersView } from "./components/PapersView";
 import { LiteratureProvider } from "./components/Literature";
@@ -69,14 +71,17 @@ export function App() {
   const [debugOpen, setDebugOpen] = useState(cfg.debug);
   const [selected, setSelected] = useState<ResultRow | null>(null);
 
-  const [viewParam, setView] = useQueryState("view", "home");
+  const [viewParam] = useQueryState("view", "home");
   // A task's own page (`?view=task&task=<name>`) is not a navbar tab: the Tasks tab stays highlighted.
-  const [taskParam, setTaskParam] = useQueryState("task", "");
+  const [taskParam] = useQueryState("task", "");
   const taskPage = viewParam === "task" && taskParam ? taskParam : null;
   const [dataset, setDataset] = useQueryState("dataset", "");
   // A dataset's own page (`?view=dataset&dataset=<name>`); the Datasets tab stays highlighted.
   const datasetPage = viewParam === "dataset" && dataset ? dataset : null;
-  const page: Page = taskPage ? "tasks" : datasetPage ? "datasets" : PAGES.some(([p]) => p === viewParam) ? (viewParam as Page) : "home";
+  // A model's own page (`?view=model&model=<name>`); the Models tab stays highlighted.
+  const [modelParam] = useQueryState("model", "");
+  const modelPage = viewParam === "model" && modelParam ? modelParam : null;
+  const page: Page = taskPage ? "tasks" : datasetPage ? "datasets" : modelPage ? "models" : PAGES.some(([p]) => p === viewParam) ? (viewParam as Page) : "home";
   const [weighting, setWeighting] = useQueryState("weighting", DEFAULT_WEIGHTING);
   const [metric, setMetric] = useQueryState("metric", DEFAULT_METRIC);
   const [sourcesParam, setSourcesParam] = useQueryState("sources", ALL_SOURCES.join(","));
@@ -86,6 +91,8 @@ export function App() {
   const lbView: LeaderboardView = LB_VIEWS.some(([v]) => v === lbParam) ? (lbParam as LeaderboardView) : "dataset";
   const [datasetsParam, setDatasetsParam] = useQueryState("datasets", "");
   const [spreadParam, setSpread] = useQueryState("spread", "sd");
+  // Average only over the datasets (or tasks) every model in a row has, so a row compares like with like.
+  const [matchParam, setMatch] = useQueryState("match", "0");
   const spread: SpreadKind = spreadParam === "ci" ? "ci" : "sd";
   const [colorParam, setColorBy] = useQueryState("color", "value");
   const colorBy: ColorBy = colorParam === "rank" ? "rank" : "value";
@@ -143,35 +150,23 @@ export function App() {
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
-  const navigate = useCallback(
-    (p: Page, ds?: string) => {
-      setView(p);
-      setTaskParam("");
-      writeParams({ page: null, module: null });
-      if (ds) setDataset(ds);
-      window.scrollTo({ top: 0 });
-    },
-    [setView, setTaskParam, setDataset],
-  );
-  const openDataset = useCallback(
-    (name: string) => {
-      setView("dataset");
-      setTaskParam("");
-      setDataset(name);
-      setSelected(null);
-      window.scrollTo({ top: 0 });
-    },
-    [setView, setTaskParam, setDataset],
-  );
-  const openTask = useCallback(
-    (task: string) => {
-      setView("task");
-      setTaskParam(task);
-      setSelected(null);
-      window.scrollTo({ top: 0 });
-    },
-    [setView, setTaskParam],
-  );
+  // Opening another view starts from a clean address: the previous view's settings do not carry over.
+  const navigate = useCallback((p: Page, ds?: string) => {
+    setSelected(null);
+    openView({ view: p === "home" ? undefined : p, dataset: ds });
+  }, []);
+  const openDataset = useCallback((name: string) => {
+    setSelected(null);
+    openView({ view: "dataset", dataset: name });
+  }, []);
+  const openTask = useCallback((task: string) => {
+    setSelected(null);
+    openView({ view: "task", task });
+  }, []);
+  const openModel = useCallback((model: string) => {
+    setSelected(null);
+    openView({ view: "model", model });
+  }, []);
 
   const rows = useMemo(() => (data?.rows ?? []).filter((r) => sources.has(r.source)), [data, sources]);
   const datasets = useMemo(() => datasetsOf(rows), [rows]);
@@ -186,8 +181,12 @@ export function App() {
   }, [rows, multi, chosenDatasets, activeDataset]);
   const catalog = useMemo(() => metricCatalog(datasetRows), [datasetRows]);
   const matrix = useMemo(
-    () => buildMatrix(datasetRows, weighting, metric, lbView === "pooled" ? DATASET_ROWS : TASK_ROWS),
-    [datasetRows, weighting, metric, lbView],
+    () =>
+      buildMatrix(datasetRows, weighting, metric, {
+        ...(lbView === "pooled" ? DATASET_ROWS : TASK_ROWS),
+        matched: lbView !== "dataset" && matchParam === "1",
+      }),
+    [datasetRows, weighting, metric, lbView, matchParam],
   );
   const toggleDataset = (d: string) =>
     setDatasetsParam(
@@ -272,6 +271,7 @@ export function App() {
         </div>
       )}
 
+      <ModelLinkContext.Provider value={openModel}>
       <MarkdownContext.Provider value={markdownSite}>
       <LiteratureProvider registry={data?.registry} curated={CURATED.curated} live={cfg.literatureLive}>
       <div className="site-main">
@@ -313,7 +313,21 @@ export function App() {
             onOpenDataset={openDataset}
           />
         )}
-        {page === "models" && data && (
+        {modelPage && data && (
+          <ModelPage
+            model={modelPage}
+            registry={data.registry}
+            rows={data.rows}
+            cfg={cfg}
+            colors={colors}
+            onBack={() => navigate("models")}
+            onLeaderboard={(ds) => navigate("leaderboard", ds)}
+            onOpenDataset={openDataset}
+            onOpenTask={openTask}
+            onSelect={setSelected}
+          />
+        )}
+        {page === "models" && !modelPage && data && (
           <ModelsPage registry={data.registry} rows={data.rows} repo={cfg.repo} colors={colors} onNavigate={navigate} />
         )}
 
@@ -353,7 +367,11 @@ export function App() {
               {lbView === "across" &&
                 "Each cell is a model's mean on a task over the chosen datasets with a result for it (newest result per dataset), with the spread across those datasets. "}
               {lbView === "pooled" &&
-                "Each cell is a model's mean over a dataset's tasks (newest result per task), with the spread across those tasks; models covering different tasks are not strictly comparable, so check n. "}
+                "Each cell is a model's mean over a dataset's tasks (newest result per task), with the spread across those tasks. "}
+              {multi &&
+                (matchParam === "1"
+                  ? `Only ${lbView === "pooled" ? "tasks" : "datasets"} that every model in a row has a result for are averaged, so each row compares like with like. `
+                  : `Models in a row may be averaged over different ${lbView === "pooled" ? "tasks" : "datasets"} (see n), so their ranking is not like for like; tick "Same ${lbView === "pooled" ? "tasks" : "datasets"} only" to compare on shared ones. `)}
               Pending and local results get their own columns and are marked.
             </p>
 
@@ -384,6 +402,10 @@ export function App() {
                 <button className="button button--sm button--secondary" onClick={() => setDatasetsParam("-")} disabled={chosenDatasets.length === 0}>
                   None
                 </button>
+                <label className="lb-match" title="Average each row only over what every model in it has a result for">
+                  <input type="checkbox" checked={matchParam === "1"} onChange={(e) => setMatch(e.target.checked ? "1" : "0")} /> Same{" "}
+                  {lbView === "pooled" ? "tasks" : "datasets"} only
+                </label>
                 {datasets.length > fullDatasets.length && <span className="muted lb-datasets__note">Demo datasets are left out of these views.</span>}
               </div>
             ) : (
@@ -524,6 +546,7 @@ export function App() {
       </div>
       </LiteratureProvider>
       </MarkdownContext.Provider>
+      </ModelLinkContext.Provider>
 
       {selected && <ResultDrawer row={selected} repo={cfg.repo} onClose={() => setSelected(null)} onOpenTask={openTask} />}
 

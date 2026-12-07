@@ -1,6 +1,7 @@
 import { Fragment, useState, type MouseEvent } from "react";
 import { higherIsBetter, type Cell, type Entry, type Matrix } from "../data/leaderboard";
 import { categoryLabel } from "../data/overview";
+import { viewHref } from "../queryState";
 import type { Spread } from "../data/spread";
 import { taskLabel } from "../data/tasks";
 import type { ResultRow } from "../data/types";
@@ -61,7 +62,6 @@ function PageLink({ href, title, onOpen, children }: { href: string; title?: str
   );
 }
 
-const pageHref = (params: Record<string, string>) => `?${new URLSearchParams(params).toString()}`;
 
 /**
  * Model x row heatmap for one metric, laid out like the MEDS website's benchmark table: rows (tasks
@@ -157,11 +157,11 @@ export function Leaderboard({
                   <tr key={rk}>
                     <th className="sticky task-name" scope="row">
                       {byTask ? (
-                        <PageLink href={pageHref({ view: "task", task: rk })} title={`${rk}: open the task's page`} onOpen={() => onOpenTask(rk)}>
+                        <PageLink href={viewHref({ view: "task", task: rk })} title={`${rk}: open the task's page`} onOpen={() => onOpenTask(rk)}>
                           {taskLabel(rk)}
                         </PageLink>
                       ) : (
-                        <PageLink href={pageHref({ view: "dataset", dataset: rk })} title={`Open ${rk}'s page`} onOpen={() => onOpenDataset(rk)}>
+                        <PageLink href={viewHref({ view: "dataset", dataset: rk })} title={`Open ${rk}'s page`} onOpen={() => onOpenDataset(rk)}>
                           {rk}
                         </PageLink>
                       )}
@@ -173,7 +173,8 @@ export function Leaderboard({
                       const s = shade === undefined ? undefined : step(shade);
                       // A cell with one result opens it; an average shows its parts in the tooltip.
                       const single = c.parts.length === 1;
-                      const repeats = single && c.all.length > 1;
+                      const shown = c.parts[0].row; // with one part, the result the cell shows
+                      const repeats = single && c.parts[0].all.length > 1;
                       return (
                         <td
                           key={e.key}
@@ -186,13 +187,13 @@ export function Leaderboard({
                             show(r.right, r.bottom, e, rk, c);
                           }}
                           onBlur={() => setHover(null)}
-                          onClick={single ? () => onSelect(c.row) : undefined}
+                          onClick={single ? () => onSelect(shown) : undefined}
                           tabIndex={0}
-                          onKeyDown={(ev) => single && ev.key === "Enter" && onSelect(c.row)}
+                          onKeyDown={(ev) => single && ev.key === "Enter" && onSelect(shown)}
                         >
-                          {fmt(c.value)}
+                          {c.unmatched ? <span title={`No ${over === "datasets" ? "dataset" : "task"} in common with the other models in this row`}>–</span> : fmt(c.value)}
                           {c.rank === 1 && <span aria-label={`best in this ${byTask ? "task" : "dataset"}`}> ★</span>}
-                          {repeats && <sup title={`${c.all.length} results; newest shown`}>×{c.all.length}</sup>}
+                          {repeats && <sup title={`${c.parts[0].all.length} results; newest shown`}>×{c.parts[0].all.length}</sup>}
                           <SpreadLine stats={c.stats} kind={spread} unit={over} />
                         </td>
                       );
@@ -249,6 +250,11 @@ function CellTooltip({ hover, metric, byTask, over }: { hover: Hover; metric: st
         {single ? metric : `Mean ${metric}`}: <strong>{fmt(cell.value, 4)}</strong>
         {cell.rank !== undefined && `, rank ${cell.rank}`}
       </div>
+      {cell.unmatched && (
+        <div className="muted">
+          Left out: no {over === "datasets" ? "dataset" : "task"} in common with the other models in this row. Its own values:
+        </div>
+      )}
       {stats && stats.n > 1 && stats.sd !== undefined && stats.ci && (
         <div>
           SD {fmt(stats.sd, 4)}, 95% CI {fmt(stats.ci[0], 4)}–{fmt(stats.ci[1], 4)} over {stats.n} {over}
@@ -257,10 +263,10 @@ function CellTooltip({ hover, metric, byTask, over }: { hover: Hover; metric: st
       {single ? (
         <>
           <div className="muted">
-            {cell.row.source}
-            {cell.row.issue !== undefined && `, issue #${cell.row.issue}`}, {cell.row.version}
+            {cell.parts[0].row.source}
+            {cell.parts[0].row.issue !== undefined && `, issue #${cell.parts[0].row.issue}`}, {cell.parts[0].row.version}
           </div>
-          {cell.all.length > 1 && <div className="muted">{cell.all.length} results; newest shown</div>}
+          {cell.parts[0].all.length > 1 && <div className="muted">{cell.parts[0].all.length} results; newest shown</div>}
         </>
       ) : (
         <ul className="tt-parts">
