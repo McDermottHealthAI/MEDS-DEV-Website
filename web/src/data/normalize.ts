@@ -91,6 +91,8 @@ export interface RowContext {
   sourceRef: string;
   issue?: number;
   issueUrl?: string;
+  batchEntry?: number;
+  resultPath?: string;
   now?: Date;
 }
 

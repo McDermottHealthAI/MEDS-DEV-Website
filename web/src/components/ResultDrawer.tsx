@@ -23,7 +23,10 @@ export function ResultDrawer({
   return (
     <aside className="drawer" aria-label="Result details">
       <div className="drawer-head">
-        <h2>Result {row.issue !== undefined ? `#${row.issue}` : row.id}</h2>
+        <h2>
+          Result {row.issue !== undefined ? `#${row.issue}` : row.id}
+          {row.batchEntry !== undefined && `, entry ${row.batchEntry}`}
+        </h2>
         <button onClick={onClose} aria-label="Close (Esc)">
           ✕
         </button>
@@ -81,12 +84,12 @@ export function ResultDrawer({
             <code>{row.sourceRef}</code>
           )}
         </dd>
-        {row.source === "accepted" && row.issue !== undefined && (
+        {row.resultPath !== undefined && (
           <>
             <dt>Stored at</dt>
             <dd className="break">
-              <a href={`https://github.com/${repo}/blob/_results/_results/${row.issue}/result.json`} target="_blank" rel="noreferrer">
-                _results/{row.issue}/result.json
+              <a href={`https://github.com/${repo}/blob/_results/${row.resultPath}`} target="_blank" rel="noreferrer">
+                {row.resultPath}
               </a>
             </dd>
           </>
