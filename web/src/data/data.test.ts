@@ -3,7 +3,7 @@ import { resolveConfig } from "./config";
 import { fixtureFetcher } from "./fixtures";
 import { buildMatrix, datasetsOf, entryKey, higherIsBetter } from "./leaderboard";
 import { extractJsonBlock, isAskMeds, parseLenientJson, toRow } from "./normalize";
-import { loadAll, rowsFromIssues, rowsFromLocalFiles, withApiCache, withTimeout } from "./sources";
+import { loadAll, rowsFromAllResults, rowsFromIssues, rowsFromLocalFiles, withApiCache, withTimeout } from "./sources";
 import type { ResultRow } from "./types";
 
 const cfg = resolveConfig("");
@@ -87,6 +87,33 @@ describe("rowsFromIssues", () => {
     );
     expect(rows.map((r) => r.id)).toEqual(["pending:1"]);
     expect(rejected.map((r) => r.ref.split(" ")[0])).toEqual(["#2", "#3", "#4"]);
+  });
+  it("gives a batch issue (a JSON list) one row per entry and rejects an empty list", () => {
+    const list = (xs: unknown[]) => "```json\n" + JSON.stringify(xs) + "\n```";
+    const { rows, rejected } = rowsFromIssues(
+      [issue(5, "[Result Submission] grid", list([blob(), blob({ model: "random_predictor" })])), issue(6, "[Result Submission] e", list([]))],
+      new Set(),
+    );
+    expect(rows.map((r) => [r.id, r.issue, r.batchEntry, r.model])).toEqual([
+      ["pending:5#0", 5, 0, "meds_tab/tiny"],
+      ["pending:5#1", 5, 1, "random_predictor"],
+    ]);
+    expect(rows.every((r) => r.problems.length === 0)).toBe(true);
+    expect(rejected.map((r) => r.ref.split(" ")[0])).toEqual(["#6"]);
+  });
+});
+
+describe("rowsFromAllResults", () => {
+  it("reads single-result keys and batch-entry keys (`<issue>/<k>`)", () => {
+    const rows = rowsFromAllResults({ "41": blob(), "42/0": blob(), "42/1": blob(), other: blob() }, cfg);
+    expect(rows.map((r) => [r.id, r.issue, r.batchEntry, r.resultPath])).toEqual([
+      ["accepted:41", 41, undefined, "_results/41/result.json"],
+      ["accepted:42/0", 42, 0, "_results/42/0/result.json"],
+      ["accepted:42/1", 42, 1, "_results/42/1/result.json"],
+      ["accepted:other", undefined, undefined, "_results/other/result.json"],
+    ]);
+    expect(rows[1].issueUrl).toBe(rows[2].issueUrl);
+    expect(rows[1].issueUrl).toMatch(/\/issues\/42$/);
   });
 });
 

@@ -33,6 +33,10 @@ export interface ResultRow {
   /** GitHub issue number (accepted and pending results). */
   issue?: number;
   issueUrl?: string;
+  /** Position in a batch submission (an issue whose JSON block is a list of results), from 0. */
+  batchEntry?: number;
+  /** Path of the stored file on MEDS-DEV's `_results` branch (accepted results only). */
+  resultPath?: string;
   /** GitHub login of the issue's author (pending results only). */
   submitter?: string;
   /** URL or file name the row was loaded from: open it to see the original data. */

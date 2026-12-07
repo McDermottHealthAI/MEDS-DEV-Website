@@ -98,15 +98,21 @@ export function withApiCache(fetcher: Fetcher, store: CacheStore, opts: { ttlMs?
 const asRecord = (x: unknown): Record<string, unknown> =>
   typeof x === "object" && x !== null && !Array.isArray(x) ? (x as Record<string, unknown>) : {};
 
-/** Rows from `all_results.json`: `{"<issue>": <result blob>, ...}`. */
+/**
+ * Rows from `all_results.json`. A key is the result's folder on `_results`: `"<issue>"` for one result, or
+ * `"<issue>/<k>"` for entry `k` of a batch submission (an issue whose JSON block is a list of results).
+ */
 export function rowsFromAllResults(data: unknown, cfg: DataConfig): ResultRow[] {
   return Object.entries(asRecord(data)).map(([key, blob]) => {
-    const n = /^\d+$/.test(key) ? Number(key) : undefined;
+    const m = /^(\d+)(?:\/(\d+))?$/.exec(key);
+    const n = m ? Number(m[1]) : undefined;
     return toRow(blob, {
       id: `accepted:${key}`,
       source: "accepted",
       issue: n,
       issueUrl: n === undefined ? undefined : issueUrl(cfg.repo, n),
+      batchEntry: m?.[2] === undefined ? undefined : Number(m[2]),
+      resultPath: `_results/${key}/result.json`,
       sourceRef: `${cfg.resultsUrl} → "${key}"`,
     });
   });
@@ -148,16 +154,26 @@ export function rowsFromIssues(
       reject((e as Error).message);
       continue;
     }
-    rows.push({
-      ...toRow(blob, {
-        id: `pending:${issue.number}`,
-        source: "pending",
-        issue: issue.number,
-        issueUrl: issue.html_url,
-        sourceRef: issue.html_url,
+    // A batch submission's JSON block is a list of results: one row per entry.
+    const batch = Array.isArray(blob);
+    const entries: unknown[] = batch ? (blob as unknown[]) : [blob];
+    if (entries.length === 0) {
+      reject("The ```json``` block is an empty list");
+      continue;
+    }
+    entries.forEach((entry, k) =>
+      rows.push({
+        ...toRow(entry, {
+          id: batch ? `pending:${issue.number}#${k}` : `pending:${issue.number}`,
+          source: "pending",
+          issue: issue.number,
+          issueUrl: issue.html_url,
+          batchEntry: batch ? k : undefined,
+          sourceRef: issue.html_url,
+        }),
+        submitter: issue.user?.login,
       }),
-      submitter: issue.user?.login,
-    });
+    );
   }
   return { rows, rejected };
 }
