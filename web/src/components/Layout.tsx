@@ -8,7 +8,8 @@ import { AskMedsLink } from "./AskMedsLink";
 export const MEDS_SITE = "https://medical-event-data-standard.github.io";
 export const DOCS = `${MEDS_SITE}/docs/MEDS-DEV`;
 
-export type Page = "home" | "leaderboard" | "datasets" | "tasks" | "models" | "papers" | "docs" | "api";
+/** `explore` is a prototype reached only by its address (`?view=explore`): no navbar tab. */
+export type Page = "home" | "leaderboard" | "datasets" | "tasks" | "models" | "papers" | "docs" | "api" | "explore";
 export const PAGES: [Page, string][] = [
   ["home", "Overview"],
   ["leaderboard", "Leaderboard"],
