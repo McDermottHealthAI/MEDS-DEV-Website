@@ -20,6 +20,7 @@ import { TaskPage } from "./components/TaskPage";
 import { StylePanel } from "./components/StylePanel";
 import { useStyle } from "./styleOptions";
 import { DatasetPage } from "./components/DatasetPage";
+import { Explorer } from "./components/Explorer";
 import benchmarksYaml from "./content/benchmarks.yaml?raw";
 import { resolveConfig } from "./data/config";
 import { fixtureFetcher } from "./data/fixtures";
@@ -81,7 +82,7 @@ export function App() {
   // A model's own page (`?view=model&model=<name>`); the Models tab stays highlighted.
   const [modelParam] = useQueryState("model", "");
   const modelPage = viewParam === "model" && modelParam ? modelParam : null;
-  const page: Page = taskPage ? "tasks" : datasetPage ? "datasets" : modelPage ? "models" : PAGES.some(([p]) => p === viewParam) ? (viewParam as Page) : "home";
+  const page: Page = taskPage ? "tasks" : datasetPage ? "datasets" : modelPage ? "models" : viewParam === "explore" || PAGES.some(([p]) => p === viewParam) ? (viewParam as Page) : "home";
   const [weighting, setWeighting] = useQueryState("weighting", DEFAULT_WEIGHTING);
   const [metric, setMetric] = useQueryState("metric", DEFAULT_METRIC);
   const [sourcesParam, setSourcesParam] = useQueryState("sources", ALL_SOURCES.join(","));
@@ -519,6 +520,8 @@ export function App() {
             )}
           </main>
         )}
+
+        {page === "explore" && data && <Explorer rows={rows} weighting={weighting} metric={metric} colors={colors} onSelect={setSelected} />}
 
         {page === "docs" && data && <DocsView cfg={cfg} />}
         {page === "api" && data && <ApiView cfg={cfg} />}
