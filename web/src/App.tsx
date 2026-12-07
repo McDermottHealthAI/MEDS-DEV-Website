@@ -9,6 +9,8 @@ import { DatasetsPage, ModelsPage, TasksPage } from "./components/EntityPages";
 import { LoadingScreen } from "./components/LoadingScreen";
 import { HomePage } from "./components/HomePage";
 import { Footer, Navbar, PAGES, type Page } from "./components/Layout";
+import { ModelPage } from "./components/ModelPage";
+import { ModelLinkContext } from "./components/ModelPill";
 import { Leaderboard, type ColorBy, type SpreadKind } from "./components/Leaderboard";
 import { PapersView } from "./components/PapersView";
 import { LiteratureProvider } from "./components/Literature";
@@ -76,7 +78,10 @@ export function App() {
   const [dataset, setDataset] = useQueryState("dataset", "");
   // A dataset's own page (`?view=dataset&dataset=<name>`); the Datasets tab stays highlighted.
   const datasetPage = viewParam === "dataset" && dataset ? dataset : null;
-  const page: Page = taskPage ? "tasks" : datasetPage ? "datasets" : PAGES.some(([p]) => p === viewParam) ? (viewParam as Page) : "home";
+  // A model's own page (`?view=model&model=<name>`); the Models tab stays highlighted.
+  const [modelParam] = useQueryState("model", "");
+  const modelPage = viewParam === "model" && modelParam ? modelParam : null;
+  const page: Page = taskPage ? "tasks" : datasetPage ? "datasets" : modelPage ? "models" : PAGES.some(([p]) => p === viewParam) ? (viewParam as Page) : "home";
   const [weighting, setWeighting] = useQueryState("weighting", DEFAULT_WEIGHTING);
   const [metric, setMetric] = useQueryState("metric", DEFAULT_METRIC);
   const [sourcesParam, setSourcesParam] = useQueryState("sources", ALL_SOURCES.join(","));
@@ -155,6 +160,10 @@ export function App() {
   const openTask = useCallback((task: string) => {
     setSelected(null);
     openView({ view: "task", task });
+  }, []);
+  const openModel = useCallback((model: string) => {
+    setSelected(null);
+    openView({ view: "model", model });
   }, []);
 
   const rows = useMemo(() => (data?.rows ?? []).filter((r) => sources.has(r.source)), [data, sources]);
@@ -256,6 +265,7 @@ export function App() {
         </div>
       )}
 
+      <ModelLinkContext.Provider value={openModel}>
       <MarkdownContext.Provider value={markdownSite}>
       <LiteratureProvider registry={data?.registry} curated={CURATED.curated} live={cfg.literatureLive}>
       <div className="site-main">
@@ -297,7 +307,21 @@ export function App() {
             onOpenDataset={openDataset}
           />
         )}
-        {page === "models" && data && (
+        {modelPage && data && (
+          <ModelPage
+            model={modelPage}
+            registry={data.registry}
+            rows={data.rows}
+            cfg={cfg}
+            colors={colors}
+            onBack={() => navigate("models")}
+            onLeaderboard={(ds) => navigate("leaderboard", ds)}
+            onOpenDataset={openDataset}
+            onOpenTask={openTask}
+            onSelect={setSelected}
+          />
+        )}
+        {page === "models" && !modelPage && data && (
           <ModelsPage registry={data.registry} rows={data.rows} repo={cfg.repo} colors={colors} onNavigate={navigate} />
         )}
 
@@ -508,6 +532,7 @@ export function App() {
       </div>
       </LiteratureProvider>
       </MarkdownContext.Provider>
+      </ModelLinkContext.Provider>
 
       {selected && <ResultDrawer row={selected} repo={cfg.repo} onClose={() => setSelected(null)} onOpenTask={openTask} />}
 
