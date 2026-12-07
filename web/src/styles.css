@@ -854,21 +854,19 @@ html[data-theme="dark"] .work-type--dataset { color: var(--ifm-color-success-lig
 .explorer__hint { font-size: var(--fs-md); }
 @media (max-width: 800px) { .explorer__grid { column-gap: 2.5rem; } .explorer__newtab { width: 1.4rem; } }
 
-/* The explorer in the home page's banner: a card floating in front of the drifting names. */
+/* The explorer in the home page's banner: no card of its own; the columns float in front of the drifting names. */
 .hero-banner--explorer { padding-bottom: 3rem; }
 .explorer-float { position: relative; z-index: 1; margin: 2.5rem auto 0; max-width: 72rem; animation: explorer-float 7s ease-in-out infinite; }
 .explorer-float--still { animation: none; }
 @keyframes explorer-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-6px); } }
-.explorer--hero {
-  text-align: left; color: var(--ifm-font-color-base);
-  background: color-mix(in srgb, var(--surface) 95%, transparent); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
-  border: 1px solid color-mix(in srgb, var(--surface) 60%, transparent); border-radius: 16px; padding: 1.25rem 1.5rem 1.6rem;
-  box-shadow: 0 12px 32px rgb(0 0 0 / 0.18), 0 2px 6px rgb(0 0 0 / 0.08);
-  transition: transform 0.35s ease, box-shadow 0.35s ease;
-}
-.explorer--hero:hover, .explorer--hero:focus-within { transform: translateY(-4px); box-shadow: 0 20px 44px rgb(0 0 0 / 0.24), 0 4px 10px rgb(0 0 0 / 0.1); }
-.explorer__top--hero { margin-bottom: 1rem; align-items: center; }
-.explorer__top--hero h2 { margin: 0 0 0.15rem; font-size: var(--fs-lg); }
+.explorer--hero { text-align: left; color: inherit; background: none; border: 0; padding: 0; }
+.explorer--hero .explorer__head { border-bottom-color: color-mix(in srgb, currentColor 30%, transparent); }
+.explorer--hero .explorer__fold, .explorer--hero .explorer__full { color: inherit; }
+.explorer--hero .explorer__fold .muted, .explorer--hero .explorer__fold--all { color: inherit; opacity: 0.75; }
+.explorer--hero .explorer__item { color: var(--ifm-font-color-base); box-shadow: 0 2px 8px rgb(0 0 0 / 0.12); }
+.explorer--hero .explorer__head { text-shadow: 0 1px 6px rgb(0 0 0 / 0.35); }
+.explorer--hero .explorer__item--selected { box-shadow: inset 3px 0 0 var(--chart-hi-strong), 0 2px 8px rgb(0 0 0 / 0.12); }
+.explorer__top--hero { justify-content: flex-end; margin-bottom: 0.5rem; }
 .explorer__full { font-size: var(--fs-sm); white-space: nowrap; }
 /* A glint: the whole line brightens briefly while a spark runs along it. */
 .explorer__glint path { fill: none; stroke: currentColor; stroke-linecap: round; }
@@ -877,4 +875,4 @@ html[data-theme="dark"] .work-type--dataset { color: var(--ifm-color-success-lig
 .explorer__glint-spark { stroke-width: 3.5; stroke-dasharray: 0.16 1.2; stroke-dashoffset: 0.16; opacity: 0; filter: drop-shadow(0 0 4px currentColor); animation: explorer-glint-spark 1.6s ease-in-out both; }
 @keyframes explorer-glint-base { 0% { opacity: 0; } 35% { opacity: 0.55; } 100% { opacity: 0; } }
 @keyframes explorer-glint-spark { 0% { stroke-dashoffset: 0.16; opacity: 0; } 12% { opacity: 1; } 88% { opacity: 1; } 100% { stroke-dashoffset: -1; opacity: 0; } }
-@media (prefers-reduced-motion: reduce) { .explorer-float { animation: none; } .explorer--hero { transition: none; } .explorer__glint { display: none; } }
+@media (prefers-reduced-motion: reduce) { .explorer-float { animation: none; } .explorer__glint { display: none; } }
