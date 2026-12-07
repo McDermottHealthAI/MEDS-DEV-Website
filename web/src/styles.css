@@ -223,6 +223,46 @@ a.model-pill--link:hover { text-decoration: underline; text-underline-offset: 2p
 .heatmap .task-name .entity-link { color: inherit; }
 .heatmap .task-name .entity-link:hover { color: var(--ifm-link-color); }
 .lb-views { margin-bottom: 0.75rem; }
+/* The leaderboard page is as wide as the window, and its tables flow with the page (no box, no inner
+   scroll): the header row sticks under the navbar and the first column to the left edge. */
+.lb-page > p, .lb-page > .alert { max-width: 80rem; }
+.lb-board { margin-bottom: 1.5rem; }
+.lb-board table { display: table; margin: 0; font-size: var(--fs-sm); overflow: visible; }
+.lb-board .heatmap { width: 100%; }
+.lb-board thead th { position: sticky; top: calc(var(--ifm-navbar-height) - 1px); z-index: 2; background: var(--page); font-size: var(--fs-sm); color: var(--muted); }
+.lb-board .heatmap thead .task-head { left: 0; z-index: 3; }
+/* Wider than the page: scroll sideways in place (the header then scrolls away with the rows). */
+.lb-table--scroll { overflow-x: auto; }
+.lb-board .heatmap .task-name { white-space: normal; max-width: 26rem; }
+.lb-table--scroll thead th { position: static; }
+.lb-table--scroll .heatmap thead .task-head { position: sticky; top: auto; }
+@media (max-width: 700px) {
+  .heatmap .task-head { min-width: 10rem; }
+  .heatmap .task-name { white-space: normal; min-width: 10rem; }
+}
+.row-toggle { border: 0; background: none; padding: 0; width: 1.25rem; margin-right: 0.25rem; font: inherit; color: var(--muted); cursor: pointer; text-align: left; }
+.row-toggle:hover { color: var(--ifm-link-color); }
+.row-toggle--none { display: inline-block; cursor: default; }
+.heatmap .unit-row th.task-name { padding-left: 2.1rem; font-size: var(--fs-xs); }
+.heatmap .unit-cell { background: var(--surface-alt); font-size: var(--fs-xs); font-weight: 400; cursor: pointer; }
+.heatmap .unit-cell:hover { outline: 1px solid var(--ifm-color-primary); outline-offset: -1px; }
+.heatmap .unit-cell.empty { cursor: default; }
+.heatmap .unit-cell--best { font-weight: 700; }
+.heatmap .unit-cell--left { opacity: 0.55; }
+.ranking { border-collapse: collapse; }
+.ranking th, .ranking td { border: 0; border-bottom: 1px solid var(--border); padding: 0.5rem 0.9rem; vertical-align: middle; white-space: nowrap; }
+.ranking tr { background: none !important; }
+.ranking th { text-align: left; }
+.ranking .num { text-align: right; font-variant-numeric: tabular-nums; }
+.ranking td .badge { margin-left: 0.35rem; }
+.ranking__rank { font-weight: 600; }
+.ranking__best td { background: var(--surface-alt); }
+.ranking__h2h { cursor: default; }
+.ranking__bar-wrap { display: inline-flex; align-items: center; gap: 0.5rem; font-variant-numeric: tabular-nums; }
+.ranking__track { display: inline-block; width: 6rem; height: 6px; border-radius: 3px; background: var(--ifm-color-emphasis-200); overflow: hidden; }
+.ranking__bar { display: block; height: 100%; background: var(--chart-hi); }
+.ranking__bar--muted { background: var(--ifm-color-emphasis-500); }
+.field--narrow select { min-width: 0; }
 .lb-datasets { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin-bottom: 1rem; }
 .lb-datasets .pills { display: flex; flex-wrap: wrap; gap: 0.25rem; }
 .lb-datasets__note { font-size: var(--fs-sm); }
