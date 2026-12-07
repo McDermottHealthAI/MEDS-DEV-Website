@@ -14,7 +14,8 @@ It looks like the [MEDS website](https://medical-event-data-standard.github.io):
     order and how many rows and columns to show; all kept in `u_*` query parameters); and a grid of every task
     against every dataset showing which models have results there.
 - **Leaderboard** (`?view=leaderboard`): an overall ranking of every model, head to head over every dataset and
-    task with results (`lb=overall`, the default); and tasks × models for one dataset (`lb=dataset`), across datasets
+    task with results (`lb=overall`, the default), or over a chosen set of tasks from a fold-out list (`lbtasks=`),
+    with each model's rank change from the ranking over all tasks; and tasks × models for one dataset (`lb=dataset`), across datasets
     (`lb=across`) or with each dataset's tasks pooled (`lb=pooled`). Metric, spread and decimals (`decimals=1..4`,
     default 2; hovering shows one more) are selectable.
 - **Datasets**, **Tasks**, **Models** (`?view=datasets|tasks|models`): searchable cards built from MEDS-DEV's

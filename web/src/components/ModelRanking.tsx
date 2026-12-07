@@ -13,6 +13,25 @@ interface Hover {
 const plural = (n: number, noun: string) => `${n} ${noun}${n === 1 ? "" : "s"}`;
 const pct = (v: number | undefined) => (v === undefined ? "–" : `${Math.round(v * 100)}%`);
 
+/** With a set of tasks chosen: how a model's rank there differs from its rank over all tasks. */
+function RankShift({ rank, base }: { rank?: number; base?: number }) {
+  if (rank === undefined || base === undefined) return null;
+  const d = base - rank;
+  const title = `Rank ${base} over all tasks`;
+  if (d === 0)
+    return (
+      <span className="ranking__shift" title={title} aria-label={`${title}, unchanged`}>
+        =
+      </span>
+    );
+  return (
+    <span className={`ranking__shift ranking__shift--${d > 0 ? "up" : "down"}`} title={title} aria-label={`${title}, ${d > 0 ? "up" : "down"} ${Math.abs(d)}`}>
+      {d > 0 ? "↑" : "↓"}
+      {Math.abs(d)}
+    </span>
+  );
+}
+
 /**
  * Every model ranked on all the evidence: head to head over every (dataset, task) pair with results,
  * each pair of models compared only where both have one (see `rankModels`). The mean is shown for
@@ -72,6 +91,7 @@ export function ModelRanking({
                   <td className="num ranking__rank">
                     {m.rank ?? "–"}
                     {m.best && <span aria-label="best overall"> ★</span>}
+                    <RankShift rank={m.rank} base={m.baseRank} />
                   </td>
                   <td>
                     <ModelPill name={m.model} color={colors.get(m.model)} />
