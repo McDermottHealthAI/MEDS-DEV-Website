@@ -227,9 +227,9 @@ export function HomePage({
         animate={settings.motion === "on"}
         hero={{
           background: settings.motion === "on" && <HeroDrift lanes={lanes} colors={colors} />,
+          title: <h1 className="hero__title">MEDS-DEV</h1>,
           intro: (
             <>
-            <h1 className="hero__title">MEDS-DEV</h1>
             <p className="hero__subtitle">
               A Decentralized, Extensible Validation for machine learning research on health data.
             </p>

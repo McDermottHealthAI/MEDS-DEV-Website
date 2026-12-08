@@ -100,6 +100,8 @@ interface Point {
   y: number;
   /** The node's column (0 datasets, 1 tasks, 2 models), which floats as a whole. */
   col: number;
+  /** Scrolled (or folded) out of sight: its lines end at the edge it went past, and are drawn faint. */
+  hidden?: boolean;
 }
 
 /**
@@ -157,6 +159,7 @@ function Lines({ edges: es, pos, lit, color }: { edges: Edge[]; pos: Map<string,
         const b = pos.get(e.to);
         if (!a || !b) return null;
         const on = lit && e.matching > 0;
+        const faint = a.hidden || b.hidden;
         const w = Math.min(4, 0.8 + Math.log2(1 + (lit ? e.matching : e.results)) * 0.55);
         const stroke = color?.(e.to);
         return (
@@ -165,7 +168,7 @@ function Lines({ edges: es, pos, lit, color }: { edges: Edge[]; pos: Map<string,
             d={curve(a, b)}
             data-a={e.from}
             data-b={e.to}
-            className={`explorer__edge${on ? " explorer__edge--on" : lit ? " explorer__edge--off" : ""}${stroke ? " explorer__edge--model" : ""}`}
+            className={`explorer__edge${on ? " explorer__edge--on" : lit ? " explorer__edge--off" : ""}${stroke ? " explorer__edge--model" : ""}${faint ? " explorer__edge--hidden" : ""}`}
             style={{ strokeWidth: w, ...(stroke ? { stroke } : {}) }}
           >
             <title>{`${e.from.slice(2)} — ${e.to.slice(2)}: ${e.results} result${e.results === 1 ? "" : "s"}${lit ? `, ${e.matching} selected` : ""}`}</title>
@@ -266,9 +269,9 @@ export function Explorer({
   metric: string;
   colors: Map<string, string>;
   onSelect: (row: ResultRow) => void;
-  /** `page`: the `?view=explore` page. `hero`: the home page's banner, with the columns above `hero.intro`. */
+  /** `page`: the `?view=explore` page. `hero`: the home page's banner: `hero.title`, the columns, then `hero.intro`. */
   variant?: "page" | "hero";
-  hero?: { background?: ReactNode; intro: ReactNode };
+  hero?: { background?: ReactNode; title?: ReactNode; intro: ReactNode };
   /** Let lines light up now and then while the pointer is elsewhere, and the nodes float (off for reduced motion). */
   animate?: boolean;
 }) {
@@ -362,10 +365,15 @@ export function Explorer({
       const r = el.getBoundingClientRect();
       const col = Math.max(0, columns.indexOf(el.closest(".explorer__col")!));
       let y = r.top + r.height / 2;
+      const mid = y;
       // While a group folds or unfolds, lines to its hidden part end at its moving edge.
       const clip = el.closest(".explorer__unfold--moving")?.getBoundingClientRect();
       if (clip) y = Math.max(clip.top, Math.min(y, clip.bottom));
-      next.set(el.dataset.node!, { x0: r.left - box.left, x1: r.right - box.left, y: y - box.top - lift.current[col], col });
+      // In a column that scrolls, lines to nodes scrolled out of sight end at its top or bottom edge.
+      const view = el.closest(".explorer__scroll")?.getBoundingClientRect();
+      if (view) y = Math.max(view.top, Math.min(y, view.bottom));
+      const hidden = Math.abs(y - mid) > r.height / 2;
+      next.set(el.dataset.node!, { x0: r.left - box.left, x1: r.right - box.left, y: y - box.top - lift.current[col], col, hidden });
     });
     setPos(next);
     setSize({ w: box.width, h: box.height });
@@ -385,9 +393,20 @@ export function Explorer({
     if (!g) return;
     const ro = new ResizeObserver(measure);
     ro.observe(g);
+    // A column scrolling moves its nodes; scroll events do not bubble, so listen while capturing.
+    let frame = 0;
+    const onScroll = () => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(measure);
+    };
+    g.addEventListener("scroll", onScroll, true);
     // Web fonts change label widths once they load.
     void document.fonts?.ready.then(measure);
-    return () => ro.disconnect();
+    return () => {
+      ro.disconnect();
+      g.removeEventListener("scroll", onScroll, true);
+      cancelAnimationFrame(frame);
+    };
   }, [measure]);
 
   // Now and then, while the pointer is not over the explorer, a dataset -> task -> model path lights up.
@@ -522,6 +541,8 @@ export function Explorer({
       </Unfold>
     );
   };
+  /** In the banner, each column's list scrolls within a fixed height instead of growing the banner. */
+  const scroller = (content: ReactNode) => (variant === "hero" ? <div className="explorer__scroll">{content}</div> : content);
   const band = (
     <div className="explorer__grid" ref={grid} onKeyDown={onKeyDown}>
       <svg className="explorer__lines" width={size.w} height={size.h} aria-hidden>
@@ -532,7 +553,7 @@ export function Explorer({
 
       <div className="explorer__col" role="group" aria-label="Datasets">
         {head("dataset", cols.datasets.length)}
-        {body(
+        {scroller(body(
           "dataset",
           cols.datasets.length,
           cols.datasets.map((d) => (
@@ -555,7 +576,7 @@ export function Explorer({
               onHover={setHover}
             />
           )),
-        )}
+        ))}
       </div>
 
       <div className="explorer__col explorer__col--tasks" role="group" aria-label="Tasks">
@@ -571,7 +592,7 @@ export function Explorer({
             </button>
           ),
         )}
-        {body(
+        {scroller(body(
           "task",
           cols.groups.reduce((n, g) => n + g.tasks.length, 0),
           cols.groups.map((g) => {
@@ -621,12 +642,12 @@ export function Explorer({
               </div>
             );
           }),
-        )}
+        ))}
       </div>
 
       <div className="explorer__col" role="group" aria-label="Models">
         {head("model", cols.models.length)}
-        {body(
+        {scroller(body(
           "model",
           cols.models.length,
           cols.models.map((m) => (
@@ -645,7 +666,7 @@ export function Explorer({
               onHover={setHover}
             />
           )),
-        )}
+        ))}
       </div>
     </div>
   );
@@ -686,6 +707,7 @@ export function Explorer({
         <header className="hero hero--primary hero-banner hero-banner--explorer">
           {hero?.background}
           <div className="container">
+            {hero?.title}
             <div className="explorer-float">
               <section
                 className="explorer explorer--hero"
