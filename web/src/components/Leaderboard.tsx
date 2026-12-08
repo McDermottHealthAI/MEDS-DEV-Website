@@ -1,4 +1,5 @@
 import { Fragment, useLayoutEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode } from "react";
+import { metricLabel, metricName, weightingLabel } from "../data/metrics";
 import { higherIsBetter, unitBreakdown, type Cell, type Entry, type HeadToHead, type Matrix } from "../data/leaderboard";
 import { categoryLabel } from "../data/overview";
 import { viewHref } from "../queryState";
@@ -175,7 +176,10 @@ export function Leaderboard({
     <section className="lb-board">
       <div className="card-head">
         <h2>
-          {metric} <span className="muted">{higherIsBetter(metric) ? "higher is better" : "lower is better"}, {weighting.replace(/_/g, " ")}</span>
+          <span title={metricName(metric)}>{metricLabel(metric)}</span>{" "}
+          <span className="muted">
+            {higherIsBetter(metric) ? "higher is better" : "lower is better"}, {weightingLabel(weighting).toLowerCase()}
+          </span>
         </h2>
         <div className="legend" aria-hidden>
           <span>{colorBy === "value" && matrix.range ? fmtD(hib ? matrix.range[0] : matrix.range[1]) : "worse"}</span>
@@ -345,8 +349,8 @@ export function Leaderboard({
               ))}
             </tr>
             <tr>
-              <th className="sticky task-name" title={`Mean ${metric} over the ${rowNoun} this model has a value for, with its spread over them`}>
-                Mean {metric} over {rowNoun}
+              <th className="sticky task-name" title={`Mean ${metricLabel(metric)} over the ${rowNoun} this model has a value for, with its spread over them`}>
+                Mean {metricLabel(metric)} over {rowNoun}
               </th>
               {entries.map((e) => (
                 <td key={e.key} className="summary">
@@ -374,7 +378,7 @@ function CellTooltip({ hover, metric, byTask, over, digits }: { hover: Hover; me
         {entry.model} on {byTask ? rowKey : `${rowKey}, all tasks`}
       </div>
       <div>
-        {single ? metric : `Mean ${metric}`}: <strong>{fmt(cell.value, digits)}</strong>
+        {single ? metricLabel(metric) : `Mean ${metricLabel(metric)}`}: <strong>{fmt(cell.value, digits)}</strong>
         {cell.rank !== undefined && `, rank ${cell.rank}${cell.h2h ? " by head-to-heads" : ""}`}
         {cell.best && " ★"}
       </div>

@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { metricLabel, metricName, weightingLabel } from "../data/metrics";
 import type { ResultRow } from "../data/types";
 import { RowBadges, fmt } from "./Badges";
 
@@ -117,17 +118,17 @@ export function ResultDrawer({
       <table className="metrics">
         <thead>
           <tr>
-            <th>metric</th>
+            <th>Metric</th>
             {weightings.map((w) => (
-              <th key={w}>{w.replace(/_/g, " ")}</th>
+              <th key={w}>{weightingLabel(w)}</th>
             ))}
           </tr>
         </thead>
         <tbody>
           {metrics.map((m) => (
             <tr key={m}>
-              <td>
-                <code>{m}</code>
+              <td title={metricName(m)}>
+                {metricLabel(m)} <code className="muted">{m}</code>
               </td>
               {weightings.map((w) => (
                 <td key={w} className="num">

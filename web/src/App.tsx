@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { metricLabel, metricName, weightingLabel } from "./data/metrics";
 import { openView, scrollToHash, useQueryState } from "./queryState";
 import { ApiView } from "./components/ApiView";
 import { DocsView } from "./components/DocsView";
@@ -486,8 +487,8 @@ export function App() {
                 <span className="field__label">Metric</span>
                 <select value={metric} onChange={(e) => setMetric(e.target.value)}>
                   {[...new Set([...(catalog.get(weighting) ?? []), metric])].map((m) => (
-                    <option key={m} value={m}>
-                      {m} {leaderboard.higherIsBetter(m) ? "↑" : "↓"}
+                    <option key={m} value={m} title={metricName(m)}>
+                      {metricLabel(m)} {leaderboard.higherIsBetter(m) ? "↑" : "↓"}
                     </option>
                   ))}
                 </select>
@@ -523,7 +524,7 @@ export function App() {
                 <select value={weighting} onChange={(e) => setWeighting(e.target.value)}>
                   {[...new Set([...catalog.keys(), weighting])].map((w) => (
                     <option key={w} value={w}>
-                      {w}
+                      {weightingLabel(w)}
                     </option>
                   ))}
                 </select>

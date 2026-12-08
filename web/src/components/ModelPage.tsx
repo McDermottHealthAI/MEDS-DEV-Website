@@ -1,4 +1,5 @@
 import { useEffect, useMemo, type MouseEvent, type ReactNode } from "react";
+import { metricLabel, weightingLabel } from "../data/metrics";
 import { DEFAULT_METRIC, DEFAULT_WEIGHTING, higherIsBetter } from "../data/leaderboard";
 import { modelFamily, modelResultSummary, modelSiblings } from "../data/models";
 import { ASK_MEDS_MODELS } from "../data/normalize";
@@ -172,8 +173,8 @@ export function ModelPage({
                     Pending / local
                   </th>
                   <th className="num">Tasks</th>
-                  <th className="num" title={`${DEFAULT_METRIC}, ${DEFAULT_WEIGHTING.replace(/_/g, " ")}: mean over the tasks (newest accepted result per task), ± SD`}>
-                    Mean {DEFAULT_METRIC} {higherIsBetter(DEFAULT_METRIC) ? "↑" : "↓"}
+                  <th className="num" title={`${metricLabel(DEFAULT_METRIC)}, ${weightingLabel(DEFAULT_WEIGHTING).toLowerCase()}: mean over the tasks (newest accepted result per task), ± SD`}>
+                    Mean {metricLabel(DEFAULT_METRIC)} {higherIsBetter(DEFAULT_METRIC) ? "↑" : "↓"}
                   </th>
                   <th>Best task</th>
                   <th />

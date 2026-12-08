@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { metricLabel, metricName, weightingLabel } from "../data/metrics";
 import { higherIsBetter, type RankedModel } from "../data/leaderboard";
 import { AskMedsBadge, SourceBadge, fmt } from "./Badges";
 import { TableFlow, h2hText, spreadText, type SpreadKind } from "./Leaderboard";
@@ -59,9 +60,9 @@ export function ModelRanking({
     <section className="lb-board">
       <div className="card-head">
         <h2>
-          {metric}{" "}
+          <span title={metricName(metric)}>{metricLabel(metric)}</span>{" "}
           <span className="muted">
-            {higherIsBetter(metric) ? "higher is better" : "lower is better"}, {weighting.replace(/_/g, " ")}
+            {higherIsBetter(metric) ? "higher is better" : "lower is better"}, {weightingLabel(weighting).toLowerCase()}
           </span>
         </h2>
       </div>
@@ -78,8 +79,8 @@ export function ModelRanking({
                 Win rate
               </th>
               <th title="(dataset, task) pairs with a result for this metric">Coverage</th>
-              <th className="num" title={`Mean ${metric} over the model's own (dataset, task) pairs; not used for the rank, since models cover different pairs`}>
-                Mean {metric}
+              <th className="num" title={`Mean ${metricLabel(metric)} over the model's own (dataset, task) pairs; not used for the rank, since models cover different pairs`}>
+                Mean {metricLabel(metric)}
               </th>
             </tr>
           </thead>
