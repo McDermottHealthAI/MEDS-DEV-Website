@@ -875,7 +875,7 @@ html[data-theme="dark"] .work-type--dataset { color: var(--ifm-color-success-lig
 .explorer__group { display: flex; flex-direction: column; }
 /* Folding and unfolding: the content's row grows from or shrinks to nothing while it fades. Its spacing is margin
    inside the clipped part, so nothing jumps when it leaves. Keep the length in step with FOLD_MS in Explorer.tsx. */
-.explorer__unfold { display: grid; grid-template-rows: 1fr; }
+.explorer__unfold { display: grid; grid-template-rows: 1fr; grid-template-columns: minmax(0, 1fr); }
 .explorer__unfold-inner { min-height: 0; display: flex; flex-direction: column; gap: 0.3rem; }
 .explorer__group .explorer__unfold-inner { gap: 0.2rem; }
 .explorer__group .explorer__unfold-inner > :first-child { margin-top: 0.2rem; }
@@ -902,6 +902,8 @@ html[data-theme="dark"] .work-type--dataset { color: var(--ifm-color-success-lig
 .explorer__edge--on { stroke: var(--chart-hi-strong); stroke-opacity: 0.85; }
 .explorer__edge--model.explorer__edge--on { stroke-opacity: 0.9; }
 .explorer__edge--off { stroke-opacity: 0.18; }
+.explorer__edge--hidden, .explorer__edge--model.explorer__edge--hidden { stroke-opacity: 0.1; }
+.explorer__edge--on.explorer__edge--hidden { stroke-opacity: 0.35; }
 .explorer__chips { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin-bottom: 1rem; }
 .explorer__chip { display: inline-flex; gap: 0.35rem; align-items: center; border: 1px solid var(--border); background: var(--surface); border-radius: 999px; padding: 0.15rem 0.7rem; font: inherit; font-size: var(--fs-sm); cursor: pointer; color: inherit; }
 .explorer__chip:hover { border-color: var(--chart-hi-strong); }
@@ -926,6 +928,20 @@ html[data-theme="dark"] .work-type--dataset { color: var(--ifm-color-success-lig
 @media (prefers-reduced-motion: reduce) { .explorer-popup[open] { animation: none; } }
 /* More room between tasks and models, where the most lines cross. */
 .explorer__col--tasks { margin-right: clamp(0rem, 3vw, 3rem); }
+/* The banner: the title, then the columns, then the tagline and buttons. Each column's list scrolls within a fixed
+   height, so unfolding task groups never grows the banner (or the column) but scrolls. */
+.hero-banner--explorer .hero__title { margin-bottom: 1.75rem; }
+.hero-banner--explorer .explorer-float { margin-bottom: 2.25rem; }
+.explorer__scroll { max-height: 27rem; overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; padding: 2px 4px 6px 2px; margin: -2px -4px 0 -2px; scrollbar-width: thin; scrollbar-color: color-mix(in srgb, currentColor 35%, transparent) transparent; }
+/* Narrow screens: the columns stack, each still scrolling; lines between stacked columns would only cross the items. */
+@media (max-width: 700px) {
+  .explorer__grid { grid-template-columns: minmax(0, 1fr); row-gap: 1.5rem; }
+  .explorer__lines { display: none; }
+  .explorer__col--tasks { margin-right: 0; }
+  .explorer__scroll { max-height: 18rem; }
+  .hero-banner--explorer { padding-top: 1.5rem; }
+  .hero-banner--explorer .hero__title { font-size: 2.4rem; margin-bottom: 1rem; }
+}
 .explorer--hero { text-align: left; color: inherit; background: none; border: 0; padding: 0; }
 .explorer--hero .explorer__head { border-bottom-color: color-mix(in srgb, currentColor 30%, transparent); }
 .explorer--hero .explorer__fold, .explorer--hero .explorer__full { color: inherit; }
