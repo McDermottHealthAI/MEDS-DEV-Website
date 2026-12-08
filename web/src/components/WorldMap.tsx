@@ -1,33 +1,17 @@
 import { useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { countryName, type PlacePin } from "../data/datasetPlaces";
+import { MAX_ZOOM, WHOLE, WORLD, centred, unitsPerPixel, type View } from "../data/mapView";
 
-// The MEDS website's map projection (src/lib/worldMap/map.ts there): equirectangular, x the longitude and y minus
-// the latitude, showing the world without Antarctica. Its land outline is drawn in these units.
-const WORLD = { x: -180, y: -84, width: 360, height: 142 };
-const MAX_ZOOM = 16;
 /** A pin's radius and the label size, in pixels at the map's usual width; they keep their size as the map zooms. */
 const PIN_R = 2.3;
-
-interface View {
-  x: number;
-  y: number;
-  zoom: number;
-}
-const WHOLE: View = { x: WORLD.x, y: WORLD.y, zoom: 1 };
-
-/** A view zoomed between 1 and MAX_ZOOM, centred on (cx, cy) as far as the world allows. */
-function centred(cx: number, cy: number, zoom: number): View {
-  const z = Math.min(MAX_ZOOM, Math.max(1, zoom));
-  const [w, h] = [WORLD.width / z, WORLD.height / z];
-  const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
-  return { x: clamp(cx - w / 2, WORLD.x, WORLD.x + WORLD.width - w), y: clamp(cy - h / 2, WORLD.y, WORLD.y + WORLD.height - h), zoom: z };
-}
+/** The world is drawn three times side by side, so dragging east or west wraps round. */
+const COPIES = [-WORLD.width, 0, WORLD.width];
 
 /**
  * A world map with a pin per place that datasets come from (the MEDS website's dataset_locations.yaml), on the land
  * outline of the MEDS website's own map. Pins of `highlight`ed datasets are drawn in color and the others grey;
  * without a highlight, all are in color. Hover over a pin for its institutions and datasets; zoom with the buttons
- * or a double-click, and drag to move.
+ * or a double-click, and drag to move (east and west wrap round, so this works at the whole world too).
  */
 export function WorldMap({
   outline,
@@ -57,7 +41,10 @@ export function WorldMap({
   const ordered = [...pins].sort((a, b) => Number(lit(a)) - Number(lit(b)));
 
   /** Map units per screen pixel. */
-  const unitsPerPx = () => w / (svg.current?.getBoundingClientRect().width || 1);
+  const unitsPerPx = () => {
+    const box = svg.current?.getBoundingClientRect();
+    return unitsPerPixel(w, h, box?.width ?? 0, box?.height ?? 0);
+  };
   const zoomBy = (factor: number, cx = view.x + w / 2, cy = view.y + h / 2) => setView(centred(cx, cy, view.zoom * factor));
   const onPointerDown = (e: ReactPointerEvent<SVGSVGElement>) => {
     drag.current = { px: e.clientX, py: e.clientY, view, moved: false };
@@ -84,7 +71,7 @@ export function WorldMap({
         <button className="button button--sm button--outline button--secondary" onClick={() => zoomBy(0.5)} disabled={view.zoom <= 1} aria-label="Zoom out">
           −
         </button>
-        <button className="button button--sm button--outline button--secondary" onClick={() => setView(WHOLE)} disabled={view.zoom === 1}>
+        <button className="button button--sm button--outline button--secondary" onClick={() => setView(WHOLE)} disabled={view.zoom === 1 && view.x === WHOLE.x}>
           Whole world
         </button>
       </div>
@@ -100,27 +87,31 @@ export function WorldMap({
         onPointerCancel={() => (drag.current = null)}
         onDoubleClick={onDoubleClick}
       >
-        <rect x={WORLD.x} y={WORLD.y} width={WORLD.width} height={WORLD.height} className="world-map__sea" />
-        {outline && <path d={outline} className="world-map__land" style={{ strokeWidth: 0.25 / view.zoom }} />}
-        {ordered.map((p) => {
-          const on = lit(p);
-          const n = p.institutions.reduce((a, i) => a + i.datasets.length, 0);
-          return (
-            <g
-              key={p.key}
-              className={`world-map__pin${on ? " world-map__pin--on" : ""}`}
-              onMouseMove={(e) => setTip({ x: e.clientX, y: e.clientY, pin: p })}
-              onMouseLeave={() => setTip(null)}
-            >
-              <circle cx={p.longitude} cy={-p.latitude} r={r * (n > 1 ? 1.25 : 1)} style={{ strokeWidth: r * 0.35 }} />
-              {n > 1 && (
-                <text x={p.longitude} y={-p.latitude} dy="0.35em" textAnchor="middle" className="world-map__count" style={{ fontSize: r * 1.3 }}>
-                  {n}
-                </text>
-              )}
-            </g>
-          );
-        })}
+        <rect x={WORLD.x - WORLD.width} y={WORLD.y} width={WORLD.width * 3} height={WORLD.height} className="world-map__sea" />
+        {COPIES.map((dx) => (
+          <g key={dx} transform={dx ? `translate(${dx} 0)` : undefined}>
+            {outline && <path d={outline} className="world-map__land" style={{ strokeWidth: 0.25 / view.zoom }} />}
+            {ordered.map((p) => {
+              const on = lit(p);
+              const n = p.institutions.reduce((a, i) => a + i.datasets.length, 0);
+              return (
+                <g
+                  key={`${dx}:${p.key}`}
+                  className={`world-map__pin${on ? " world-map__pin--on" : ""}`}
+                  onMouseMove={(e) => setTip({ x: e.clientX, y: e.clientY, pin: p })}
+                  onMouseLeave={() => setTip(null)}
+                >
+                  <circle cx={p.longitude} cy={-p.latitude} r={r * (n > 1 ? 1.25 : 1)} style={{ strokeWidth: r * 0.35 }} />
+                  {n > 1 && (
+                    <text x={p.longitude} y={-p.latitude} dy="0.35em" textAnchor="middle" className="world-map__count" style={{ fontSize: r * 1.3 }}>
+                      {n}
+                    </text>
+                  )}
+                </g>
+              );
+            })}
+          </g>
+        ))}
       </svg>
       {tip && (
         <div className="tooltip" style={{ left: tip.x + 14, top: tip.y + 14 }} role="tooltip">
