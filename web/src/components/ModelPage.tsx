@@ -10,7 +10,7 @@ import { viewHref } from "../queryState";
 import { fmt } from "./Badges";
 import { Description, Refs, modelPapers, sourceUrl, useEntities } from "./EntityPages";
 import { ReadmeDetails } from "./Markdown";
-import { ModelPill } from "./ModelPill";
+import { ModelPill, useModelLabel } from "./ModelPill";
 import { ResultsTable } from "./ResultsTable";
 import { taskLabel } from "./TaskGroups";
 
@@ -61,6 +61,7 @@ export function ModelPage({
   const { repo } = cfg;
   const { o, papers } = useEntities(registry, rows, repo);
   const info = o.models.find((m) => m.name === model);
+  const label = useModelLabel()(model);
   const own = useMemo(() => rows.filter((r) => r.model === model), [rows, model]);
   const summary = useMemo(() => modelResultSummary(rows, model, DEFAULT_WEIGHTING, DEFAULT_METRIC), [rows, model]);
   const manifest = registry.raw?.models;
@@ -73,11 +74,11 @@ export function ModelPage({
   );
 
   useEffect(() => {
-    document.title = `${model} · MEDS-DEV models`;
+    document.title = `${label} · MEDS-DEV models`;
     return () => {
       document.title = "MEDS-DEV";
     };
-  }, [model]);
+  }, [label]);
 
   const back = (
     <PageLink href={viewHref({ view: "models" })} onOpen={onBack}>
@@ -108,9 +109,11 @@ export function ModelPage({
       <p className="task-eyebrow">Model{fam ? `, ${fam} family` : ""}</p>
       <h1 className="task-title model-title">
         <span className="model-title__dot" style={{ background: colors.get(model) ?? "#8a8a8a" }} aria-hidden />
-        {model}
+        {label}
       </h1>
       <p className="task-subtitle">
+        {/* The key, which MEDS-DEV's commands take; the heading shows it already when there is no display name. */}
+        {label !== model && <code title="The model's name in MEDS-DEV (model=...)">{model}</code>}
         {ASK_MEDS_MODELS.has(model) && <span className="badge askmeds">Ask-MEDS</span>}
         {!registered && <span className="badge badge--unregistered">not registered in MEDS-DEV</span>}
       </p>

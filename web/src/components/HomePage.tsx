@@ -6,7 +6,7 @@ import { useQueryState, writeParams } from "../queryState";
 import type { Registry, ResultRow } from "../data/types";
 import { ASK_MEDS } from "../content/links";
 import { AskMedsLink } from "./AskMedsLink";
-import { ModelPill } from "./ModelPill";
+import { ModelPill, useModelLabel } from "./ModelPill";
 import { UpsetPlot } from "./UpsetPlot";
 import { HeroDrift } from "./HeroDrift";
 import { Explorer } from "./Explorer";
@@ -48,6 +48,7 @@ function CoverageGrid({
   onOpen: (dataset: string) => void;
 }) {
   const [hover, setHover] = useState<Hover | null>(null);
+  const modelLabel = useModelLabel();
   // Rows: only tasks with a result (default), or every task with its categories folded.
   const [rowsMode, setRowsMode] = useQueryState("grid", "results");
   const [openCats, setOpenCats] = useState<Set<string>>(new Set());
@@ -145,7 +146,7 @@ function CoverageGrid({
                             onClick={() => (c.accepted || c.unaccepted) && onOpen(d.name)}
                           >
                             {c.models.map((m) => (
-                              <span key={m} className="model-dot" style={{ background: colors.get(m) }} aria-label={m} />
+                              <span key={m} className="model-dot" style={{ background: colors.get(m) }} aria-label={modelLabel(m)} />
                             ))}
                             {state === "supported" && <span className="coverage__open" aria-label="supported, no results yet" />}
                             {c.unaccepted > 0 && <span className="coverage__pending">+{c.unaccepted}</span>}
@@ -166,7 +167,7 @@ function CoverageGrid({
           </div>
           {hover.cell.models.length ? (
             <div>
-              {hover.cell.accepted} accepted result{hover.cell.accepted === 1 ? "" : "s"}: {hover.cell.models.join(", ")}
+              {hover.cell.accepted} accepted result{hover.cell.accepted === 1 ? "" : "s"}: {hover.cell.models.map(modelLabel).join(", ")}
             </div>
           ) : (
             <div>{hover.cell.supported ? "Supported, no results yet" : "Not a supported dataset for this task"}</div>

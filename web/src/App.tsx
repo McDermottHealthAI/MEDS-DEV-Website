@@ -11,7 +11,7 @@ import { LoadingScreen } from "./components/LoadingScreen";
 import { HomePage } from "./components/HomePage";
 import { Footer, Navbar, PAGES, type Page } from "./components/Layout";
 import { ModelPage } from "./components/ModelPage";
-import { ModelLinkContext } from "./components/ModelPill";
+import { ModelLabelContext, ModelLinkContext } from "./components/ModelPill";
 import { DEFAULT_DECIMALS, Leaderboard, type ColorBy, type SpreadKind } from "./components/Leaderboard";
 import { ModelRanking } from "./components/ModelRanking";
 import { TaskPicker } from "./components/TaskPicker";
@@ -42,6 +42,7 @@ import {
 } from "./data/leaderboard";
 import * as normalize from "./data/normalize";
 import { buildOverview, modelColors } from "./data/overview";
+import { modelLabeler } from "./data/modelNames";
 import { checkBenchmarkTags, checkCuratedNames, parseCurated } from "./data/papers";
 import { httpFetcher, loadAll, withApiCache, type LoadResult } from "./data/sources";
 import type { ResultRow, SourceKind, SourceStatus } from "./data/types";
@@ -185,6 +186,8 @@ export function App() {
     setSelected(null);
     openView({ view: "model", model });
   }, []);
+  // Each model's display name from MEDS-DEV (its key until the manifest loads, or when it has none).
+  const modelLabel = useMemo(() => modelLabeler(data?.registry.raw?.models), [data]);
 
   const rows = useMemo(() => (data?.rows ?? []).filter((r) => sources.has(r.source)), [data, sources]);
   const datasets = useMemo(() => datasetsOf(rows), [rows]);
@@ -294,6 +297,7 @@ export function App() {
 
   return (
     <div className="site">
+      <ModelLabelContext.Provider value={modelLabel}>
       <Navbar page={page} onNavigate={navigate} statuses={data?.statuses ?? []} onOpenDebug={() => setDebugOpen(true)} repo={cfg.repo} />
 
       {cfg.fixtures && (
@@ -620,6 +624,7 @@ export function App() {
 
       <StylePanel />
       <Footer repo={cfg.repo} webRef={cfg.webRef} loadedAt={data?.loadedAt} onOpenDebug={() => setDebugOpen(true)} />
+      </ModelLabelContext.Provider>
     </div>
   );
 }

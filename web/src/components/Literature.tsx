@@ -19,6 +19,7 @@ import { textMatch, type Curated } from "../data/papers";
 import type { Registry } from "../data/types";
 import { categoryLabel, formatCount, groupByCategory } from "../data/overview";
 import { taskLabel } from "../data/tasks";
+import { useModelLabel } from "./ModelPill";
 import { TaskGroups } from "./TaskGroups";
 
 export interface LiteratureState {
@@ -197,6 +198,7 @@ function WorkCard({
   const tasks = citers(work, "task");
   const datasets = citers(work, "dataset");
   const models = citers(work, "model");
+  const modelLabel = useModelLabel();
   // Tasks by the place they are defined: "p. 56", "code: labelers/ehrshot.py, line 391", or the work as a whole.
   const places = new Map<string, Set<string>>();
   for (const c of work.citations.filter((c) => c.by.kind === "task")) {
@@ -267,8 +269,8 @@ function WorkCard({
                 {" "}
                 Models:{" "}
                 {models.map((m) => (
-                  <span key={m} className="chip">
-                    {m}
+                  <span key={m} className="chip" title={modelLabel(m) === m ? undefined : m}>
+                    {modelLabel(m)}
                   </span>
                 ))}
               </>

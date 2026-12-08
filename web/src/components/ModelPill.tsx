@@ -16,22 +16,31 @@ export function inkOn(bg: string): string {
   return (l + 0.05) / 0.05 > 1.05 / (l + 0.05) ? "#1c1e21" : "#ffffff";
 }
 
+/**
+ * What to show for a model: its display name from MEDS-DEV (`metadata.display_name`), else its key (see
+ * data/modelNames.ts). Provided once by the app; links, colors and sorting keep using the key.
+ */
+export const ModelLabelContext = createContext<(key: string) => string>((key) => key);
+export const useModelLabel = () => useContext(ModelLabelContext);
+
 /** Opens a model's own page; provided once by the app, so every model label on the site links there. */
 export const ModelLinkContext = createContext<((name: string) => void) | null>(null);
 
 /**
- * A model name with its color, fixed per model. styles.css draws it as a tinted pill, a dot and name, or
+ * A model's display name (its key when it has none) with its color, fixed per model. The key, which
+ * MEDS-DEV's commands take, is in the tooltip. styles.css draws it as a tinted pill, a dot and name, or
  * a solid pill (the style panel's "Model labels"), from `--model` and the text color `--model-ink`.
  * Inside a `ModelLinkContext` it links to the model's page (`?view=model&model=<name>`), unless `link`
  * is false; a click does not also reach a clickable row around it.
  */
 export function ModelPill({ name, color = "#8a8a8a", link = true }: { name: string; color?: string; link?: boolean }) {
   const open = useContext(ModelLinkContext);
+  const label = useModelLabel()(name);
   const style = { "--model": color, "--model-ink": inkOn(color) } as CSSProperties;
   if (!open || !link)
     return (
-      <span className="model-pill" style={style}>
-        {name}
+      <span className="model-pill" style={style} title={label === name ? undefined : name}>
+        {label}
       </span>
     );
   return (
@@ -39,7 +48,7 @@ export function ModelPill({ name, color = "#8a8a8a", link = true }: { name: stri
       className="model-pill model-pill--link"
       style={style}
       href={viewHref({ view: "model", model: name })}
-      title={`${name}: open the model's page`}
+      title={`${label === name ? name : `${label} (${name})`}: open the model's page`}
       onClick={(e) => {
         e.stopPropagation();
         if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
@@ -47,7 +56,7 @@ export function ModelPill({ name, color = "#8a8a8a", link = true }: { name: stri
         open(name);
       }}
     >
-      {name}
+      {label}
     </a>
   );
 }
