@@ -2,6 +2,7 @@ import { useState } from "react";
 import { metricLabel, metricName, weightingLabel } from "../data/metrics";
 import type { ResultRow } from "../data/types";
 import { RowBadges, fmt } from "./Badges";
+import { useModelLabel } from "./ModelPill";
 
 /** Everything about one result: where it came from, all metrics, problems, and the raw JSON. */
 export function ResultDrawer({
@@ -17,6 +18,7 @@ export function ResultDrawer({
   onOpenTask?: (task: string) => void;
 }) {
   const [copied, setCopied] = useState(false);
+  const modelLabel = useModelLabel()(row.model);
   const metrics = [...new Set(Object.values(row.metrics).flatMap((m) => Object.keys(m)))].sort();
   const weightings = Object.keys(row.metrics);
   const raw = JSON.stringify(row.raw, null, 2);
@@ -52,6 +54,8 @@ export function ResultDrawer({
         </dd>
         <dt>Model</dt>
         <dd>
+          {/* The display name, and the key that MEDS-DEV's commands and the result's JSON use. */}
+          {modelLabel !== row.model && <>{modelLabel} </>}
           <code>{row.model}</code>
         </dd>
         <dt>Version</dt>

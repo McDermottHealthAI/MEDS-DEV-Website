@@ -2,6 +2,7 @@
  * The landing page's numbers: what MEDS-DEV registers (datasets, tasks, models), which task runs on
  * which dataset (a task's `metadata.supported_datasets`), and which models have results where.
  */
+import { modelDisplayNames } from "./modelNames";
 import type { Registry, ResultRow } from "./types";
 
 export interface DatasetInfo {
@@ -25,6 +26,8 @@ export interface TaskInfo {
 
 export interface ModelInfo {
   name: string;
+  /** `metadata.display_name` in MEDS-DEV, if set: what is shown for the model (see modelNames.ts). */
+  displayName?: string;
   description?: string;
   links: string[];
   registered: boolean;
@@ -95,6 +98,7 @@ export function buildOverview(registry: Registry, rows: ResultRow[]): Overview {
   const dsMeta = entities(registry.raw?.datasets);
   const taskMeta = entities(registry.raw?.tasks);
   const modelMeta = entities(registry.raw?.models);
+  const displayNames = modelDisplayNames(registry.raw?.models);
 
   const byDataset = count(accepted, (r) => r.dataset);
   const byTask = count(accepted, (r) => r.task);
@@ -134,6 +138,7 @@ export function buildOverview(registry: Registry, rows: ResultRow[]): Overview {
     const md = modelMeta.get(name) ?? {};
     return {
       name,
+      displayName: displayNames.get(name),
       description: typeof md.description === "string" ? md.description : undefined,
       links: strList(md.links),
       registered: modelMeta.has(name),

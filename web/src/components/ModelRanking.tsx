@@ -3,7 +3,7 @@ import { metricLabel, metricName, weightingLabel } from "../data/metrics";
 import { higherIsBetter, type RankedModel } from "../data/leaderboard";
 import { AskMedsBadge, SourceBadge, fmt } from "./Badges";
 import { TableFlow, h2hText, spreadText, type SpreadKind } from "./Leaderboard";
-import { ModelPill } from "./ModelPill";
+import { ModelPill, useModelLabel } from "./ModelPill";
 
 interface Hover {
   x: number;
@@ -55,6 +55,7 @@ export function ModelRanking({
 }) {
   const [hover, setHover] = useState<Hover | null>(null);
   const byKey = new Map(ranking.map((m) => [m.key, m]));
+  const modelLabel = useModelLabel();
   const maxUnits = Math.max(1, ...ranking.map((m) => m.units));
   return (
     <section className="lb-board">
@@ -170,7 +171,7 @@ export function ModelRanking({
       </TableFlow>
       {hover?.model.h2h && (
         <div className="tooltip" style={{ left: hover.x + 14, top: hover.y + 14 }} role="tooltip">
-          <div className="tt-title">{hover.model.model}</div>
+          <div className="tt-title">{modelLabel(hover.model.model)}</div>
           <div>
             {h2hText(hover.model.h2h)}; won {hover.model.h2h.unitWins} of{" "}
             {hover.model.h2h.unitWins + hover.model.h2h.unitLosses + hover.model.h2h.unitTies} comparisons on a shared (dataset, task)
@@ -181,7 +182,7 @@ export function ModelRanking({
               .map(([k, r]) => (
                 <li key={k}>
                   <span>
-                    {r.won > r.lost ? "beats" : r.won < r.lost ? "loses to" : "draws with"} {byKey.get(k)?.model ?? k}
+                    {r.won > r.lost ? "beats" : r.won < r.lost ? "loses to" : "draws with"} {modelLabel(byKey.get(k)?.model ?? k)}
                     {byKey.get(k)?.source !== "accepted" && byKey.get(k) ? ` [${byKey.get(k)?.source}]` : ""}
                   </span>{" "}
                   <strong>

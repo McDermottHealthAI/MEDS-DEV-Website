@@ -21,6 +21,7 @@ import { categoryLabel } from "../data/overview";
 import { taskLabel } from "../data/tasks";
 import type { ResultRow } from "../data/types";
 import { useQueryState, viewHref } from "../queryState";
+import { useModelLabel } from "./ModelPill";
 import { ResultsTable } from "./ResultsTable";
 
 const TITLES: Record<Column, string> = { dataset: "Datasets", task: "Tasks", model: "Models" };
@@ -205,6 +206,7 @@ function ModelPopup({
   onClose: () => void;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
+  const label = useModelLabel()(model);
   useEffect(() => {
     const d = ref.current;
     if (d && !d.open) d.showModal?.();
@@ -221,8 +223,8 @@ function ModelPopup({
     >
       <div className="explorer-popup__body">
         <div className="explorer-popup__head">
-          <h2 id="explorer-popup-title">
-            <span className="explorer__dot" style={{ "--model": color ?? "#8a8a8a" } as CSSProperties} aria-hidden /> {model}
+          <h2 id="explorer-popup-title" title={label === model ? undefined : model}>
+            <span className="explorer__dot" style={{ "--model": color ?? "#8a8a8a" } as CSSProperties} aria-hidden /> {label}
           </h2>
           <button className="explorer-popup__close" onClick={() => ref.current?.close()} aria-label="Close">
             ×
@@ -275,6 +277,7 @@ export function Explorer({
   const [ds, setDs] = useQueryState("x_ds", "");
   const [task, setTask] = useQueryState("x_task", "");
   const [model, setModel] = useQueryState("x_model", "");
+  const modelLabel = useModelLabel();
   const [openParam, setOpenParam] = useQueryState("x_open", "");
   const [foldParam, setFoldParam] = useQueryState("x_fold", "");
   const sel: Selection = useMemo(() => ({ dataset: ds, task, model }), [ds, task, model]);
@@ -505,7 +508,7 @@ export function Explorer({
     <div className="explorer__item explorer__item--all" data-node={nodeId(c, "", layout)}>
       <button className="explorer__select" data-column={c} onClick={() => toggleColumn(c)} title="Unfold">
         <span className="explorer__label">
-          {sel[c] ? (c === "task" ? (sel.task.includes("/") ? taskLabel(sel.task) : categoryLabel(sel.task)) : sel[c]) : `All ${n} ${NOUN[c]}s`}
+          {sel[c] ? (c === "task" ? (sel.task.includes("/") ? taskLabel(sel.task) : categoryLabel(sel.task)) : c === "model" ? modelLabel(sel.model) : sel[c]) : `All ${n} ${NOUN[c]}s`}
         </span>
       </button>
     </div>
@@ -635,7 +638,7 @@ export function Explorer({
               node={nodeId("model", m.name, layout)}
               column="model"
               name={m.name}
-              label={m.name}
+              label={modelLabel(m.name)}
               color={colors.get(m.name) ?? "#8a8a8a"}
               count={count(reach.model, m.name, m.results)}
               selected={sel.model === m.name}
@@ -663,7 +666,7 @@ export function Explorer({
               .filter((c) => sel[c])
               .map((c) => (
                 <button key={c} className="explorer__chip" onClick={() => setSel({ ...sel, [c]: "" })} title={`Clear the ${NOUN[c]}`}>
-                  <span className="muted">{NOUN[c]}</span> {c === "task" && !sel.task.includes("/") ? `${categoryLabel(sel.task)} (all)` : sel[c]} <span aria-hidden>×</span>
+                  <span className="muted">{NOUN[c]}</span> {c === "task" && !sel.task.includes("/") ? `${categoryLabel(sel.task)} (all)` : c === "model" ? modelLabel(sel.model) : sel[c]} <span aria-hidden>×</span>
                 </button>
               ))}
             <button className="button button--sm button--secondary" onClick={() => setSel(NO_SELECTION)}>

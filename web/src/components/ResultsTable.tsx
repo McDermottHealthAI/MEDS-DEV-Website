@@ -3,7 +3,7 @@ import { metricLabel } from "../data/metrics";
 import { metricValue } from "../data/leaderboard";
 import type { ResultRow } from "../data/types";
 import { RowBadges, fmt } from "./Badges";
-import { ModelPill } from "./ModelPill";
+import { ModelPill, useModelLabel } from "./ModelPill";
 
 type Col = "issue" | "dataset" | "task" | "model" | "value" | "version" | "timestamp";
 
@@ -25,6 +25,7 @@ export function ResultsTable({
 }) {
   const [sort, setSort] = useState<{ col: Col; desc: boolean }>({ col: "timestamp", desc: true });
   const [q, setQ] = useState("");
+  const modelLabel = useModelLabel();
 
   const shown = useMemo(() => {
     const needle = q.toLowerCase();
@@ -35,13 +36,13 @@ export function ResultsTable({
       return r[sort.col];
     };
     return rows
-      .filter((r) => !needle || JSON.stringify([...(showDataset ? [r.dataset] : []), r.task, r.model, r.version, r.source, r.issue, r.askMeds ? "ask-meds" : ""]).toLowerCase().includes(needle))
+      .filter((r) => !needle || JSON.stringify([...(showDataset ? [r.dataset] : []), r.task, r.model, modelLabel(r.model), r.version, r.source, r.issue, r.askMeds ? "ask-meds" : ""]).toLowerCase().includes(needle))
       .sort((a, b) => {
         const [x, y] = [key(a), key(b)];
         const c = typeof x === "number" && typeof y === "number" ? x - y : String(x).localeCompare(String(y));
         return sort.desc ? -c : c;
       });
-  }, [rows, q, sort, weighting, metric, showDataset]);
+  }, [rows, q, sort, weighting, metric, showDataset, modelLabel]);
 
   const H = ({ col, children }: { col: Col; children: React.ReactNode }) => (
     <th aria-sort={sort.col === col ? (sort.desc ? "descending" : "ascending") : "none"}>

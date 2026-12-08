@@ -3,6 +3,7 @@ import { COUNT_OPTIONS, DEFAULT_UPSET, DIM_LABEL, categoryOf, computeUpset, type
 import type { ResultRow, SourceKind } from "../data/types";
 import { categoryLabel } from "../data/overview";
 import { useQueryState } from "../queryState";
+import { useModelLabel } from "./ModelPill";
 
 const SOURCE_OPTIONS: { value: string; label: string }[] = [
   { value: "accepted", label: "Accepted only" },
@@ -80,6 +81,7 @@ export function UpsetPlot({
   const [maxSets, setMaxSets] = useQueryState("u_nsets", CAP(DEFAULT_UPSET.maxSets));
   const [maxInts, setMaxInts] = useQueryState("u_nint", CAP(DEFAULT_UPSET.maxIntersections));
   const [more, setMore] = useState(false);
+  const modelLabel = useModelLabel();
 
   const sets = (Object.keys(COUNT_OPTIONS) as Dim[]).includes(setsParam as Dim) ? (setsParam as Dim) : DEFAULT_UPSET.sets;
   const countOptions = COUNT_OPTIONS[sets];
@@ -103,6 +105,9 @@ export function UpsetPlot({
   const [hoverSet, setHoverSet] = useState<string | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
   const keyOf = (x: Intersection) => x.sets.join("\u0000");
+  // What is shown for a set or element value: a model's display name, else the value itself (the key).
+  const shown = (dim: Dim, v: string) => (dim === "model" ? modelLabel(v) : v);
+  const setNames = (xs: string[]) => xs.map((x) => shown(sets, x));
   const selectedInt = result.intersections.find((x) => keyOf(x) === selected) ?? null;
 
   const countLabel = count.label.toLowerCase();
@@ -112,7 +117,7 @@ export function UpsetPlot({
 
   // Layout
   const n = result.intersections.length;
-  const longest = Math.max(8, ...result.sets.map((s) => s.name.length));
+  const longest = Math.max(8, ...result.sets.map((s) => shown(sets, s.name).length));
   const labelW = Math.min(330, Math.round(longest * 6.6) + 16);
   const chars = Math.floor((labelW - 16) / 6.6);
   const x0 = SET_W + labelW;
@@ -224,8 +229,8 @@ export function UpsetPlot({
                     {s.size}
                   </text>
                   <text x={x0 - 8} y={y + ROW / 2} dy="0.35em" textAnchor="end" className="upset__label">
-                    <title>{s.name}</title>
-                    {fit(s.name, chars)}
+                    <title>{shown(sets, s.name) === s.name ? s.name : `${shown(sets, s.name)} (${s.name})`}</title>
+                    {fit(shown(sets, s.name), chars)}
                   </text>
                 </g>
               );
@@ -248,7 +253,7 @@ export function UpsetPlot({
                   tabIndex={0}
                   role="button"
                   aria-pressed={isSel}
-                  aria-label={`${x.size} ${countLabel} in ${how} ${x.sets.join(", ")}`}
+                  aria-label={`${x.size} ${countLabel} in ${how} ${setNames(x.sets).join(", ")}`}
                   onMouseMove={showTip(i)}
                   onMouseLeave={() => setTip(null)}
                   onFocus={showTip(i)}
@@ -280,11 +285,11 @@ export function UpsetPlot({
             <strong>{tipInt.size.toLocaleString()}</strong> {tipInt.size === 1 ? elementOne : countLabel}
           </div>
           <div className="tt-title">
-            in {how}: {tipInt.sets.join(", ")}
+            in {how}: {setNames(tipInt.sets).join(", ")}
           </div>
           <ul className="upset__tip-list">
             {tipInt.elements.slice(0, 8).map((e) => (
-              <li key={e.join("\u0000")}>{e.join(", ")}</li>
+              <li key={e.join("\u0000")}>{e.map((v, k) => shown(count.dims[k], v)).join(", ")}</li>
             ))}
           </ul>
           {tipInt.size > 8 && <div className="muted">and {tipInt.size - 8} more</div>}
@@ -296,7 +301,7 @@ export function UpsetPlot({
           <div className="card-head">
             <h3 className="margin-bottom--none">
               {plural(selectedInt.size, elementOne, countLabel)} in {how}{" "}
-              {selectedInt.sets.length <= 2 ? selectedInt.sets.join(" and ") : `these ${selectedInt.sets.length} ${DIM_LABEL[sets].many.toLowerCase()}`}
+              {selectedInt.sets.length <= 2 ? setNames(selectedInt.sets).join(" and ") : `these ${selectedInt.sets.length} ${DIM_LABEL[sets].many.toLowerCase()}`}
             </h3>
             <button className="button button--sm button--secondary" onClick={() => setSelected(null)}>
               Close
@@ -306,7 +311,7 @@ export function UpsetPlot({
             <p className="upset__chips">
               {selectedInt.sets.map((x) => (
                 <span key={x} className="badge badge--secondary">
-                  {x}
+                  {shown(sets, x)}
                 </span>
               ))}
             </p>
@@ -331,7 +336,7 @@ export function UpsetPlot({
                         {v}
                       </button>
                     ) : (
-                      v
+                      shown(count.dims[k], v)
                     )}
                   </span>
                 ))}
@@ -363,7 +368,7 @@ export function UpsetPlot({
             <tbody>
               {result.intersections.map((x) => (
                 <tr key={keyOf(x)}>
-                  <td>{x.sets.join(", ")}</td>
+                  <td>{setNames(x.sets).join(", ")}</td>
                   <td>{x.sets.length}</td>
                   <td>{x.size}</td>
                 </tr>

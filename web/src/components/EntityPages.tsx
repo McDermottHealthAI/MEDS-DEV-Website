@@ -4,7 +4,7 @@ import { NO_FILTERS, filtersActive, matchesFilters, taskTags } from "../data/tas
 import { shortName, taskSources } from "../data/literature";
 import { Fragment, useMemo, useState, type ReactNode } from "react";
 import { ASK_MEDS } from "../content/links";
-import { buildOverview, categoryLabel, formatCount, groupByCategory, plainText } from "../data/overview";
+import { buildOverview, categoryLabel, formatCount, groupByCategory, plainText, type ModelInfo } from "../data/overview";
 import { ASK_MEDS_MODELS } from "../data/normalize";
 import { benchmarkMembers, bibLink, entityPapers, shortAuthors, type Curated, type EntityPapers } from "../data/papers";
 import { entityReadme, newTaskUrl } from "../data/tasks";
@@ -536,8 +536,8 @@ export function ModelsPage({
   // Models with only pending or local results (e.g. Ask-MEDS's meds_tab/medsboost) are listed too.
   const unaccepted = [...new Set(rows.filter((r) => r.source !== "accepted").map((r) => r.model))]
     .filter((name) => !o.models.some((m) => m.name === name))
-    .map((name) => ({ name, description: undefined, links: [] as string[], registered: false, results: 0 }));
-  const shown = [...o.models, ...unaccepted].filter((m) => matches(q, m.name, m.description));
+    .map((name): ModelInfo => ({ name, description: undefined, links: [], registered: false, results: 0 }));
+  const shown = [...o.models, ...unaccepted].filter((m) => matches(q, m.name, m.displayName, m.description));
   const sourcesOf = (model: string) => [...new Set(rows.filter((r) => r.model === model && r.source !== "accepted").map((r) => r.source))];
   const byDataset = (model: string) => {
     const m = new Map<string, number>();
@@ -579,6 +579,8 @@ export function ModelsPage({
               key={m.name}
               anchors={anchorsFor(m.name)}
               title={<ModelPill name={m.name} color={colors.get(m.name)} />}
+              // The key, which MEDS-DEV's commands take, under a display name.
+              subtitle={m.displayName && <code className="entity-path">{m.name}</code>}
               badges={
                 <>
                   {ASK_MEDS_MODELS.has(m.name) && <span className="badge askmeds">Ask-MEDS</span>}

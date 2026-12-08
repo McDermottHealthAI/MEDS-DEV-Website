@@ -7,7 +7,7 @@ import type { Spread } from "../data/spread";
 import { taskLabel } from "../data/tasks";
 import type { ResultRow } from "../data/types";
 import { AskMedsBadge, SourceBadge, fmt } from "./Badges";
-import { ModelPill } from "./ModelPill";
+import { ModelPill, useModelLabel } from "./ModelPill";
 
 /** Sequential ramp (one hue, light to dark); 9 steps. Colors live in CSS (`--seq-N`). */
 const STEPS = 9;
@@ -140,6 +140,7 @@ export function Leaderboard({
   onOpenDataset: (dataset: string) => void;
 }) {
   const [hover, setHover] = useState<Hover | null>(null);
+  const modelLabel = useModelLabel();
   const byTask = matrix.rowKind === "task";
   /** What a cell averages over, and what the footer's mean is over. */
   const over = byTask ? "datasets" : "tasks";
@@ -315,7 +316,7 @@ export function Leaderboard({
                             <td
                               key={e.key}
                               className={`cell unit-cell${best ? " unit-cell--best" : ""}${left ? " unit-cell--left" : ""}`}
-                              title={`${e.model} on ${byTask ? `${rk}, ${p.unit}` : `${p.unit}, ${rk}`}: ${fmtHover(p.value)}${
+                              title={`${modelLabel(e.model)} on ${byTask ? `${rk}, ${p.unit}` : `${p.unit}, ${rk}`}: ${fmtHover(p.value)}${
                                 p.all.length > 1 ? ` (newest of ${p.all.length})` : ""
                               }${best ? `; best on this ${unitNoun}` : ""}${left ? "; left out of the row's mean (not shared by every model)" : ""}. Click to open the result.`}
                               onClick={() => onSelect(p.row)}
@@ -369,13 +370,14 @@ export function Leaderboard({
 
 function CellTooltip({ hover, metric, byTask, over, digits }: { hover: Hover; metric: string; byTask: boolean; over: string; digits: number }) {
   const { cell, entry, rowKey } = hover;
+  const modelLabel = useModelLabel();
   const single = cell.parts.length === 1;
   const stats = cell.stats;
   const shown = cell.parts.slice(0, TOOLTIP_PARTS);
   return (
     <div className="tooltip" style={{ left: hover.x + 14, top: hover.y + 14 }} role="tooltip">
       <div className="tt-title">
-        {entry.model} on {byTask ? rowKey : `${rowKey}, all tasks`}
+        {modelLabel(entry.model)} on {byTask ? rowKey : `${rowKey}, all tasks`}
       </div>
       <div>
         {single ? metricLabel(metric) : `Mean ${metricLabel(metric)}`}: <strong>{fmt(cell.value, digits)}</strong>

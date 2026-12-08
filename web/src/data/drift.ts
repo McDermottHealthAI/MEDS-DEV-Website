@@ -23,7 +23,8 @@ export interface DriftLane {
   speed: number;
 }
 
-type Named = { name: string; results?: number };
+/** `displayName` (a model's, see modelNames.ts) is shown instead of the name. */
+type Named = { name: string; results?: number; displayName?: string };
 
 /** A small seeded random generator (mulberry32), so the layout is the same on every visit. */
 function rng(seed: number) {
@@ -60,15 +61,15 @@ export function buildLanes(
   const rand = rng(seed);
   const withResults = (t: Named) => (t.results ?? 0) > 0;
   const tasks = [...shuffle(src.tasks.filter(withResults), rand), ...shuffle(src.tasks.filter((t) => !withResults(t)), rand)].slice(0, maxTasks);
-  const kinds: [DriftKind, Named[], (n: string) => string][] = [
-    ["dataset", shuffle(src.datasets, rand), (n) => n],
-    ["task", shuffle(tasks, rand), taskLabel],
-    ["model", shuffle(src.models, rand), (n) => n],
+  const kinds: [DriftKind, Named[], (x: Named) => string][] = [
+    ["dataset", shuffle(src.datasets, rand), (x) => x.name],
+    ["task", shuffle(tasks, rand), (x) => taskLabel(x.name)],
+    ["model", shuffle(src.models, rand), (x) => x.displayName ?? x.name],
   ];
   const dealt: DriftItem[][] = Array.from({ length: lanes }, () => []);
   kinds.forEach(([kind, xs, label], k) => {
     const start = Math.floor((k * lanes) / kinds.length);
-    xs.forEach((x, i) => dealt[(start + i) % lanes].push({ kind, name: x.name, label: short(label(x.name)) }));
+    xs.forEach((x, i) => dealt[(start + i) % lanes].push({ kind, name: x.name, label: short(label(x)) }));
   });
   return dealt.map((items, i) => {
     const depth = 0.35 + 0.65 * rand();
