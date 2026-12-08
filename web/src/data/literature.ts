@@ -201,7 +201,29 @@ function bibIdent(e: BibEntry): Ident {
   if (eprint && /^\d{4}\.\d{4,5}/.test(eprint)) return arxivIdent(eprint.replace(/v\d+$/, ""));
   if (url) return identify(url);
   const slug = (title ?? e.key).toLowerCase().replace(/[^a-z0-9]+/g, "-");
-  return { key: `bib:${slug}`, kind: "paper", url: "", label: title ?? e.key };
+  // Nothing to link to: a search for the title, so the entry is still clickable.
+  const search = title ? `https://scholar.google.com/scholar?q=${encodeURIComponent(`"${title}"`)}` : "";
+  return { key: `bib:${slug}`, kind: "paper", url: search, label: title ?? e.key };
+}
+
+/**
+ * Whether `link` (one of an entity's metadata.links) is the proceedings page of bib entry `e`, which has no DOI,
+ * eprint or URL of its own: a PMLR page whose id is the first author's family name and the year
+ * (proceedings.mlr.press/v158/pang21a.html), or a NeurIPS page of the entry's year for a NeurIPS entry.
+ */
+export function bibMatchesLink(e: BibEntry, link: string): boolean {
+  const year = Number(e.fields.year);
+  if (!year) return false;
+  const first = bibFamily((e.fields.author ?? "").split(/\s+and\s+/)[0] ?? "")
+    .normalize("NFD")
+    .replace(/[^a-zA-Z]/g, "")
+    .toLowerCase();
+  const pmlr = /proceedings\.mlr\.press\/v\d+\/([a-z]+)(\d{2})[a-z]*\.html/i.exec(link);
+  if (pmlr) return !!first && pmlr[1].toLowerCase() === first && Number(pmlr[2]) === year % 100;
+  const neurips = /(?:proceedings|papers)\.(?:neurips|nips)\.cc\/paper(?:_files)?\/(?:paper\/)?(\d{4})\//i.exec(link);
+  const venue = `${e.fields.booktitle ?? ""} ${e.fields.journal ?? ""}`;
+  if (neurips) return Number(neurips[1]) === year && /neural information processing|neurips|nips/i.test(venue);
+  return false;
 }
 
 function bibMeta(e: BibEntry): WorkMeta {
@@ -241,8 +263,13 @@ export function collectWorks(raw: { datasets: unknown; tasks: unknown; models: u
       const metadata = rec(rec(data.entity).metadata);
       for (const l of Array.isArray(metadata.links) ? metadata.links : [])
         if (typeof l === "string" && l.trim()) cite(identify(l), l, { kind, name }, "link");
+      const links = (Array.isArray(metadata.links) ? metadata.links : []).filter((l): l is string => typeof l === "string");
       if (typeof data.refs === "string")
-        for (const e of parseBibtex(data.refs)) {
+        for (const parsed of parseBibtex(data.refs)) {
+          // An entry without a link of its own is the same work as the proceedings page the entity links, if any.
+          const { doi, eprint, url } = parsed.fields;
+          const page = doi || eprint || url ? undefined : links.find((l) => bibMatchesLink(parsed, l));
+          const e = page ? { ...parsed, fields: { ...parsed.fields, url: page } } : parsed;
           const id = bibIdent(e);
           seed(work(id), bibMeta(e));
           cite(id, id.url, { kind, name }, "bib");
