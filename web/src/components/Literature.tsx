@@ -115,7 +115,13 @@ export function WorkLine({ work, locations }: { work: Work; locations?: string[]
   return (
     <span className="work-line">
       <span className={`badge work-type work-type--${work.kind}`}>{typeLabel(work)}</span>{" "}
-      <a href={work.url || undefined} target="_blank" rel="noreferrer" className="work-line__title">
+      <a
+        href={work.url || undefined}
+        target="_blank"
+        rel="noreferrer"
+        className="work-line__title"
+        title={work.key.startsWith("bib:") && work.url ? "No DOI or link in refs.bib: searches Google Scholar for this title" : undefined}
+      >
         {m.title ?? work.label}
       </a>
       {(by || m.year || venue) && (

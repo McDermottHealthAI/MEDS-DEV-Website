@@ -305,3 +305,46 @@ describe("merging by title", () => {
     expect(applyMetadata(lit, new Map([["doi:10.13026/x", { title: "MIMIC-IV", source: "DataCite" }]])).works).toHaveLength(2);
   });
 });
+
+describe("refs.bib entries without a link", () => {
+  const model = (refs: string, links: string[]) => ({ data: { refs, entity: { metadata: { links } } } });
+  const lit = collectWorks(
+    {
+      tasks: {},
+      datasets: {},
+      models: {
+        cehrbert: model(
+          "@inproceedings{pang2021cehr, title={CEHR-BERT: Incorporating temporal information}, author={Pang, Chao and Jiang, Xinzhuo}, booktitle={Machine Learning for Health}, year={2021}, organization={PMLR}}",
+          ["https://proceedings.mlr.press/v158/pang21a.html"],
+        ),
+        retain: model(
+          "@inproceedings{choi2016retain, title={RETAIN: An Interpretable Predictive Model}, author={Choi, Edward}, booktitle={Advances in Neural Information Processing Systems}, year={2016}}",
+          ["https://proceedings.neurips.cc/paper/2016/hash/231141b34c82aa95e48810a9d1b33a79-Abstract.html", "https://github.com/mp2893/retain"],
+        ),
+        other: model("@article{x, title={A paper nobody links}, author={Doe, J}, year={2020}}", ["https://proceedings.mlr.press/v1/smith19a.html"]),
+      },
+    },
+    { benchmarks: [], task_sources: {} } as unknown as Curated,
+  );
+  const of = (name: string) => lit.works.filter((w) => w.citations.some((c) => c.by.name === name));
+
+  it("are the same work as the entity's proceedings link they describe (PMLR: first author and year)", () => {
+    const ws = of("cehrbert");
+    expect(ws).toHaveLength(1);
+    expect(ws[0].url).toBe("https://proceedings.mlr.press/v158/pang21a.html");
+    expect(ws[0].meta).toMatchObject({ title: "CEHR-BERT: Incorporating temporal information", year: 2021, source: "bib" });
+  });
+
+  it("match a NeurIPS proceedings link by year and venue", () => {
+    const ws = of("retain").filter((w) => w.kind === "paper");
+    expect(ws).toHaveLength(1);
+    expect(ws[0].url).toContain("proceedings.neurips.cc");
+    expect(ws[0].meta.title).toBe("RETAIN: An Interpretable Predictive Model");
+  });
+
+  it("otherwise link to a search for their title, so they are still clickable", () => {
+    const w = of("other").find((x) => x.meta.title === "A paper nobody links")!;
+    expect(w.url).toBe("https://scholar.google.com/scholar?q=%22A%20paper%20nobody%20links%22");
+    expect(of("other")).toHaveLength(2);
+  });
+});
