@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { metricLabel } from "../data/metrics";
 import { metricValue } from "../data/leaderboard";
 import type { ResultRow } from "../data/types";
 import { RowBadges, fmt } from "./Badges";
@@ -66,7 +67,7 @@ export function ResultsTable({
               {showDataset && <H col="dataset">Dataset</H>}
               <H col="task">Task</H>
               <H col="model">Model</H>
-              <H col="value">{metric}</H>
+              <H col="value">{metricLabel(metric)}</H>
               <H col="version">Version</H>
               <H col="timestamp">Timestamp</H>
               <th>Flags</th>

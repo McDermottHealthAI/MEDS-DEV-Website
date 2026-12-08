@@ -5,7 +5,7 @@
 import { summarize, type Spread } from "./spread";
 import type { ResultRow, SourceKind } from "./types";
 
-export const DEFAULT_WEIGHTING = "samples_equally_weighted";
+export const DEFAULT_WEIGHTING = "subjects_equally_weighted";
 export const DEFAULT_METRIC = "roc_auc_score";
 
 /** Metrics where lower is better (e.g. `calibration_error`). Everything else: higher is better. */
