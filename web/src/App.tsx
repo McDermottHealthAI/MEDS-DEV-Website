@@ -23,6 +23,8 @@ import { StylePanel } from "./components/StylePanel";
 import { useStyle } from "./styleOptions";
 import { DatasetPage } from "./components/DatasetPage";
 import { Explorer } from "./components/Explorer";
+import { MinCoverageField, useMinCoverage } from "./components/MinCoverage";
+import { coverage, filterByCoverage } from "./data/coverage";
 import benchmarksYaml from "./content/benchmarks.yaml?raw";
 import { resolveConfig } from "./data/config";
 import { fixtureFetcher } from "./data/fixtures";
@@ -113,6 +115,8 @@ export function App() {
   const [matchParam, setMatch] = useQueryState("match", "0");
   const spread: SpreadKind = spreadParam === "ci" ? "ci" : "sd";
   const [colorParam, setColorBy] = useQueryState("color", "value");
+  // Hide models with results on fewer than this share (%) of the (dataset, task) pairs in view.
+  const [minCov] = useMinCoverage();
   const colorBy: ColorBy = colorParam === "rank" ? "rank" : "value";
 
   const reload = useCallback(
@@ -200,27 +204,33 @@ export function App() {
     const keep = multi ? new Set(chosenDatasets) : new Set([activeDataset]);
     return rows.filter((r) => keep.has(r.dataset));
   }, [rows, multi, chosenDatasets, activeDataset]);
-  const catalog = useMemo(() => metricCatalog(datasetRows), [datasetRows]);
+  // Coverage counts the pairs of the view's datasets (all tasks, every model), then drops the models below it.
+  const lbTotalPairs = useMemo(() => coverage(datasetRows).totalPairs, [datasetRows]);
+  const lbCovered = useMemo(() => filterByCoverage(datasetRows, minCov), [datasetRows, minCov]);
+  const lbRows = lbCovered.rows;
+  const exploreCovered = useMemo(() => filterByCoverage(rows, minCov), [rows, minCov]);
+  const exploreTotalPairs = useMemo(() => coverage(rows).totalPairs, [rows]);
+  const catalog = useMemo(() => metricCatalog(lbRows), [lbRows]);
   const taskCounts = useMemo(() => {
     const m = new Map<string, number>();
-    for (const r of datasetRows) m.set(r.task, (m.get(r.task) ?? 0) + 1);
+    for (const r of lbRows) m.set(r.task, (m.get(r.task) ?? 0) + 1);
     return m;
-  }, [datasetRows]);
+  }, [lbRows]);
   const taskOptions = useMemo(() => [...taskCounts.keys()].sort(), [taskCounts]);
   const chosenTasks = useMemo(() => decodeDatasets(lbTasksParam, taskOptions), [lbTasksParam, taskOptions]);
   const taskSubset = chosenTasks.length < taskOptions.length;
   const ranking = useMemo(() => {
     if (lbView !== "overall") return [];
-    const all = rankModels(datasetRows, weighting, metric);
-    return taskSubset ? withBaseRanks(rankModels(datasetRows, weighting, metric, new Set(chosenTasks)), all) : all;
-  }, [datasetRows, weighting, metric, lbView, taskSubset, chosenTasks]);
+    const all = rankModels(lbRows, weighting, metric);
+    return taskSubset ? withBaseRanks(rankModels(lbRows, weighting, metric, new Set(chosenTasks)), all) : all;
+  }, [lbRows, weighting, metric, lbView, taskSubset, chosenTasks]);
   const matrix = useMemo(
     () =>
-      buildMatrix(datasetRows, weighting, metric, {
+      buildMatrix(lbRows, weighting, metric, {
         ...(lbView === "pooled" ? DATASET_ROWS : TASK_ROWS),
         matched: (lbView === "across" || lbView === "pooled") && matchParam === "1",
       }),
-    [datasetRows, weighting, metric, lbView, matchParam],
+    [lbRows, weighting, metric, lbView, matchParam],
   );
   const toggleDataset = (d: string) =>
     setDatasetsParam(
@@ -273,8 +283,8 @@ export function App() {
     setSourcesParam(ALL_SOURCES.filter((x) => next.has(x)).join(","));
   };
   const counts = (s: SourceKind) => data?.rows.filter((r) => r.source === s).length ?? 0;
-  const modelsShown = new Set(datasetRows.map((r) => r.model)).size;
-  const tasksShown = new Set(datasetRows.map((r) => r.task)).size;
+  const modelsShown = new Set(lbRows.map((r) => r.model)).size;
+  const tasksShown = new Set(lbRows.map((r) => r.task)).size;
 
   const debug = debugOpen && data && (
     <div className="container margin-vert--md">
@@ -390,7 +400,7 @@ export function App() {
             </ul>
 
             <p>
-              {datasetRows.length} results from {modelsShown} models on {tasksShown} tasks in{" "}
+              {lbRows.length} results from {modelsShown} models on {tasksShown} tasks in{" "}
               {multi ? (
                 <strong>
                   {chosenDatasets.length} of {fullDatasets.length} datasets
@@ -399,6 +409,12 @@ export function App() {
                 <strong>{activeDataset || "…"}</strong>
               )}
               .{" "}
+              {lbCovered.hidden.length > 0 && (
+                <>
+                  {lbCovered.hidden.length} model{lbCovered.hidden.length === 1 ? " is" : "s are"} hidden: with results on fewer than{" "}
+                  {minCov}% of the {lbTotalPairs} (dataset, task) pairs here (see Min. coverage).{" "}
+                </>
+              )}
               {lbView === "overall" && taskSubset && (
                 <>
                   Ranked on{" "}
@@ -523,6 +539,7 @@ export function App() {
                   ))}
                 </select>
               </label>
+              <MinCoverageField hidden={lbCovered.hidden} totalPairs={lbTotalPairs} />
               <label className="field">
                 <span className="field__label">Weighting</span>
                 <select value={weighting} onChange={(e) => setWeighting(e.target.value)}>
@@ -565,7 +582,7 @@ export function App() {
 
             {!data ? (
               <p className="muted">Loading…</p>
-            ) : datasetRows.length === 0 ? (
+            ) : lbRows.length === 0 ? (
               <div className="alert alert--info">
                 {multi && chosenDatasets.length === 0
                   ? "Choose at least one dataset."
@@ -590,7 +607,16 @@ export function App() {
           </main>
         )}
 
-        {page === "explore" && data && <Explorer rows={rows} weighting={weighting} metric={metric} colors={colors} onSelect={setSelected} />}
+        {page === "explore" && data && (
+          <Explorer
+            rows={exploreCovered.rows}
+            weighting={weighting}
+            metric={metric}
+            colors={colors}
+            onSelect={setSelected}
+            controls={<MinCoverageField hidden={exploreCovered.hidden} totalPairs={exploreTotalPairs} />}
+          />
+        )}
 
         {page === "docs" && data && <DocsView cfg={cfg} />}
         {page === "api" && data && <ApiView cfg={cfg} />}

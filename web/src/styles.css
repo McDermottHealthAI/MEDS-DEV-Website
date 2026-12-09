@@ -857,6 +857,7 @@ html[data-theme="dark"] .work-type--dataset { color: var(--ifm-color-success-lig
 .explorer__top { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; margin-bottom: 1.25rem; }
 .explorer__top h1 { margin-bottom: 0.25rem; }
 .explorer__top p { margin: 0; max-width: 52rem; font-size: var(--fs-sm); }
+.explorer__controls { display: flex; align-items: flex-start; gap: 0.75rem; flex-wrap: wrap; justify-content: flex-end; }
 .explorer__badge { background: var(--chart-tint-strong); color: var(--ifm-font-color-base); }
 .explorer__grid { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.45fr) minmax(0, 1.05fr); column-gap: clamp(3.5rem, 8vw, 7.5rem); align-items: start; }
 .explorer__lines { position: absolute; inset: 0; pointer-events: none; overflow: visible; z-index: 0; }

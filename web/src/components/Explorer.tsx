@@ -265,6 +265,7 @@ export function Explorer({
   variant = "page",
   hero,
   animate = false,
+  controls,
 }: {
   rows: ResultRow[];
   weighting: string;
@@ -276,6 +277,8 @@ export function Explorer({
   hero?: { background?: ReactNode; title?: ReactNode; intro: ReactNode };
   /** Let lines light up now and then while the pointer is elsewhere, and the nodes float (off for reduced motion). */
   animate?: boolean;
+  /** Extra controls beside the page's title (the page variant only), e.g. the minimum model coverage. */
+  controls?: ReactNode;
 }) {
   const [ds, setDs] = useQueryState("x_ds", "");
   const [task, setTask] = useQueryState("x_task", "");
@@ -760,7 +763,10 @@ export function Explorer({
                 <span aria-hidden> ↗</span> opens an item's page in a new tab. Arrow keys move between items.
               </p>
             </div>
-            <span className="explorer__badge badge">Prototype</span>
+            <div className="explorer__controls">
+              {controls}
+              <span className="explorer__badge badge">Prototype</span>
+            </div>
           </div>
           {band}
         </div>

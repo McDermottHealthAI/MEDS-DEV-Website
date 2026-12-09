@@ -10,6 +10,8 @@ import { ModelPill, useModelLabel } from "./ModelPill";
 import { UpsetPlot } from "./UpsetPlot";
 import { HeroDrift } from "./HeroDrift";
 import { Explorer } from "./Explorer";
+import { useMinCoverage } from "./MinCoverage";
+import { filterByCoverage } from "../data/coverage";
 import { DEFAULT_METRIC, DEFAULT_WEIGHTING } from "../data/leaderboard";
 import { buildLanes } from "../data/drift";
 import { useStyle } from "../styleOptions";
@@ -206,6 +208,9 @@ export function HomePage({
   };
   const withResults = (xs: { results: number }[]) => xs.filter((x) => x.results > 0).length;
   const { settings } = useStyle();
+  // The explorer hides models below the minimum coverage, as on the leaderboard and the Explore page.
+  const [minCov] = useMinCoverage();
+  const explorerRows = useMemo(() => filterByCoverage(rows, minCov).rows, [rows, minCov]);
   const lanes = useMemo(
     () =>
       buildLanes({
@@ -220,7 +225,7 @@ export function HomePage({
     <>
       <Explorer
         variant="hero"
-        rows={rows}
+        rows={explorerRows}
         weighting={DEFAULT_WEIGHTING}
         metric={DEFAULT_METRIC}
         colors={colors}
