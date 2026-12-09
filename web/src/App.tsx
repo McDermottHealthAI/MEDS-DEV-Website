@@ -116,7 +116,7 @@ export function App() {
   const spread: SpreadKind = spreadParam === "ci" ? "ci" : "sd";
   const [colorParam, setColorBy] = useQueryState("color", "value");
   // Hide models with results on fewer than this share (%) of the (dataset, task) pairs in view.
-  const [minCov] = useMinCoverage();
+  const [minCov, setMinCov] = useMinCoverage();
   const colorBy: ColorBy = colorParam === "rank" ? "rank" : "value";
 
   const reload = useCallback(
@@ -539,7 +539,7 @@ export function App() {
                   ))}
                 </select>
               </label>
-              <MinCoverageField hidden={lbCovered.hidden} totalPairs={lbTotalPairs} />
+              <MinCoverageField value={minCov} onChange={setMinCov} hidden={lbCovered.hidden} totalPairs={lbTotalPairs} />
               <label className="field">
                 <span className="field__label">Weighting</span>
                 <select value={weighting} onChange={(e) => setWeighting(e.target.value)}>
@@ -614,7 +614,7 @@ export function App() {
             metric={metric}
             colors={colors}
             onSelect={setSelected}
-            controls={<MinCoverageField hidden={exploreCovered.hidden} totalPairs={exploreTotalPairs} />}
+            controls={<MinCoverageField value={minCov} onChange={setMinCov} hidden={exploreCovered.hidden} totalPairs={exploreTotalPairs} />}
           />
         )}
 

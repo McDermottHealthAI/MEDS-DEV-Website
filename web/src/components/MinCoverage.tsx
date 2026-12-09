@@ -2,7 +2,10 @@ import { MIN_COVERAGE_OPTIONS, parseMinCoverage } from "../data/coverage";
 import { useQueryState } from "../queryState";
 import { useModelLabel } from "./ModelPill";
 
-/** The minimum model coverage, in percent, from the URL (`mincov`; default 5). */
+/**
+ * The minimum model coverage, in percent, from the URL (`mincov`; default 5). Each call keeps its own
+ * copy, so the component that filters with it must own it and hand it to `MinCoverageField`.
+ */
 export function useMinCoverage(): [number, (percent: number) => void] {
   const [param, setParam] = useQueryState("mincov", "");
   return [parseMinCoverage(param), (p) => setParam(String(p))];
@@ -12,8 +15,18 @@ export function useMinCoverage(): [number, (percent: number) => void] {
  * The "Min. coverage" picker: hides models with results on fewer than this share of the (dataset, task)
  * pairs in view, and says which ones are hidden.
  */
-export function MinCoverageField({ hidden, totalPairs }: { hidden: string[]; totalPairs: number }) {
-  const [minCov, setMinCov] = useMinCoverage();
+export function MinCoverageField({
+  value: minCov,
+  onChange: setMinCov,
+  hidden,
+  totalPairs,
+}: {
+  /** The threshold in percent; owned by the page that filters with it (see `useMinCoverage`). */
+  value: number;
+  onChange: (percent: number) => void;
+  hidden: string[];
+  totalPairs: number;
+}) {
   const label = useModelLabel();
   const options = [...new Set([...MIN_COVERAGE_OPTIONS, minCov])].sort((a, b) => a - b);
   const need = Math.ceil((minCov / 100) * totalPairs - 1e-9);
