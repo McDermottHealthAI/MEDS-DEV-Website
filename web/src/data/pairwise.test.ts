@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bootstrapDraws, histogram, pairwise, rng, verdictColor, VERDICT_COLORS } from "./pairwise";
+import { bootstrapDraws, boxStats, histogram, pairwise, rng, verdictColor, VERDICT_COLORS } from "./pairwise";
 import type { ResultRow } from "./types";
 
 const W = "subjects_equally_weighted";
@@ -114,6 +114,12 @@ describe("pairwise", () => {
 describe("helpers", () => {
   it("bins with clamping", () => {
     expect(histogram([-1, 0, 0.1, 0.49, 0.5, 2], 0, 1, 2)).toEqual([4, 2]);
+  });
+  it("gives a box plot's 2.5/25/50/75/97.5th percentiles", () => {
+    const xs = Array.from({ length: 401 }, (_, k) => k / 400); // 0, 0.0025, ..., 1
+    expect(boxStats(xs)).toEqual({ lo: 0.025, q1: 0.25, median: 0.5, q3: 0.75, hi: 0.975 });
+    expect(boxStats([3, 1, 2])?.median).toBe(2);
+    expect(boxStats([])).toBeUndefined();
   });
   it("mixes the verdict colours", () => {
     expect(verdictColor({ pBetter: 1, pEqual: 0, pWorse: 0 })).toBe(VERDICT_COLORS.light.better);

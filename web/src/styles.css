@@ -997,6 +997,11 @@ html[data-theme="dark"] .work-type--dataset { color: var(--ifm-color-success-lig
 .pw-cell--empty { color: var(--ifm-color-emphasis-500); background: var(--ifm-color-emphasis-100); }
 .pw-band { fill: var(--ifm-color-emphasis-300); opacity: 0.55; }
 .pw-zero { stroke: var(--ifm-font-color-base); stroke-dasharray: 2 2; stroke-width: 0.8; vector-effect: non-scaling-stroke; }
+.pw-tick { stroke: var(--ifm-color-emphasis-300); stroke-width: 0.6; vector-effect: non-scaling-stroke; }
+.pw-whisker { stroke: var(--ifm-color-emphasis-700); stroke-width: 1.2; vector-effect: non-scaling-stroke; }
+.pw-box { stroke: var(--ifm-color-emphasis-800); stroke-width: 1; vector-effect: non-scaling-stroke; }
+.pw-median { stroke: var(--ifm-font-color-base); stroke-width: 2; vector-effect: non-scaling-stroke; }
+.pw-observed { fill: var(--ifm-font-color-base); stroke: var(--ifm-background-color, #fff); stroke-width: 0.8; vector-effect: non-scaling-stroke; }
 .pw-axis { stroke: var(--ifm-color-emphasis-500); stroke-width: 1; vector-effect: non-scaling-stroke; }
 .pw-rank { fill: var(--ifm-color-emphasis-500); }
 .pw-rank--top { fill: var(--ifm-color-emphasis-800); }
