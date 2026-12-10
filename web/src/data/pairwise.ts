@@ -268,6 +268,22 @@ export function pairwise(
   };
 }
 
+/** A box plot's five numbers: 2.5th, 25th, 50th, 75th and 97.5th percentiles. */
+export interface BoxStats {
+  lo: number;
+  q1: number;
+  median: number;
+  q3: number;
+  hi: number;
+}
+
+/** The box plot of `xs` (whiskers at the 95% interval); undefined when empty. */
+export function boxStats(xs: ArrayLike<number>): BoxStats | undefined {
+  if (!xs.length) return undefined;
+  const s = Float64Array.from(xs).sort();
+  return { lo: quantile(s, 0.025), q1: quantile(s, 0.25), median: quantile(s, 0.5), q3: quantile(s, 0.75), hi: quantile(s, 0.975) };
+}
+
 /** Bins `xs` into `bins` equal bins over [lo, hi]; values outside are clamped to the end bins. */
 export function histogram(xs: ArrayLike<number>, lo: number, hi: number, bins: number): number[] {
   const out = new Array<number>(bins).fill(0);

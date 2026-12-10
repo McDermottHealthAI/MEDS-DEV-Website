@@ -7,6 +7,7 @@ import {
   DRAW_OPTIONS,
   MARGIN_OPTIONS,
   VERDICT_COLORS,
+  boxStats,
   histogram,
   pairwise,
   verdictColor,
@@ -37,7 +38,62 @@ function niceLimit(v: number): number {
   return ([1, 2, 5, 10].find((m) => m * e >= v - 1e-12) as number) * e;
 }
 
-/** Upper triangle: the histogram of δ = row − column over the draws, on the figure's shared x-axis. */
+/** Round tick values inside [lo, hi] (always 0), for faint guides shared by every cell. */
+function ticks([lo, hi]: [number, number]): number[] {
+  const step = niceLimit((hi - lo) / 5);
+  const out: number[] = [];
+  for (let t = Math.ceil(lo / step) * step; t <= hi + 1e-12; t += step) out.push(Math.abs(t) < 1e-12 ? 0 : t);
+  return out;
+}
+
+/** The cell's header: observed δ and the number of shared pairs. */
+function DeltaHead({ cell }: { cell: PairCell }) {
+  return (
+    <span className="pw-cell__delta">
+      {cell.observed === undefined ? (
+        "no shared pair"
+      ) : (
+        <>
+          {sgn(cell.observed)} <span className="pw-cell__n">n={cell.shared}</span>
+        </>
+      )}
+    </span>
+  );
+}
+
+/**
+ * Upper triangle, default: a horizontal box plot of δ = row − column over the draws, on the figure's
+ * shared x-axis: whiskers at the 95% interval, box from the 25th to 75th percentile, a tick at the
+ * median and a dot at the observed δ. All cells share the axis and the faint ticks, so sweeping along a
+ * row or down a column shows the box move as the opponent changes.
+ */
+function DeltaBox({ cell, axis: [lo, hi], margin, dark, label }: { cell: PairCell; axis: [number, number]; margin: number; dark: boolean; label: string }) {
+  const b = boxStats(cell.draws);
+  const x = (v: number) => Math.max(0, Math.min(HIST_W, ((v - lo) / (hi - lo)) * HIST_W));
+  const mid = HIST_H / 2;
+  const fill = verdictColor(cell, dark);
+  return (
+    <div className={`pw-cell pw-cell--hist${cell.shared && cell.shared < FEW_SHARED ? " pw-cell--few" : ""}`} title={label}>
+      <DeltaHead cell={cell} />
+      {b && (
+        <svg viewBox={`0 0 ${HIST_W} ${HIST_H}`} preserveAspectRatio="none" aria-hidden>
+          <rect className="pw-band" x={x(-margin)} y={0} width={Math.max(0.5, x(margin) - x(-margin))} height={HIST_H} />
+          {ticks([lo, hi]).map((t) => (t === 0 ? null : <line key={t} className="pw-tick" x1={x(t)} x2={x(t)} y1={0} y2={HIST_H} />))}
+          <line className="pw-zero" x1={x(0)} x2={x(0)} y1={0} y2={HIST_H} />
+          <line className="pw-whisker" x1={x(b.lo)} x2={x(b.hi)} y1={mid} y2={mid} />
+          <line className="pw-whisker" x1={x(b.lo)} x2={x(b.lo)} y1={mid - 7} y2={mid + 7} />
+          <line className="pw-whisker" x1={x(b.hi)} x2={x(b.hi)} y1={mid - 7} y2={mid + 7} />
+          <rect className="pw-box" x={x(b.q1)} y={mid - 13} width={Math.max(0.8, x(b.q3) - x(b.q1))} height={26} fill={fill} />
+          <line className="pw-median" x1={x(b.median)} x2={x(b.median)} y1={mid - 13} y2={mid + 13} />
+          {cell.observed !== undefined && <circle className="pw-observed" cx={x(cell.observed)} cy={mid} r={2.4} />}
+          <line className="pw-axis" x1={0} x2={HIST_W} y1={HIST_H - 0.5} y2={HIST_H - 0.5} />
+        </svg>
+      )}
+    </div>
+  );
+}
+
+/** Upper triangle, alternative: the histogram of δ = row − column over the draws, on the shared x-axis. */
 function DeltaHistogram({ cell, axis: [lo, hi], margin, dark, label }: { cell: PairCell; axis: [number, number]; margin: number; dark: boolean; label: string }) {
   const c = dark ? VERDICT_COLORS.dark : VERDICT_COLORS.light;
   const counts = histogram(cell.draws, lo, hi, BINS);
@@ -46,15 +102,7 @@ function DeltaHistogram({ cell, axis: [lo, hi], margin, dark, label }: { cell: P
   const bw = HIST_W / BINS;
   return (
     <div className={`pw-cell pw-cell--hist${cell.shared && cell.shared < FEW_SHARED ? " pw-cell--few" : ""}`} title={label}>
-      <span className="pw-cell__delta">
-        {cell.observed === undefined ? (
-          "no shared pair"
-        ) : (
-          <>
-            {sgn(cell.observed)} <span className="pw-cell__n">n={cell.shared}</span>
-          </>
-        )}
-      </span>
+      <DeltaHead cell={cell} />
       {cell.draws.length > 0 && (
         <svg viewBox={`0 0 ${HIST_W} ${HIST_H}`} preserveAspectRatio="none" aria-hidden>
           <rect className="pw-band" x={x(-margin)} y={0} width={Math.max(0.5, x(margin) - x(-margin))} height={HIST_H} />
@@ -191,6 +239,9 @@ export function PairwiseView({
 }) {
   const [marginParam, setMargin] = useQueryState("pw_d", String(DEFAULT_MARGIN));
   const [drawsParam, setDraws] = useQueryState("pw_b", String(DEFAULT_DRAWS));
+  // Upper cells as box plots (default: easy to compare along a row or column) or histograms.
+  const [plotParam, setPlot] = useQueryState("pw_plot", "box");
+  const plot = plotParam === "hist" ? "hist" : "box";
   const margin = MARGIN_OPTIONS.includes(Number(marginParam)) ? Number(marginParam) : DEFAULT_MARGIN;
   const draws = DRAW_OPTIONS.includes(Number(drawsParam)) ? Number(drawsParam) : DEFAULT_DRAWS;
   const { dark } = useStyle();
@@ -199,6 +250,10 @@ export function PairwiseView({
   // The shared x-axis: round limits around the bulk of all draws (0.5th to 99.5th percentile; anything
   // beyond lands in the end bins), always showing 0 and the ±d band.
   const axis: [number, number] = [-niceLimit(Math.max(-pw.range[0], 2 * margin)), niceLimit(Math.max(pw.range[1], 2 * margin))];
+  const tickStep = (() => {
+    const t = ticks(axis);
+    return t.length > 1 ? +(t[1] - t[0]).toPrecision(6) : undefined;
+  })();
   const M = pw.models.length;
   const name = (m: PairwiseModel) => `${label(m.model)}${m.source === "accepted" ? "" : ` [${m.source}]`}`;
   const metricText = metricLabel(metric);
@@ -212,6 +267,10 @@ export function PairwiseView({
         ? [`Only ${c.shared} shared pair${c.shared === 1 ? "" : "s"}: resampling tasks cannot show how uncertain this is.`]
         : []),
       `${a} vs ${b}: δ = ${sgn(c.observed as number, 4)} ${metricText} (${higherIsBetter(metric) ? "" : "sign flipped so > 0 = better; "}mean over ${c.shared} shared pair${c.shared === 1 ? "" : "s"})`,
+      ...(() => {
+        const b = boxStats(c.draws);
+        return b ? [`Bootstrap δ: median ${sgn(b.median, 4)}, 50% in [${sgn(b.q1, 4)}, ${sgn(b.q3, 4)}], 95% in [${sgn(b.lo, 4)}, ${sgn(b.hi, 4)}]`] : [];
+      })(),
       `P(${a} better by > ${margin}) = ${p2(c.pBetter)}`,
       `P(|δ| ≤ ${margin}) = ${p2(c.pEqual)}`,
       `P(${b} better by > ${margin}) = ${p2(c.pWorse)}`,
@@ -229,7 +288,12 @@ export function PairwiseView({
         </h2>
       </div>
       <p className="pw__intro">
-        Above the diagonal: the distribution of δ = row − column (mean {metricText} difference on the pairs both have{higherIsBetter(metric) ? "" : ", sign flipped so > 0 means the row is better"}) over {pw.draws} bootstrap draws, all on one x-axis from {sgn(axis[0], 2)} to {sgn(axis[1], 2)} (values beyond it fall in the end bins); the dashed line is 0, the grey band ±d. On the diagonal: how often each model lands at each rank (1 at the top). Below: P(higher-listed better by &gt; d) / P(|δ| ≤ d) / P(lower-listed better by &gt; d). Models are in the overall ranking's order; n is the number of pairs a comparison is on, and faded cells (n &lt; {FEW_SHARED}) are too few for task resampling to show their uncertainty.{" "}
+        Above the diagonal: the distribution of δ = row − column (mean {metricText} difference on the pairs both have{higherIsBetter(metric) ? "" : ", sign flipped so > 0 means the row is better"}) over {pw.draws} bootstrap draws,{" "}
+        {plot === "box"
+          ? "as a box plot: whiskers span 95% of draws, the box the middle 50%, with a tick at the median and a dot at the observed δ. "
+          : "as a histogram. "}
+        All cells share one x-axis from {sgn(axis[0], 2)} to {sgn(axis[1], 2)}
+        {tickStep ? `, with faint lines every ${tickStep}` : ""} (values beyond it are drawn at its ends), so sweeping along a row or down a column shows the difference move; the dashed line is 0, the grey band ±d. On the diagonal: how often each model lands at each rank (1 at the top). Below: P(higher-listed better by &gt; d) / P(|δ| ≤ d) / P(lower-listed better by &gt; d). Models are in the overall ranking's order; n is the number of pairs a comparison is on, and faded cells (n &lt; {FEW_SHARED}) are too few for task resampling to show their uncertainty.{" "}
         <strong>
           {pw.withDraws === 0
             ? `Uncertainty from resampling the ${pw.units} (dataset, task) pairs only: no result carries patient-level bootstrap draws yet.`
@@ -245,6 +309,13 @@ export function PairwiseView({
                 {d}
               </option>
             ))}
+          </select>
+        </label>
+        <label className="field field--narrow" title="How the cells above the diagonal show the bootstrap distribution of δ">
+          <span className="field__label">Plot</span>
+          <select value={plot} onChange={(e) => setPlot(e.target.value)}>
+            <option value="box">Box plots</option>
+            <option value="hist">Histograms</option>
           </select>
         </label>
         <label className="field field--narrow" title="Bootstrap draws">
@@ -280,7 +351,11 @@ export function PairwiseView({
                   i === j ? (
                     <RankCell key={o.key} model={m} total={pw.draws} name={name(m)} />
                   ) : i < j ? (
-                    <DeltaHistogram key={o.key} cell={pw.cells[i][j] as PairCell} axis={axis} margin={margin} dark={dark} label={pairLabel(pw.cells[i][j] as PairCell)} />
+                    plot === "box" ? (
+                      <DeltaBox key={o.key} cell={pw.cells[i][j] as PairCell} axis={axis} margin={margin} dark={dark} label={pairLabel(pw.cells[i][j] as PairCell)} />
+                    ) : (
+                      <DeltaHistogram key={o.key} cell={pw.cells[i][j] as PairCell} axis={axis} margin={margin} dark={dark} label={pairLabel(pw.cells[i][j] as PairCell)} />
+                    )
                   ) : (
                     <VerdictCell key={o.key} cell={pw.cells[j][i] as PairCell} dark={dark} label={pairLabel(pw.cells[j][i] as PairCell)} />
                   ),
