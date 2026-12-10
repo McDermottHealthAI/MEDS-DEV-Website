@@ -25,7 +25,7 @@ import { useStyle } from "./styleOptions";
 import { DatasetPage } from "./components/DatasetPage";
 import { Explorer } from "./components/Explorer";
 import { MinCoverageField, useMinCoverage } from "./components/MinCoverage";
-import { coverage, filterByCoverage } from "./data/coverage";
+import { coverage, filterByCoverage, hasValue } from "./data/coverage";
 import benchmarksYaml from "./content/benchmarks.yaml?raw";
 import { resolveConfig } from "./data/config";
 import { fixtureFetcher } from "./data/fixtures";
@@ -207,11 +207,13 @@ export function App() {
     return rows.filter((r) => keep.has(r.dataset));
   }, [rows, multi, chosenDatasets, activeDataset]);
   // Coverage counts the pairs of the view's datasets (all tasks, every model), then drops the models below it.
-  const lbTotalPairs = useMemo(() => coverage(datasetRows).totalPairs, [datasetRows]);
-  const lbCovered = useMemo(() => filterByCoverage(datasetRows, minCov), [datasetRows, minCov]);
+  // Only results with a value for the selected weighting and metric count: a failed run is not coverage.
+  const counted = useMemo(() => hasValue(weighting, metric), [weighting, metric]);
+  const lbTotalPairs = useMemo(() => coverage(datasetRows, counted).totalPairs, [datasetRows, counted]);
+  const lbCovered = useMemo(() => filterByCoverage(datasetRows, minCov, counted), [datasetRows, minCov, counted]);
   const lbRows = lbCovered.rows;
-  const exploreCovered = useMemo(() => filterByCoverage(rows, minCov), [rows, minCov]);
-  const exploreTotalPairs = useMemo(() => coverage(rows).totalPairs, [rows]);
+  const exploreCovered = useMemo(() => filterByCoverage(rows, minCov, counted), [rows, minCov, counted]);
+  const exploreTotalPairs = useMemo(() => coverage(rows, counted).totalPairs, [rows, counted]);
   const catalog = useMemo(() => metricCatalog(lbRows), [lbRows]);
   const taskCounts = useMemo(() => {
     const m = new Map<string, number>();
@@ -415,7 +417,7 @@ export function App() {
               .{" "}
               {lbCovered.hidden.length > 0 && (
                 <>
-                  {lbCovered.hidden.length} model{lbCovered.hidden.length === 1 ? " is" : "s are"} hidden: with results on fewer than{" "}
+                  {lbCovered.hidden.length} model{lbCovered.hidden.length === 1 ? " is" : "s are"} hidden: with a {metricLabel(metric)} value on fewer than{" "}
                   {minCov}% of the {lbTotalPairs} (dataset, task) pairs here (see Min. coverage).{" "}
                 </>
               )}
