@@ -2,7 +2,7 @@
  * Pairwise uncertainty: for every pair of models, the bootstrap distribution of the difference in mean
  * score, δ = row − column, on the (dataset, task) pairs both have a result for; the probability that the
  * higher-listed model is better by more than a margin d, practically equivalent (|δ| ≤ d), or worse; and
- * how often each model lands at each rank.
+ * how each model's rank is distributed over its (dataset, task) pairs.
  *
  * Each bootstrap draw resamples the (dataset, task) pairs with replacement (task-level uncertainty:
  * which tasks happen to be in the benchmark). When results also carry patient-level bootstrap draws
@@ -40,8 +40,14 @@ export interface PairwiseModel {
   units: number;
   /** Mean of its values over its own pairs (for reference; models cover different pairs). */
   mean: number;
-  /** `rankCounts[r]`: draws in which the model ranked r + 1. */
+  /**
+   * `rankCounts[r]`: the model's (dataset, task) pairs on which it ranked r + 1 among the shown models
+   * with a result there (ties share the best rank; pairs where it is alone are not counted). Point
+   * estimates, not bootstrap draws.
+   */
   rankCounts: number[];
+  /** Pairs counted in `rankCounts`: those where at least one other shown model has a result. */
+  rankedUnits: number;
 }
 
 export interface PairCell {
@@ -191,8 +197,6 @@ export function pairwise(
   const rand = rng(opts.seed ?? 20261209);
   const weight = new Float64Array(U);
   const value = raws.map(() => new Float64Array(U));
-  const rankCounts = raws.map(() => new Array<number>(M).fill(0));
-  const score = new Float64Array(M);
   for (let b = 0; b < B && U > 0; b++) {
     weight.fill(0);
     for (let n = 0; n < U; n++) weight[Math.floor(rand() * U)]++;
@@ -201,7 +205,6 @@ export function pairwise(
         const d = raws[m].draws[k];
         value[m][k] = d ? d[b % d.length] : raws[m].values[k];
       }
-    score.fill(0);
     for (let i = 0; i < M; i++)
       for (let j = i + 1; j < M; j++) {
         let w = 0;
@@ -217,20 +220,21 @@ export function pairwise(
         if (!w) continue;
         const delta = (sign * sum) / w;
         pairDraws[i][j].push(delta);
-        // Ranks: wins minus losses over the pairwise comparisons in this draw (ties count neither).
-        if (delta > 0) {
-          score[i]++;
-          score[j]--;
-        } else if (delta < 0) {
-          score[j]++;
-          score[i]--;
-        }
       }
-    // Competition ranking on the score: 1 + models with a strictly higher score.
-    for (let m = 0; m < M; m++) {
-      let r = 0;
-      for (let o = 0; o < M; o++) if (score[o] > score[m]) r++;
+  }
+
+  // The diagonal: each model's rank on each of its pairs, among the shown models with a result there
+  // (competition ranking on the point estimates: 1 + models strictly better).
+  const rankCounts = raws.map(() => new Array<number>(M).fill(0));
+  const rankedUnits = new Array<number>(M).fill(0);
+  for (let k = 0; k < U; k++) {
+    const present = raws.flatMap((r, m) => (Number.isNaN(r.values[k]) ? [] : [m]));
+    if (present.length < 2) continue;
+    for (const m of present) {
+      const v = sign * raws[m].values[k];
+      const r = present.filter((o) => sign * raws[o].values[k] > v).length;
       rankCounts[m][r]++;
+      rankedUnits[m]++;
     }
   }
 
@@ -257,7 +261,7 @@ export function pairwise(
   const all = Float64Array.from(cells.flatMap((row) => row.flatMap((c) => (c ? [...c.draws] : [])))).sort();
   return {
     range: [quantile(all, 0.005), quantile(all, 0.995)],
-    models: raws.map((r, m) => ({ key: r.key, model: r.model, source: r.source, units: r.units, mean: r.mean, rankCounts: rankCounts[m] })),
+    models: raws.map((r, m) => ({ key: r.key, model: r.model, source: r.source, units: r.units, mean: r.mean, rankCounts: rankCounts[m], rankedUnits: rankedUnits[m] })),
     cells,
     units: U,
     draws: U ? B : 0,

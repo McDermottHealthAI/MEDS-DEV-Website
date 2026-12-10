@@ -167,19 +167,27 @@ function VerdictCell({ cell, dark, label }: { cell: PairCell; dark: boolean; lab
   );
 }
 
-/** Diagonal: the model, and how often it lands at each rank (rank 1 at the top). */
-function RankCell({ model, total, name }: { model: PairwiseModel; total: number; name: string }) {
+/**
+ * Diagonal: the model, and how its rank is distributed over its (dataset, task) pairs (rank 1 at the
+ * top), each pair ranking the shown models that have a result there.
+ */
+function RankCell({ model, name }: { model: PairwiseModel; name: string }) {
   const M = model.rankCounts.length;
   const h = HIST_H / M;
+  const total = model.rankedUnits;
   const share = model.rankCounts.map((n) => (total ? n / total : 0));
   const top = share.reduce((best, s, r) => (s > share[best] ? r : best), 0);
   return (
     <div
       className="pw-cell pw-cell--rank"
-      title={`${name}: rank ${share
-        .map((s, r) => (s >= 0.005 ? `${r + 1} in ${Math.round(s * 100)}%` : ""))
-        .filter(Boolean)
-        .join(", ")} of draws`}
+      title={
+        total
+          ? `${name}, rank over its ${total} (dataset, task) pair${total === 1 ? "" : "s"} shared with another shown model: ${model.rankCounts
+              .map((n, r) => (n ? `${r + 1}${r === 0 ? "st" : r === 1 ? "nd" : r === 2 ? "rd" : "th"} on ${n} (${Math.round((n / total) * 100)}%)` : ""))
+              .filter(Boolean)
+              .join(", ")}`
+          : `${name}: no (dataset, task) pair shared with another shown model`
+      }
     >
       <strong className="pw-cell__name">{name}</strong>
       <svg viewBox={`0 0 ${HIST_W} ${HIST_H}`} preserveAspectRatio="none" aria-hidden>
@@ -243,7 +251,7 @@ function VerdictKey({ dark }: { dark: boolean }) {
 
 /**
  * A leaderboard view of the uncertainty in every pairwise comparison (see data/pairwise.ts): δ
- * histograms above the diagonal, rank distributions on it, and P(better / equivalent / worse) below.
+ * histograms above the diagonal, each model's rank distribution over its tasks on it, and P(better / equivalent / worse) below.
  */
 export function PairwiseView({
   rows,
@@ -323,7 +331,7 @@ export function PairwiseView({
           ? "as a 2D box plot with δ on both axes (right and up = row better), so it sits on the cell's diagonal: whiskers span 95% of draws in both directions, the box the middle 50%, with a crosshair at the median and a dot at the observed δ. "
           : "as a histogram. "}
         All cells share the axis, from {sgn(axis[0], 2)} to {sgn(axis[1], 2)}
-        {tickStep ? `, with faint lines every ${tickStep}` : ""} (values beyond it are drawn at its ends), so sweeping along a row shows the difference move sideways and down a column, up and down; the dashed lines are 0, the grey band ±d. On the diagonal: how often each model lands at each rank (1 at the top). Below: P(higher-listed better by &gt; d) / P(|δ| ≤ d) / P(lower-listed better by &gt; d). Models are in the overall ranking's order; n is the number of pairs a comparison is on, and faded cells (n &lt; {FEW_SHARED}) are too few for task resampling to show their uncertainty.{" "}
+        {tickStep ? `, with faint lines every ${tickStep}` : ""} (values beyond it are drawn at its ends), so sweeping along a row shows the difference move sideways and down a column, up and down; the dashed lines are 0, the grey band ±d. On the diagonal: how each model's rank is distributed over its (dataset, task) pairs: on each pair, the shown models with a result there are ranked by their score (1 at the top; a pair only it has is left out). The models present differ from pair to pair, so a rank on one pair is not out of the same field as on another; hover for the counts. Below: P(higher-listed better by &gt; d) / P(|δ| ≤ d) / P(lower-listed better by &gt; d). Models are in the overall ranking's order; n is the number of pairs a comparison is on, and faded cells (n &lt; {FEW_SHARED}) are too few for task resampling to show their uncertainty.{" "}
         <strong>
           {pw.withDraws === 0
             ? `Uncertainty from resampling the ${pw.units} (dataset, task) pairs only: no result carries patient-level bootstrap draws yet.`
@@ -379,7 +387,7 @@ export function PairwiseView({
                 </div>
                 {pw.models.map((o, j) =>
                   i === j ? (
-                    <RankCell key={o.key} model={m} total={pw.draws} name={name(m)} />
+                    <RankCell key={o.key} model={m} name={name(m)} />
                   ) : i < j ? (
                     plot === "box" ? (
                       <DeltaBox key={o.key} cell={pw.cells[i][j] as PairCell} axis={axis} margin={margin} dark={dark} label={pairLabel(pw.cells[i][j] as PairCell)} />
