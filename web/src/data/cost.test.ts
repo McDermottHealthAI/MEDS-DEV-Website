@@ -119,6 +119,31 @@ describe("costView", () => {
     expect(total.points.find((x) => x.key === "a")?.cost).toBe(1020);
   });
 
+  it("counts results without a metric (unsupported or failed runs) among those the shared job is split over", () => {
+    const shared = { wall_seconds: 900 };
+    const v = costView(
+      [row("a", "t1", 0.8, { run: { wall_seconds: 10 }, shared }), row("a", "t2", null, { run: { wall_seconds: 1 }, shared }), row("a", "t3", null, { run: { wall_seconds: 1 }, shared })],
+      "w",
+      "roc_auc_score",
+      { axis: "wall", basis: "amortized", agg: "median" },
+    );
+    // Only t1 has a value, but the shared job is split over the three results: 10 + 900 / 3.
+    expect(v.points[0]).toMatchObject({ cost: 310, used: 1, results: 3 });
+  });
+
+  it("keeps the run and shared jobs' peak memory apart", () => {
+    const job = (run: number, shared: number) => ({ run: { wall_seconds: 1, peak_memory_bytes: run * GB }, shared: { wall_seconds: 1, peak_memory_bytes: shared * GB } });
+    const v = costView(
+      [row("a", "t1", 0.8, job(2, 100), { dataset: "D" }), row("a", "t2", 0.8, job(4, 100), { dataset: "D" }), row("a", "t1", 0.8, job(6, 40), { dataset: "E" })],
+      "w",
+      "roc_auc_score",
+      { axis: "memory", basis: "total", agg: "median" },
+    );
+    // Run: median of 2, 4, 6. Shared: one value per dataset (100 on D, 40 on E), then their median.
+    expect(v.table[0]).toMatchObject({ runPeakMemory: 4 * GB, sharedPeakMemory: 70 * GB });
+    expect(v.points[0]).toMatchObject({ runPeak: 4 * GB, sharedPeak: 70 * GB, cost: 100 * GB });
+  });
+
   it("uses the newest result per (dataset, task), the later submission on a tie", () => {
     const resub = [
       row("e", "t1", 0.7, undefined, { issue: 547 }),
@@ -136,7 +161,15 @@ describe("costView", () => {
     });
     const t = (k: string) => v.table.find((x) => x.key === k);
     // Shared wall time: one value per dataset (1000 on D, 2000 on E), then their median.
-    expect(t("a")).toMatchObject({ results: 3, withCompute: 3, runWall: 12, sharedWall: 1500, peakMemory: 2 * GB, gpus: ["1 × a100 (run)", "4 × a100 (shared)"] });
+    expect(t("a")).toMatchObject({
+      results: 3,
+      withCompute: 3,
+      runWall: 12,
+      sharedWall: 1500,
+      runPeakMemory: 2 * GB,
+      sharedPeakMemory: undefined,
+      gpus: ["1 × a100 (run)", "4 × a100 (shared)"],
+    });
     expect(t("a")?.metric).toBeCloseTo(0.82, 12);
     expect(t("b")).toMatchObject({ results: 2, withCompute: 2, runWall: 200, sharedWall: undefined, gpus: ["none (run)"] });
     expect(t("d")).toMatchObject({ results: 1, withCompute: 0, metric: 0.5, runWall: undefined, gpus: [] });

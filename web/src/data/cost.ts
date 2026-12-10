@@ -10,7 +10,11 @@
  * - `total`: run + the whole shared job, as if each task paid for it;
  * - `amortized`: run + the shared job split evenly over the model's results on that dataset.
  *
- * Peak memory is a maximum, not a sum: with the shared job counted it is the larger of the two jobs' peaks.
+ * Peak memory is a maximum, not a sum: with the shared job counted it is the larger of the two jobs' peaks, and
+ * "amortized" is the same as "total" (memory is not spread over tasks). The table shows both jobs' peaks apart.
+ *
+ * `sharedBy` (amortized) counts the model's results on the dataset newest per task, with or without a metric
+ * value: a run that ended unsupported or failed after the shared job still used it.
  */
 import { entryKey, higherIsBetter, metricValue } from "./leaderboard";
 import { isNewer } from "./recency";
@@ -91,6 +95,9 @@ export interface CostPoint {
   /** Of those, how many carry a `compute` block. */
   withCompute: number;
   datasets: number;
+  /** Median peak memory of the run job, and of the shared job (one value per dataset, then their median). */
+  runPeak?: number;
+  sharedPeak?: number;
   frontier: boolean;
 }
 
@@ -103,8 +110,10 @@ export interface CostTableRow {
   runWall?: number;
   /** Median over datasets of the shared job's wall time (it repeats on every result of a dataset). */
   sharedWall?: number;
-  /** Median over results of the larger peak of their jobs. */
-  peakMemory?: number;
+  /** Median over results of the run job's peak memory. */
+  runPeakMemory?: number;
+  /** Median over datasets of the shared job's peak memory (it repeats on every result of a dataset). */
+  sharedPeakMemory?: number;
   /** GPUs allocated, e.g. `1 × a100 (run)`, `none (run)`. */
   gpus: string[];
   results: number;
@@ -122,6 +131,19 @@ export interface CostView {
   used: number;
   /** Results with a value but no cost on this axis and basis: left out of the plot. */
   leftOut: number;
+}
+
+/**
+ * A shared job's value repeats on every result of its dataset: take one value per dataset (the median of its
+ * results', in case they differ), then the median over datasets. Undefined when no result has it.
+ */
+function perDatasetMedian(rows: readonly ResultRow[], value: (r: ResultRow) => number | undefined): number | undefined {
+  const byDataset = new Map<string, number[]>();
+  for (const r of rows) {
+    const v = value(r);
+    if (v !== undefined) byDataset.set(r.dataset, [...(byDataset.get(r.dataset) ?? []), v]);
+  }
+  return median([...byDataset.values()].map((xs) => median(xs) as number));
 }
 
 function gpuText(job: ComputeJob | undefined, name: string): string | undefined {
@@ -178,6 +200,8 @@ export function costView(
       datasets.add(r.dataset);
     }
     const computed = shown.filter((r) => r.compute).length;
+    const runPeak = median(shown.flatMap((r) => (r.compute?.run?.peakMemoryBytes === undefined ? [] : [r.compute.run.peakMemoryBytes])));
+    const sharedPeak = perDatasetMedian(shown, (r) => r.compute?.shared?.peakMemoryBytes);
     valued += values.length;
     withCompute += computed;
     used += costs.length;
@@ -193,17 +217,10 @@ export function costView(
         results: shown.length,
         withCompute: computed,
         datasets: datasets.size,
+        runPeak,
+        sharedPeak,
       });
 
-    const sharedByDataset = new Map<string, number[]>();
-    for (const r of shown) {
-      const s = r.compute?.shared?.wallSeconds;
-      if (s !== undefined) sharedByDataset.set(r.dataset, [...(sharedByDataset.get(r.dataset) ?? []), s]);
-    }
-    const peaks = shown.flatMap((r) => {
-      const ps = [r.compute?.run?.peakMemoryBytes, r.compute?.shared?.peakMemoryBytes].filter((x): x is number => x !== undefined);
-      return ps.length ? [Math.max(...ps)] : [];
-    });
     const gpus = new Set<string>();
     for (const r of shown)
       for (const [job, name] of [
@@ -219,8 +236,9 @@ export function costView(
       source,
       metric: median(values),
       runWall: median(shown.flatMap((r) => (r.compute?.run?.wallSeconds === undefined ? [] : [r.compute.run.wallSeconds]))),
-      sharedWall: median([...sharedByDataset.values()].map((xs) => median(xs) as number)),
-      peakMemory: median(peaks),
+      sharedWall: perDatasetMedian(shown, (r) => r.compute?.shared?.wallSeconds),
+      runPeakMemory: runPeak,
+      sharedPeakMemory: sharedPeak,
       gpus: [...gpus].sort((a, b) => Number(a.endsWith("(shared)")) - Number(b.endsWith("(shared)")) || a.localeCompare(b)),
       results: shown.length,
       withCompute: computed,

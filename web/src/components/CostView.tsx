@@ -172,6 +172,12 @@ function PointTip({ p, name, axis, basisText, agg, metric }: { p: CostPoint; nam
       <div>
         {agg === "median" ? "Median" : "Mean"} {axis === "wall" ? "wall time" : "peak memory"} ({basisText}): <strong>{formatCost(p.cost, axis)}</strong>
       </div>
+      {(p.runPeak !== undefined || p.sharedPeak !== undefined) && (
+        <div>
+          Peak memory: run {p.runPeak === undefined ? "–" : formatBytes(p.runPeak)}
+          {p.sharedPeak !== undefined && <>, shared {formatBytes(p.sharedPeak)}</>}
+        </div>
+      )}
       <div className="muted">
         From {plural(p.used, "result")} on {plural(p.datasets, "dataset")}; {p.withCompute} of the model&rsquo;s {plural(p.results, "result")} here carry
         compute data.
@@ -181,7 +187,7 @@ function PointTip({ p, name, axis, basisText, agg, metric }: { p: CostPoint; nam
   );
 }
 
-type Col = "model" | "metric" | "runWall" | "sharedWall" | "peakMemory" | "results" | "withCompute";
+type Col = "model" | "metric" | "runWall" | "sharedWall" | "runPeakMemory" | "sharedPeakMemory" | "results" | "withCompute";
 
 /** Per model: median metric and costs, GPUs and how many results carry compute data. Sortable. */
 function CostTable({ table, frontier, metric, colors }: { table: CostTableRow[]; frontier: Set<string>; metric: string; colors: Map<string, string> }) {
@@ -222,8 +228,11 @@ function CostTable({ table, frontier, metric, colors }: { table: CostTableRow[];
             <H col="sharedWall" title="Wall time of the shared job (e.g. pretraining), run once per dataset and reused by all the model's tasks there: median over datasets">
               Shared wall time
             </H>
-            <H col="peakMemory" title="Median over results of the larger peak memory of their jobs">
-              Peak memory
+            <H col="runPeakMemory" title="Median peak memory of the run job (the task's labels and every per-task model step)">
+              Run peak memory
+            </H>
+            <H col="sharedPeakMemory" title="Peak memory of the shared job (e.g. pretraining), run once per dataset: median over datasets">
+              Shared peak memory
             </H>
             <th title="GPUs allocated to each job, as the scheduler recorded them">GPUs</th>
             <H col="results" title="The model's results in view (newest per dataset and task)">
@@ -250,7 +259,8 @@ function CostTable({ table, frontier, metric, colors }: { table: CostTableRow[];
               <td className="num">{r.metric === undefined ? dash : fmt(r.metric, 3)}</td>
               <td className="num">{r.runWall === undefined ? dash : formatDuration(r.runWall)}</td>
               <td className="num">{r.sharedWall === undefined ? dash : formatDuration(r.sharedWall)}</td>
-              <td className="num">{r.peakMemory === undefined ? dash : formatBytes(r.peakMemory)}</td>
+              <td className="num">{r.runPeakMemory === undefined ? dash : formatBytes(r.runPeakMemory)}</td>
+              <td className="num">{r.sharedPeakMemory === undefined ? dash : formatBytes(r.sharedPeakMemory)}</td>
               <td>{r.gpus.length ? r.gpus.join(", ") : dash}</td>
               <td className="num">{r.results}</td>
               <td className="num">{r.withCompute}</td>
@@ -305,8 +315,9 @@ export function CostView({
         accounting (e.g. SLURM&rsquo;s <code>sacct</code>) of the jobs that made them. A result has a <strong>run</strong> job (the task&rsquo;s labels and
         every per-task model step) and may have a <strong>shared</strong> job: a dataset-level step such as pretraining, run{" "}
         <strong>once per model and dataset</strong> and reused by all that model&rsquo;s tasks there, so its numbers repeat on each of those results.
-        &ldquo;Amortized&rdquo; splits it evenly over the model&rsquo;s results on that dataset (all its tasks there, shown or not). Peak memory is a
-        maximum, not a sum: with the shared job it is the larger of the two peaks.
+        &ldquo;Amortized&rdquo; adds the shared job&rsquo;s wall time divided by the model&rsquo;s results on that dataset (all its tasks there, shown or
+        not, including runs that ended without a metric). Peak memory is a maximum, not a sum: on the plot, with the shared job counted, it is the
+        larger of the two peaks (amortizing does not apply to memory); the table shows each job&rsquo;s peak apart.
       </p>
       <div className="filters pw__controls">
         <label className="field" title="What the x-axis measures">
