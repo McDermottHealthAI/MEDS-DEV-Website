@@ -60,8 +60,9 @@ export function h2hText(h: HeadToHead): string {
 
 /**
  * A leaderboard table that flows with the page, without a box or a scroll area of its own, so its
- * header row can stick under the navbar. Only when the table is wider than the page (a narrow window,
- * or many models) does it scroll sideways, in place.
+ * header row can stick under the navbar. When the table is wider than the page (a narrow window, or
+ * many models) it gets a scroll box at most one screen tall, with a horizontal scrollbar always shown:
+ * the header row then sticks to the top of the box and the row names to its left edge.
  */
 export function TableFlow({ children }: { children: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -210,9 +211,9 @@ export function Leaderboard({
               <th className="sticky task-head">{byTask ? "Task" : "Dataset"}</th>
               {entries.map((e, i) => (
                 <th key={e.key} className="model-head">
-                  <div className="model-head__rank">#{e.meanRank === undefined ? "–" : i + 1}</div>
-                  <ModelPill name={e.model} color={colors.get(e.model)} />
-                  <div className="model-head__badges">
+                  {/* Written bottom to top, so a column is as wide as its numbers, not its model's name. */}
+                  <div className="model-head__name">
+                    <ModelPill name={e.model} color={colors.get(e.model)} />
                     <SourceBadge source={e.source} />
                     {e.askMeds && <AskMedsBadge />}
                     {e.unregistered && (
@@ -221,6 +222,8 @@ export function Leaderboard({
                       </span>
                     )}
                   </div>
+                  {/* Under the name, so every rank sits on one line whatever the names' lengths. */}
+                  <div className="model-head__rank">#{e.meanRank === undefined ? "–" : i + 1}</div>
                 </th>
               ))}
             </tr>
@@ -229,7 +232,10 @@ export function Leaderboard({
             {groups.map(([label, keys]) => (
               <Fragment key={label}>
                 <tr className="group-row">
-                  <th colSpan={entries.length + 1}>{label}</th>
+                  {/* The label sticks to the left edge on its own: the cell spans the whole table. */}
+                  <th colSpan={entries.length + 1}>
+                    <span className="group-row__label">{label}</span>
+                  </th>
                 </tr>
                 {keys.map((rk) => (
                   <Fragment key={rk}>

@@ -207,11 +207,14 @@ a.model-pill--link:hover { text-decoration: underline; text-underline-offset: 2p
 .heatmap .sticky { position: sticky; left: 0; background: var(--page); z-index: 1; }
 .heatmap .task-head { text-align: left; min-width: 16rem; }
 .heatmap .task-name { text-align: left; font-weight: 400; white-space: nowrap; }
-.heatmap .model-head { text-align: center; vertical-align: bottom; min-width: 8rem; }
-.model-head__rank { font-size: var(--fs-xs); color: var(--muted); margin-bottom: 0.2rem; }
-.model-head__badges { margin-top: 0.2rem; }
-.model-head__badges .badge { margin: 0.1rem; }
-.heatmap .group-row th { position: sticky; left: 0; }
+.heatmap .model-head { text-align: center; vertical-align: bottom; min-width: 3.5rem; }
+/* Model names read bottom to top, so columns are as wide as their numbers. */
+.model-head__name { display: inline-flex; align-items: center; gap: 0.25rem; writing-mode: vertical-rl; transform: rotate(180deg); max-height: 16rem; }
+.model-head__name .model-pill { padding: 0.45rem 0.05rem 0.55rem; }
+.model-head__name .badge { margin: 0; }
+.model-head__rank { font-size: var(--fs-xs); color: var(--muted); margin-top: 0.3rem; }
+/* The family row is one cell as wide as the table: its label, not the cell, sticks to the left edge. */
+.group-row__label { position: sticky; left: 0.6rem; }
 .heatmap .cell { text-align: center; font-variant-numeric: tabular-nums; cursor: pointer; white-space: nowrap; font-size: var(--fs-sm); font-weight: 500; }
 .heatmap .cell:focus-visible { outline: 2px solid var(--ifm-color-primary); outline-offset: -2px; }
 .heatmap .cell.empty, .heatmap .cell.null { background: var(--surface-alt); color: var(--muted); cursor: default; font-weight: 400; }
@@ -232,10 +235,19 @@ a.model-pill--link:hover { text-decoration: underline; text-underline-offset: 2p
 .lb-board thead th { position: sticky; top: calc(var(--ifm-navbar-height) - 1px); z-index: 2; background: var(--page); font-size: var(--fs-sm); color: var(--muted); }
 .lb-board .heatmap thead .task-head { left: 0; z-index: 3; }
 /* Wider than the page: scroll sideways in place (the header then scrolls away with the rows). */
-.lb-table--scroll { overflow-x: auto; }
+/* Wider than the page: a box at most one screen tall, scrolling both ways, with its scrollbars always shown
+   (overlay scrollbars hide until used), so the header row sticks to its top and row names to its left. */
+.lb-table--scroll { overflow: scroll; max-height: calc(100vh - var(--ifm-navbar-height) - 1.5rem); border: 1px solid var(--border); }
+.lb-table--scroll::-webkit-scrollbar { width: 12px; height: 12px; }
+.lb-table--scroll::-webkit-scrollbar-track { background: var(--surface-alt); }
+.lb-table--scroll::-webkit-scrollbar-thumb { background: var(--ifm-color-emphasis-500); border-radius: 6px; border: 2px solid var(--surface-alt); }
+.lb-table--scroll::-webkit-scrollbar-corner { background: var(--surface-alt); }
+/* Firefox (no ::-webkit-scrollbar). Chrome would drop the rules above if it saw these, so they stay apart. */
+@supports not selector(::-webkit-scrollbar) {
+  .lb-table--scroll { scrollbar-width: auto; scrollbar-color: var(--ifm-color-emphasis-500) var(--surface-alt); }
+}
 .lb-board .heatmap .task-name { white-space: normal; max-width: 26rem; }
-.lb-table--scroll thead th { position: static; }
-.lb-table--scroll .heatmap thead .task-head { position: sticky; top: auto; }
+.lb-table--scroll thead th { top: 0; }
 @media (max-width: 700px) {
   .heatmap .task-head { min-width: 10rem; }
   .heatmap .task-name { white-space: normal; min-width: 10rem; }
