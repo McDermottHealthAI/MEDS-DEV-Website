@@ -39,8 +39,10 @@ describe("pairwise", () => {
     expect(c.observed).toBeCloseTo(0.1);
     expect(c.draws.length).toBe(200);
     expect([c.pBetter, c.pEqual, c.pWorse]).toEqual([1, 0, 0]);
-    expect(p.models[0].rankCounts).toEqual([200, 0]);
-    expect(p.models[1].rankCounts).toEqual([0, 200]);
+    // a is first on all 10 tasks, b second.
+    expect(p.models[0].rankCounts).toEqual([10, 0]);
+    expect(p.models[1].rankCounts).toEqual([0, 10]);
+    expect(p.models[0].rankedUnits).toBe(10);
     expect(p.withDraws).toBe(0);
     expect(p.results).toBe(20);
   });
@@ -108,6 +110,23 @@ describe("pairwise", () => {
     expect([...pairwise(rows, W, M, { draws: 50 }).cells[0][1]!.draws]).toEqual([...pairwise(rows, W, M, { draws: 50 }).cells[0][1]!.draws]);
     const r = rng(1);
     expect(r()).not.toBe(r());
+  });
+});
+
+describe("rank distribution over tasks", () => {
+  it("ranks each model on each pair among the models there, ties sharing the best rank", () => {
+    const rows = [
+      row("a", "t0", 0.9), row("b", "t0", 0.8), row("c", "t0", 0.7),
+      row("a", "t1", 0.6), row("b", "t1", 0.8),
+      row("b", "t2", 0.7), row("c", "t2", 0.7),
+      row("c", "t3", 0.9), // c alone: not counted
+    ];
+    const p = pairwise(rows, W, M, { order: ["a", "b", "c"], draws: 10 });
+    const counts = Object.fromEntries(p.models.map((m) => [m.key, [m.rankCounts, m.rankedUnits]]));
+    expect(counts).toEqual({ a: [[1, 1, 0], 2], b: [[2, 1, 0], 3], c: [[1, 0, 1], 2] });
+    // Lower is better: the order flips.
+    const err = rows.map((r) => ({ ...r, metrics: { [W]: { calibration_error: r.metrics[W][M] } } }));
+    expect(pairwise(err, W, "calibration_error", { order: ["a", "b", "c"], draws: 10 }).models[0].rankCounts).toEqual([1, 0, 1]);
   });
 });
 
