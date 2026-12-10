@@ -20,7 +20,10 @@ export function TaskPicker({
   counts,
   chosen,
   onChange,
+  purpose = "rank on",
 }: {
+  /** What the chosen tasks are for, in the summary line: "rank on" (default), "compare over". */
+  purpose?: string;
   tasks: string[];
   counts: Map<string, number>;
   chosen: string[];
@@ -54,7 +57,7 @@ export function TaskPicker({
         <strong>
           {all ? `all ${tasks.length}` : `${chosen.length} of ${tasks.length}`}
         </strong>
-        <span className="muted"> · rank on a chosen set of tasks, across the chosen datasets</span>
+        <span className="muted"> · {purpose} a chosen set of tasks, across the chosen datasets</span>
       </summary>
       <div className="lb-taskpick__body">
         <div className="lb-taskpick__tools">

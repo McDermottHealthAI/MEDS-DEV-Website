@@ -18,6 +18,16 @@ It looks like the [MEDS website](https://medical-event-data-standard.github.io):
     with each model's rank change from the ranking over all tasks; and tasks × models for one dataset (`lb=dataset`), across datasets
     (`lb=across`) or with each dataset's tasks pooled (`lb=pooled`). Metric, spread and decimals (`decimals=1..4`,
     default 2; hovering shows one more) are selectable.
+    - **Performance vs cost** (`lb=cost`): each model's performance against what its results cost to compute, from
+        the optional `compute` block of results (the job scheduler's accounting of the `run` job, and of the `shared`
+        per-dataset job such as pretraining, when there is one). A Pareto plot (one point per model, the frontier of
+        models nothing cheaper beats joined by a dashed line, a tooltip per point) and a sortable per-model table
+        (median metric, run and shared wall time, peak memory, GPUs, results and how many carry compute). Over the
+        chosen datasets and tasks (`datasets=`, `lbtasks=`); cost `cost_axis=wall|memory`, basis
+        `cost_basis=run|amortized|total` (run job only, default; run + the shared job split over the model's results on
+        that dataset; run + the whole shared job), `cost_agg=median|mean` and `cost_log=0` for a linear axis. Only
+        results with compute count; the view says how many were left out, and says so when none has compute yet.
+        Logic in [`web/src/data/cost.ts`](web/src/data/cost.ts).
 - **Datasets**, **Tasks**, **Models** (`?view=datasets|tasks|models`): searchable cards built from MEDS-DEV's
     entity manifests: descriptions, supported tasks or datasets, results, papers and links, READMEs, the MEDS-DEV source
     (ACES config for tasks), and Ask-MEDS links. The Tasks page also has filters, shown as tags with counts:
@@ -79,6 +89,9 @@ current release.
 - **Demo datasets** (`MIMIC-IV-demo`, …) get their own tab, so they are never ranked against the full dataset.
 - **Pending and local results** get their own leaderboard rows (`model [pending]`), so they never mix with an
     accepted model's score.
+- **Newest result:** of several results for the same dataset, task and model, every view uses the newest by
+    `timestamp`; on a tie (a resubmission of the same run, e.g. to add its `compute` block) the later submission wins:
+    the higher issue number, then the higher batch entry ([`web/src/data/recency.ts`](web/src/data/recency.ts)).
 - **Ranking:** each task is ranked separately, with ties sharing a rank. The leaderboard is ordered by mean
     rank. A task where a model has no result, or only `NaN`, counts as last place on that task.
 - **Head to head where values are pooled:** a row that averages several datasets (or tasks), and the overall
