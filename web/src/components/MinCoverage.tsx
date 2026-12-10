@@ -33,7 +33,7 @@ export function MinCoverageField({
   return (
     <label
       className="field field--narrow"
-      title={`Show only models with results on at least this share of the ${totalPairs} (dataset, task) pairs in view${
+      title={`Show only models with a result (a value for this metric, not a failed run) on at least this share of the ${totalPairs} (dataset, task) pairs in view${
         minCov > 0 ? ` (here, ${need} pair${need === 1 ? "" : "s"})` : ""
       }${hidden.length ? `. Hidden: ${hidden.map(label).join(", ")}` : ""}`}
     >
