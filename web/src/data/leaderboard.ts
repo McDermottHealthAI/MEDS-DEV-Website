@@ -2,6 +2,7 @@
  * Leaderboard aggregation: a model x task matrix for one metric, with per-row ranks; for one dataset,
  * averaged over several datasets, or with each dataset's tasks pooled into one row.
  */
+import { isNewer, newestFirst } from "./recency";
 import { summarize, type Spread } from "./spread";
 import type { ResultRow, SourceKind } from "./types";
 
@@ -122,7 +123,6 @@ export interface Matrix {
   range?: [number, number];
 }
 
-const newest = (a: ResultRow, b: ResultRow) => Date.parse(b.timestamp) - Date.parse(a.timestamp);
 const keyOf = (r: ResultRow, kind: RowKind) => (kind === "task" ? r.task : r.dataset);
 
 /**
@@ -154,10 +154,10 @@ export function buildMatrix(rows: ResultRow[], weighting: string, metric: string
       const parts: Part[] = [...byUnit]
         .sort(([a], [b]) => a.localeCompare(b))
         .map(([unit, rs]) => {
-          const all = [...rs].sort(newest);
+          const all = newestFirst(rs);
           return { unit, value: metricValue(all[0], weighting, metric) ?? null, row: all[0], all };
         });
-      const all = parts.flatMap((p) => p.all).sort(newest);
+      const all = newestFirst(parts.flatMap((p) => p.all));
       const stats = summarize(parts.flatMap((p) => (p.value === null ? [] : [p.value])));
       cells.set(rk, { value: stats?.mean ?? null, row: all[0], all, parts, stats });
     }
@@ -403,7 +403,7 @@ export function rankModels(rows: ResultRow[], weighting: string, metric: string,
     const units = byEntry.get(k) ?? new Map<string, ResultRow>();
     const u = `${r.dataset}\u0000${r.task}`;
     const prev = units.get(u);
-    if (!prev || newest(prev, r) > 0) units.set(u, r);
+    if (!prev || isNewer(r, prev)) units.set(u, r);
     byEntry.set(k, units);
   }
   const values = new Map<string, Map<string, number>>();

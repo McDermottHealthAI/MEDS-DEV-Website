@@ -3,6 +3,7 @@
  * mean over the tasks (newest accepted result per task), with the spread and its best task.
  */
 import { higherIsBetter, metricValue } from "./leaderboard";
+import { newest } from "./recency";
 import { summarize, type Spread } from "./spread";
 import type { ResultRow } from "./types";
 
@@ -19,8 +20,6 @@ export interface ModelDatasetSummary {
   best?: { task: string; value: number };
 }
 
-const newest = (a: ResultRow, b: ResultRow) => Date.parse(b.timestamp) - Date.parse(a.timestamp);
-
 export function modelResultSummary(rows: ResultRow[], model: string, weighting: string, metric: string): ModelDatasetSummary[] {
   const hib = higherIsBetter(metric);
   const by = new Map<string, { s: ModelDatasetSummary; tasks: Map<string, ResultRow[]> }>();
@@ -34,7 +33,7 @@ export function modelResultSummary(rows: ResultRow[], model: string, weighting: 
   return [...by.values()]
     .map(({ s, tasks }) => {
       const values = [...tasks].flatMap(([task, rs]) => {
-        const v = metricValue([...rs].sort(newest)[0], weighting, metric);
+        const v = metricValue(newest(rs) as ResultRow, weighting, metric);
         return v === null || v === undefined ? [] : [{ task, value: v }];
       });
       const best = values.reduce<{ task: string; value: number } | undefined>(

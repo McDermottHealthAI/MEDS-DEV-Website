@@ -145,3 +145,16 @@ describe("helpers", () => {
     expect(verdictColor({ pBetter: 0, pEqual: 1, pWorse: 0 }, true)).toBe(VERDICT_COLORS.dark.equal);
   });
 });
+
+describe("pairwise on equal timestamps", () => {
+  it("keeps the later submission (higher issue, then batch entry) of the same run", () => {
+    const base = tasks.flatMap((t) => [row("b", t, 0.7)]);
+    // a's original batch entry 547/0 scores 0.6 everywhere; its resubmission #600 (same timestamp) 0.8.
+    const orig = tasks.map((t) => ({ ...row("a", t, 0.6), issue: 547, batchEntry: 0 }));
+    const resub = tasks.map((t) => ({ ...row("a", t, 0.8), issue: 600 }));
+    for (const rows of [[...resub, ...orig, ...base], [...orig, ...resub, ...base]]) {
+      const p = pairwise(rows, W, M, { draws: 50, order: ["a", "b"] });
+      expect(p.cells[0][1]?.observed).toBeCloseTo(0.1);
+    }
+  });
+});

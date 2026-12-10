@@ -196,3 +196,29 @@ describe("rankModels over a set of tasks", () => {
     ]);
   });
 });
+
+describe("newest result on equal timestamps", () => {
+  // A resubmission of the same run (to add compute) keeps its timestamp: the later issue must win,
+  // even though Object.entries lists the integer-like key "600" before "547/0".
+  const sub = (key: string, auc: number) => {
+    const [issue, k] = key.split("/");
+    return toRow(
+      { dataset: "D", task: "t", model: "m", timestamp: "2025-10-17T17:49:30+00:00", version: "0.0.12", result: { w: { roc_auc_score: auc } } },
+      { id: `accepted:${key}`, source: "accepted", sourceRef: "test", issue: Number(issue), batchEntry: k === undefined ? undefined : Number(k) },
+    );
+  };
+  const rows = [sub("600", 0.8), sub("547/0", 0.6)];
+
+  it("buildMatrix shows the later submission", () => {
+    for (const rs of [rows, [...rows].reverse()]) {
+      const cell = buildMatrix(rs, "w", "roc_auc_score").entries[0].cells.get("t");
+      expect(cell?.value).toBe(0.8);
+      expect(cell?.all.map((r) => r.id)).toEqual(["accepted:600", "accepted:547/0"]);
+    }
+  });
+
+  it("rankModels counts the later submission", () => {
+    expect(rankModels(rows, "w", "roc_auc_score")[0].stats?.mean).toBe(0.8);
+    expect(rankModels([...rows].reverse(), "w", "roc_auc_score")[0].stats?.mean).toBe(0.8);
+  });
+});
