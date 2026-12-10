@@ -22,10 +22,11 @@ It looks like the [MEDS website](https://medical-event-data-standard.github.io):
         the optional `compute` block of results (the job scheduler's accounting of the `run` job, and of the `shared`
         per-dataset job such as pretraining, when there is one). A Pareto plot (one point per model, the frontier of
         models nothing cheaper beats joined by a dashed line, a tooltip per point) and a sortable per-model table
-        (median metric, run and shared wall time, peak memory, GPUs, results and how many carry compute). Over the
+        (median metric, run and shared wall time, run and shared peak memory, GPUs, results and how many carry compute). Over the
         chosen datasets and tasks (`datasets=`, `lbtasks=`); cost `cost_axis=wall|memory`, basis
-        `cost_basis=run|amortized|total` (run job only, default; run + the shared job split over the model's results on
-        that dataset; run + the whole shared job), `cost_agg=median|mean` and `cost_log=0` for a linear axis. Only
+        `cost_basis=run|amortized|total` (run job only, default; run + the shared job's wall time divided by the model's
+        results on that dataset, with or without a metric; run + the whole shared job; for memory, both shared bases
+        plot the larger of the two jobs' peaks), `cost_agg=median|mean` and `cost_log=0` for a linear axis. Only
         results with compute count; the view says how many were left out, and says so when none has compute yet.
         Logic in [`web/src/data/cost.ts`](web/src/data/cost.ts).
 - **Datasets**, **Tasks**, **Models** (`?view=datasets|tasks|models`): searchable cards built from MEDS-DEV's
