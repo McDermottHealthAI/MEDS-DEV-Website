@@ -11,6 +11,7 @@
  * point estimate, so the view works, task-level only, when no result has any.
  */
 import { entryKey, higherIsBetter, metricValue } from "./leaderboard";
+import { isNewer } from "./recency";
 import type { ResultRow, SourceKind } from "./types";
 
 export const DEFAULT_MARGIN = 0.01;
@@ -124,7 +125,7 @@ export function pairwise(
     const u = `${r.dataset}\u0000${r.task}`;
     const byUnit = newest.get(entryKey(r)) ?? new Map<string, ResultRow>();
     const prev = byUnit.get(u);
-    if (!prev || Date.parse(r.timestamp) > Date.parse(prev.timestamp)) byUnit.set(u, r);
+    if (!prev || isNewer(r, prev)) byUnit.set(u, r);
     newest.set(entryKey(r), byUnit);
   }
   const unitKeys = [...new Set([...newest.values()].flatMap((m) => [...m.keys()]))].sort();

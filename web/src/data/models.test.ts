@@ -60,3 +60,15 @@ describe("model families", () => {
     expect(modelSiblings(["cehrbert", "genhpf"], "cehrbert")).toEqual([]);
   });
 });
+
+describe("modelResultSummary on equal timestamps", () => {
+  it("uses the later submission (higher issue) of the same run", () => {
+    const at = (issue: number, k: number | undefined, auc: number) =>
+      toRow(
+        { dataset: "A", task: "t", model: "m", timestamp: "2025-01-01T00:00:00Z", version: "0.0.12", result: { w: { roc_auc_score: auc } } },
+        { id: `accepted:${issue}/${k}`, source: "accepted", sourceRef: "test", issue, batchEntry: k },
+      );
+    for (const rows of [[at(600, undefined, 0.8), at(547, 0, 0.6)], [at(547, 0, 0.6), at(600, undefined, 0.8)]])
+      expect(modelResultSummary(rows, "m", "w", "roc_auc_score")[0].stats?.mean).toBe(0.8);
+  });
+});

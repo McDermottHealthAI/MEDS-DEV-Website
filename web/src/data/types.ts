@@ -26,6 +26,43 @@ export type MetricTable = Record<string, Record<string, number | null>>;
 
 export type EntityKind = "dataset" | "task" | "model";
 
+/**
+ * One job of a result's `compute` block, as the job scheduler accounted it (MEDS-DEV's
+ * `src/MEDS_DEV/results/compute.py`). Every field is optional: a runner records what it knows.
+ */
+export interface ComputeJob {
+  wallSeconds?: number;
+  /** Peak resident memory (SLURM's MaxRSS). */
+  peakMemoryBytes?: number;
+  cpuSeconds?: number;
+  cpus?: number;
+  gpus?: number;
+  /** E.g. `a100`, when the cluster names its GPU types. */
+  gpuType?: string;
+  /** Where the numbers come from: `"scheduler"`. */
+  source?: string;
+}
+
+/**
+ * What a result cost to compute. `run`: the job that made the task's labels and ran every per-task model
+ * step. `shared`: a dataset-level job (e.g. pretraining) run once per (model, dataset) and reused by all
+ * that model's tasks there, so the same numbers repeat across those results.
+ */
+export interface Compute {
+  run?: ComputeJob;
+  shared?: ComputeJob;
+}
+
+/** How a run ended when it did not simply succeed (MEDS-DEV's `src/MEDS_DEV/results/status.py`). */
+export interface ResultStatus {
+  /** The model does not support this task or dataset; not run, no metrics. */
+  unsupported?: boolean;
+  /** The run broke (bug, crash, out of time or memory); no metrics. */
+  failed?: boolean;
+  /** Whether training converged; `false` with metrics is a result to read with care. */
+  converged?: boolean;
+}
+
 export interface ResultRow {
   /** Stable, unique id, e.g. `accepted:199`, `pending:301`, `local:my_run.json#0`. */
   id: string;
@@ -48,6 +85,10 @@ export interface ResultRow {
   timestamp: string;
   version: string;
   metrics: MetricTable;
+  /** Scheduler-accounted cost of the run, when the result carries a `compute` block. */
+  compute?: Compute;
+  /** How the run ended, when the result carries a `status` block. */
+  status?: ResultStatus;
 
   /** Submitted by Ask-MEDS (version `unearth-ai-*` or model `meds_tab/medsboost`). */
   askMeds: boolean;

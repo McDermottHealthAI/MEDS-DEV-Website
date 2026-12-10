@@ -640,6 +640,13 @@ html[data-font="serif"] .ds-tile__value { font-family: var(--ifm-heading-font-fa
 .dist__label--me { font-weight: 600; }
 .dist__tick { font-size: 11px; fill: var(--chart-ink-muted); font-variant-numeric: tabular-nums; }
 .dist__row { cursor: default; }
+.cost-frontier { fill: none; stroke: var(--chart-ink); stroke-width: 1.5; stroke-dasharray: 5 4; opacity: 0.7; }
+.cost-point { stroke: var(--surface); stroke-width: 1.5; fill-opacity: 0.85; }
+.cost-point--frontier { stroke: var(--chart-ink); stroke-width: 2; fill-opacity: 1; }
+.cost g[tabindex] { cursor: default; outline: none; }
+.cost g[tabindex]:focus-visible .cost-point { stroke: var(--ifm-color-primary); stroke-width: 3; }
+.cost-mark { color: var(--chart-ink); font-size: 0.8em; }
+.cost .dist__label { paint-order: stroke; stroke: var(--page); stroke-width: 3px; stroke-linejoin: round; }
 .stats-table { display: table; width: 100%; margin: 0; font-size: var(--fs-sm); }
 .stats-table tr { background: none !important; }
 .stats-table td, .stats-table th { padding: 0.4rem 0.6rem; }

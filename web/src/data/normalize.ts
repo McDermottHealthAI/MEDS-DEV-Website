@@ -2,7 +2,7 @@
  * Turning raw JSON from any source into `ResultRow`s. Pure functions only: easy to unit-test and to
  * call from the browser console (`__MEDS_DEV__.normalize`).
  */
-import type { EntityKind, MetricTable, Registry, ResultRow, SourceKind } from "./types";
+import type { Compute, ComputeJob, EntityKind, MetricTable, Registry, ResultRow, ResultStatus, SourceKind } from "./types";
 
 /** Ask-MEDS (package `unearth-ai`) stamps its results with this version prefix and model name. */
 export const ASK_MEDS_VERSION_PREFIX = "unearth-ai";
@@ -85,6 +85,72 @@ export function parseMetrics(result: unknown, problems: string[]): MetricTable {
   return table;
 }
 
+const COMPUTE_JOBS = ["run", "shared"] as const;
+const JOB_NUMBERS: [raw: string, key: Exclude<keyof ComputeJob, "gpuType" | "source">][] = [
+  ["wall_seconds", "wallSeconds"],
+  ["peak_memory_bytes", "peakMemoryBytes"],
+  ["cpu_seconds", "cpuSeconds"],
+  ["cpus", "cpus"],
+  ["gpus", "gpus"],
+];
+
+/**
+ * A result's optional `compute` block (`{jobs: {run, shared}}`, see `Compute`), in camelCase. Tolerant:
+ * a missing block, or one without any job, gives `undefined`; malformed fields are dropped and reported,
+ * and the rest is kept.
+ */
+export function parseCompute(compute: unknown, problems: string[]): Compute | undefined {
+  if (compute === undefined || compute === null) return undefined;
+  if (!isRecord(compute)) {
+    problems.push("`compute` is not an object");
+    return undefined;
+  }
+  const jobs = isRecord(compute.jobs) ? compute.jobs : {};
+  const out: Compute = {};
+  for (const [name, record] of Object.entries(jobs)) {
+    if (!(COMPUTE_JOBS as readonly string[]).includes(name)) {
+      problems.push(`compute.jobs.${name}: unknown job (known: ${COMPUTE_JOBS.join(", ")})`);
+      continue;
+    }
+    if (!isRecord(record)) {
+      problems.push(`compute.jobs.${name} is not an object`);
+      continue;
+    }
+    const job: ComputeJob = {};
+    for (const [raw, key] of JOB_NUMBERS) {
+      const v = record[raw];
+      if (v === undefined || v === null) continue;
+      if (typeof v === "number" && Number.isFinite(v) && v >= 0) job[key] = v;
+      else problems.push(`compute.jobs.${name}.${raw} must be a non-negative number`);
+    }
+    for (const [raw, key] of [["gpu_type", "gpuType"], ["source", "source"]] as const) {
+      const v = record[raw];
+      if (v === undefined || v === null) continue;
+      if (typeof v === "string") job[key] = v;
+      else problems.push(`compute.jobs.${name}.${raw} must be a string`);
+    }
+    if (Object.keys(job).length) out[name as (typeof COMPUTE_JOBS)[number]] = job;
+  }
+  return out.run || out.shared ? out : undefined;
+}
+
+/** A result's optional `status` block (see `ResultStatus`); non-boolean values are dropped and reported. */
+export function parseStatus(status: unknown, problems: string[]): ResultStatus | undefined {
+  if (status === undefined || status === null) return undefined;
+  if (!isRecord(status)) {
+    problems.push("`status` is not an object");
+    return undefined;
+  }
+  const out: ResultStatus = {};
+  for (const key of ["unsupported", "failed", "converged"] as const) {
+    const v = status[key];
+    if (v === undefined) continue;
+    if (typeof v === "boolean") out[key] = v;
+    else problems.push(`status.${key} must be true or false`);
+  }
+  return Object.keys(out).length ? out : undefined;
+}
+
 export interface RowContext {
   id: string;
   source: SourceKind;
@@ -122,7 +188,13 @@ export function toRow(raw: unknown, ctx: RowContext): ResultRow {
   if (Number.isNaN(t)) problems.push(`timestamp "${timestamp}" is not a date`);
   else if (t > (ctx.now ?? new Date()).getTime()) problems.push(`timestamp ${timestamp} is in the future`);
 
-  const metrics = parseMetrics(obj.result, problems);
+  const status = parseStatus(obj.status, problems);
+  const metricProblems: string[] = [];
+  const metrics = parseMetrics(obj.result, metricProblems);
+  // A failed or unsupported run has no metrics by design (MEDS-DEV's `validate_status`).
+  const noMetricsExpected = status?.failed || status?.unsupported;
+  problems.push(...metricProblems.filter((p) => !(noMetricsExpected && p === "`result` holds no metrics")));
+  const compute = parseCompute(obj.compute, problems);
   return {
     ...ctx,
     dataset,
@@ -131,6 +203,8 @@ export function toRow(raw: unknown, ctx: RowContext): ResultRow {
     version,
     timestamp,
     metrics,
+    ...(compute && { compute }),
+    ...(status && { status }),
     askMeds: isAskMeds(version, model),
     isDemo: isDemoDataset(dataset),
     unregistered: [],

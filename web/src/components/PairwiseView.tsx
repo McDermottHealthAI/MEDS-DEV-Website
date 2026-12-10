@@ -183,7 +183,7 @@ function RankCell({ model, name }: { model: PairwiseModel; name: string }) {
       title={
         total
           ? `${name}, rank over its ${total} (dataset, task) pair${total === 1 ? "" : "s"} shared with another shown model: ${model.rankCounts
-              .map((n, r) => (n ? `${r + 1}${r === 0 ? "st" : r === 1 ? "nd" : r === 2 ? "rd" : "th"} on ${n} (${Math.round((n / total) * 100)}%)` : ""))
+              .map((n, r) => (n ? `${r + 1}${r === 0 ? "st" : r === 1 ? "nd" : r === 2 ? "rd" : "th"} on ${n} (${Math.round((n / total) * 100)}%)` : "")) // codespell:ignore nd
               .filter(Boolean)
               .join(", ")}`
           : `${name}: no (dataset, task) pair shared with another shown model`
