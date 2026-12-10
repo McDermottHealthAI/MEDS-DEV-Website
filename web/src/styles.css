@@ -976,7 +976,7 @@ html[data-theme="dark"] .work-type--dataset { color: var(--ifm-color-success-lig
 .ranking__shift--down { color: color-mix(in srgb, var(--ifm-color-danger) 75%, var(--ifm-font-color-base)); }
 
 /* Pairwise uncertainty view (PairwiseView.tsx) */
-.pw { --pw-cell: 96px; --pw-neutral: #9aa0a6; }
+.pw { --pw-cell: 112px; --pw-neutral: #9aa0a6; }
 .pw__intro { font-size: var(--fs-sm); max-width: 70rem; }
 .pw__controls { margin-bottom: 0.75rem; }
 .pw__scroll { overflow-x: auto; padding-bottom: 0.5rem; }
@@ -997,6 +997,7 @@ html[data-theme="dark"] .work-type--dataset { color: var(--ifm-color-success-lig
 .pw-cell--empty { color: var(--ifm-color-emphasis-500); background: var(--ifm-color-emphasis-100); }
 .pw-band { fill: var(--ifm-color-emphasis-300); opacity: 0.55; }
 .pw-zero { stroke: var(--ifm-font-color-base); stroke-dasharray: 2 2; stroke-width: 0.8; vector-effect: non-scaling-stroke; }
+.pw-cell--box svg { width: auto; height: 74%; aspect-ratio: 1; align-self: center; margin-bottom: 2px; }
 .pw-tick { stroke: var(--ifm-color-emphasis-300); stroke-width: 0.6; vector-effect: non-scaling-stroke; }
 .pw-whisker { stroke: var(--ifm-color-emphasis-700); stroke-width: 1.2; vector-effect: non-scaling-stroke; }
 .pw-box { stroke: var(--ifm-color-emphasis-800); stroke-width: 1; vector-effect: non-scaling-stroke; }

@@ -28,6 +28,8 @@ const BINS = 30;
 export const FEW_SHARED = 5;
 const HIST_W = 100;
 const HIST_H = 60;
+/** The 2D box plot's square plot area, in SVG units. */
+const BOX_SIZE = 100;
 const sgn = (v: number, d = 3) => `${v > 0 ? "+" : v < 0 ? "−" : "±"}${Math.abs(v).toFixed(d)}`;
 const p2 = (v: number) => v.toFixed(2);
 
@@ -62,31 +64,53 @@ function DeltaHead({ cell }: { cell: PairCell }) {
 }
 
 /**
- * Upper triangle, default: a horizontal box plot of δ = row − column over the draws, on the figure's
- * shared x-axis: whiskers at the 95% interval, box from the 25th to 75th percentile, a tick at the
- * median and a dot at the observed δ. All cells share the axis and the faint ticks, so sweeping along a
- * row or down a column shows the box move as the opponent changes.
+ * Upper triangle, default: a 2D box plot of δ = row − column over the draws. δ is on both axes (right
+ * and up = row better), so the box sits on the cell's diagonal: whiskers at the 95% interval in both
+ * directions, box from the 25th to 75th percentile, crosshair at the median and a dot at the observed δ.
+ * Every cell shares the axes, the faint grid and the ±d band, so sweeping along a row shows the box move
+ * sideways and sweeping down a column shows it move up and down as the opponent changes.
  */
 function DeltaBox({ cell, axis: [lo, hi], margin, dark, label }: { cell: PairCell; axis: [number, number]; margin: number; dark: boolean; label: string }) {
   const b = boxStats(cell.draws);
-  const x = (v: number) => Math.max(0, Math.min(HIST_W, ((v - lo) / (hi - lo)) * HIST_W));
-  const mid = HIST_H / 2;
+  const S = BOX_SIZE;
+  const x = (v: number) => Math.max(0, Math.min(S, ((v - lo) / (hi - lo)) * S));
+  const y = (v: number) => S - x(v);
   const fill = verdictColor(cell, dark);
+  const cap = 4;
+  // A box narrower than this would vanish; it is drawn at least this size, centred on the median.
+  const minBox = 3;
+  const bx0 = Math.min(x(b?.q1 ?? 0), x(b?.median ?? 0) - minBox / 2);
+  const bx1 = Math.max(x(b?.q3 ?? 0), x(b?.median ?? 0) + minBox / 2);
   return (
-    <div className={`pw-cell pw-cell--hist${cell.shared && cell.shared < FEW_SHARED ? " pw-cell--few" : ""}`} title={label}>
+    <div className={`pw-cell pw-cell--hist pw-cell--box${cell.shared && cell.shared < FEW_SHARED ? " pw-cell--few" : ""}`} title={label}>
       <DeltaHead cell={cell} />
       {b && (
-        <svg viewBox={`0 0 ${HIST_W} ${HIST_H}`} preserveAspectRatio="none" aria-hidden>
-          <rect className="pw-band" x={x(-margin)} y={0} width={Math.max(0.5, x(margin) - x(-margin))} height={HIST_H} />
-          {ticks([lo, hi]).map((t) => (t === 0 ? null : <line key={t} className="pw-tick" x1={x(t)} x2={x(t)} y1={0} y2={HIST_H} />))}
-          <line className="pw-zero" x1={x(0)} x2={x(0)} y1={0} y2={HIST_H} />
-          <line className="pw-whisker" x1={x(b.lo)} x2={x(b.hi)} y1={mid} y2={mid} />
-          <line className="pw-whisker" x1={x(b.lo)} x2={x(b.lo)} y1={mid - 7} y2={mid + 7} />
-          <line className="pw-whisker" x1={x(b.hi)} x2={x(b.hi)} y1={mid - 7} y2={mid + 7} />
-          <rect className="pw-box" x={x(b.q1)} y={mid - 13} width={Math.max(0.8, x(b.q3) - x(b.q1))} height={26} fill={fill} />
-          <line className="pw-median" x1={x(b.median)} x2={x(b.median)} y1={mid - 13} y2={mid + 13} />
-          {cell.observed !== undefined && <circle className="pw-observed" cx={x(cell.observed)} cy={mid} r={2.4} />}
-          <line className="pw-axis" x1={0} x2={HIST_W} y1={HIST_H - 0.5} y2={HIST_H - 0.5} />
+        <svg viewBox={`0 0 ${S} ${S}`} aria-hidden>
+          <rect className="pw-band" x={x(-margin)} y={0} width={Math.max(0.5, x(margin) - x(-margin))} height={S} />
+          <rect className="pw-band" x={0} y={y(margin)} width={S} height={Math.max(0.5, y(-margin) - y(margin))} />
+          {ticks([lo, hi]).map((t) =>
+            t === 0 ? null : (
+              <g key={t}>
+                <line className="pw-tick" x1={x(t)} x2={x(t)} y1={0} y2={S} />
+                <line className="pw-tick" x1={0} x2={S} y1={y(t)} y2={y(t)} />
+              </g>
+            ),
+          )}
+          <line className="pw-zero" x1={x(0)} x2={x(0)} y1={0} y2={S} />
+          <line className="pw-zero" x1={0} x2={S} y1={y(0)} y2={y(0)} />
+          {/* Whiskers, both directions, through the median. */}
+          <line className="pw-whisker" x1={x(b.lo)} x2={x(b.hi)} y1={y(b.median)} y2={y(b.median)} />
+          <line className="pw-whisker" x1={x(b.median)} x2={x(b.median)} y1={y(b.hi)} y2={y(b.lo)} />
+          <line className="pw-whisker" x1={x(b.lo)} x2={x(b.lo)} y1={y(b.median) - cap} y2={y(b.median) + cap} />
+          <line className="pw-whisker" x1={x(b.hi)} x2={x(b.hi)} y1={y(b.median) - cap} y2={y(b.median) + cap} />
+          <line className="pw-whisker" x1={x(b.median) - cap} x2={x(b.median) + cap} y1={y(b.lo)} y2={y(b.lo)} />
+          <line className="pw-whisker" x1={x(b.median) - cap} x2={x(b.median) + cap} y1={y(b.hi)} y2={y(b.hi)} />
+          <rect className="pw-box" x={bx0} y={S - bx1} width={bx1 - bx0} height={bx1 - bx0} fill={fill} />
+          <line className="pw-median" x1={bx0} x2={bx1} y1={y(b.median)} y2={y(b.median)} />
+          <line className="pw-median" x1={x(b.median)} x2={x(b.median)} y1={S - bx1} y2={S - bx0} />
+          {cell.observed !== undefined && <circle className="pw-observed" cx={x(cell.observed)} cy={y(cell.observed)} r={2.6} />}
+          <line className="pw-axis" x1={0} x2={S} y1={S - 0.5} y2={S - 0.5} />
+          <line className="pw-axis" x1={0.5} x2={0.5} y1={0} y2={S} />
         </svg>
       )}
     </div>
@@ -249,7 +273,13 @@ export function PairwiseView({
   const pw = useMemo(() => pairwise(rows, weighting, metric, { order, margin, draws, tasks }), [rows, weighting, metric, order, margin, draws, tasks]);
   // The shared x-axis: round limits around the bulk of all draws (0.5th to 99.5th percentile; anything
   // beyond lands in the end bins), always showing 0 and the ±d band.
-  const axis: [number, number] = [-niceLimit(Math.max(-pw.range[0], 2 * margin)), niceLimit(Math.max(pw.range[1], 2 * margin))];
+  const axis = useMemo((): [number, number] => {
+    // Rounded out to a whole number of grid steps, so the axis is not much wider than the draws.
+    const lo = Math.min(pw.range[0], -2 * margin);
+    const hi = Math.max(pw.range[1], 2 * margin);
+    const step = niceLimit((hi - lo) / 5);
+    return [Math.floor(lo / step - 1e-9) * step, Math.ceil(hi / step - 1e-9) * step];
+  }, [pw, margin]);
   const tickStep = (() => {
     const t = ticks(axis);
     return t.length > 1 ? +(t[1] - t[0]).toPrecision(6) : undefined;
@@ -290,10 +320,10 @@ export function PairwiseView({
       <p className="pw__intro">
         Above the diagonal: the distribution of δ = row − column (mean {metricText} difference on the pairs both have{higherIsBetter(metric) ? "" : ", sign flipped so > 0 means the row is better"}) over {pw.draws} bootstrap draws,{" "}
         {plot === "box"
-          ? "as a box plot: whiskers span 95% of draws, the box the middle 50%, with a tick at the median and a dot at the observed δ. "
+          ? "as a 2D box plot with δ on both axes (right and up = row better), so it sits on the cell's diagonal: whiskers span 95% of draws in both directions, the box the middle 50%, with a crosshair at the median and a dot at the observed δ. "
           : "as a histogram. "}
-        All cells share one x-axis from {sgn(axis[0], 2)} to {sgn(axis[1], 2)}
-        {tickStep ? `, with faint lines every ${tickStep}` : ""} (values beyond it are drawn at its ends), so sweeping along a row or down a column shows the difference move; the dashed line is 0, the grey band ±d. On the diagonal: how often each model lands at each rank (1 at the top). Below: P(higher-listed better by &gt; d) / P(|δ| ≤ d) / P(lower-listed better by &gt; d). Models are in the overall ranking's order; n is the number of pairs a comparison is on, and faded cells (n &lt; {FEW_SHARED}) are too few for task resampling to show their uncertainty.{" "}
+        All cells share the axis, from {sgn(axis[0], 2)} to {sgn(axis[1], 2)}
+        {tickStep ? `, with faint lines every ${tickStep}` : ""} (values beyond it are drawn at its ends), so sweeping along a row shows the difference move sideways and down a column, up and down; the dashed lines are 0, the grey band ±d. On the diagonal: how often each model lands at each rank (1 at the top). Below: P(higher-listed better by &gt; d) / P(|δ| ≤ d) / P(lower-listed better by &gt; d). Models are in the overall ranking's order; n is the number of pairs a comparison is on, and faded cells (n &lt; {FEW_SHARED}) are too few for task resampling to show their uncertainty.{" "}
         <strong>
           {pw.withDraws === 0
             ? `Uncertainty from resampling the ${pw.units} (dataset, task) pairs only: no result carries patient-level bootstrap draws yet.`
