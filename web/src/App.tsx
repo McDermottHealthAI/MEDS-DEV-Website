@@ -14,6 +14,7 @@ import { ModelPage } from "./components/ModelPage";
 import { ModelLabelContext, ModelLinkContext } from "./components/ModelPill";
 import { DEFAULT_DECIMALS, Leaderboard, type ColorBy, type SpreadKind } from "./components/Leaderboard";
 import { ModelRanking } from "./components/ModelRanking";
+import { PairwiseView } from "./components/PairwiseView";
 import { TaskPicker } from "./components/TaskPicker";
 import { PapersView } from "./components/PapersView";
 import { LiteratureProvider } from "./components/Literature";
@@ -50,7 +51,7 @@ import { httpFetcher, loadAll, withApiCache, type LoadResult } from "./data/sour
 import type { ResultRow, SourceKind, SourceStatus } from "./data/types";
 
 const ALL_SOURCES: SourceKind[] = ["accepted", "pending", "local"];
-type LeaderboardView = "overall" | "dataset" | "across" | "pooled";
+type LeaderboardView = "overall" | "dataset" | "across" | "pooled" | "pairwise";
 
 /** The leaderboard's views: URL value, label, tooltip. */
 const LB_VIEWS: [LeaderboardView, string, string][] = [
@@ -58,6 +59,7 @@ const LB_VIEWS: [LeaderboardView, string, string][] = [
   ["dataset", "One dataset", "Every task in one dataset"],
   ["across", "Across datasets", "Each task averaged over the datasets you choose, with SD or 95% CI"],
   ["pooled", "All tasks per dataset", "Each dataset's tasks averaged into one score per model, with SD or 95% CI"],
+  ["pairwise", "Pairwise uncertainty", "Every pair of models: the bootstrap distribution of their difference, how sure we are which is better, and each model's rank distribution"],
 ];
 
 const SOURCE_HELP: Record<SourceKind, string> = {
@@ -220,10 +222,12 @@ export function App() {
   const chosenTasks = useMemo(() => decodeDatasets(lbTasksParam, taskOptions), [lbTasksParam, taskOptions]);
   const taskSubset = chosenTasks.length < taskOptions.length;
   const ranking = useMemo(() => {
-    if (lbView !== "overall") return [];
+    if (lbView !== "overall" && lbView !== "pairwise") return [];
     const all = rankModels(lbRows, weighting, metric);
     return taskSubset ? withBaseRanks(rankModels(lbRows, weighting, metric, new Set(chosenTasks)), all) : all;
   }, [lbRows, weighting, metric, lbView, taskSubset, chosenTasks]);
+  const pairwiseOrder = useMemo(() => ranking.map((m) => m.key), [ranking]);
+  const pairwiseTasks = useMemo(() => (taskSubset ? new Set(chosenTasks) : undefined), [taskSubset, chosenTasks]);
   const matrix = useMemo(
     () =>
       buildMatrix(lbRows, weighting, metric, {
@@ -415,7 +419,7 @@ export function App() {
                   {minCov}% of the {lbTotalPairs} (dataset, task) pairs here (see Min. coverage).{" "}
                 </>
               )}
-              {lbView === "overall" && taskSubset && (
+              {(lbView === "overall" || lbView === "pairwise") && taskSubset && (
                 <>
                   Ranked on{" "}
                   <strong>
@@ -426,6 +430,8 @@ export function App() {
               )}
               {lbView === "overall" &&
                 "Models are ranked head to head: each pair is compared on every (dataset, task) both have a result for, and the pair goes to whoever wins more of them. A model ranks by head-to-heads won minus lost, then by its mean share of shared pairs won. A high score on an easy dataset only counts against models evaluated there too. The mean is shown for reference; it does not rank, since models cover different pairs. "}
+              {lbView === "pairwise" &&
+                "How sure we are of each comparison, not just the ranking: every pair of models is compared on the (dataset, task) pairs both have, and bootstrap draws show how much the verdict depends on which tasks (and, where results carry draws, which test patients) happen to be in the benchmark. "}
               {lbView === "across" &&
                 "Each cell is a model's mean on a task over the chosen datasets with a result for it (newest result per dataset), with the spread across those datasets. "}
               {lbView === "pooled" &&
@@ -436,7 +442,7 @@ export function App() {
                 (matchParam === "1"
                   ? `Only ${lbView === "pooled" ? "tasks" : "datasets"} that every model in a row has a result for are averaged, so each row compares like with like. `
                   : `Models in a row may be averaged over different ${lbView === "pooled" ? "tasks" : "datasets"} (see n), so their ranking is not like for like; tick "Same ${lbView === "pooled" ? "tasks" : "datasets"} only" to compare on shared ones. `)}
-              Pending and local results get their own {lbView === "overall" ? "rows" : "columns"} and are marked.
+              Pending and local results get their own {lbView === "overall" ? "rows" : lbView === "pairwise" ? "rows and columns" : "columns"} and are marked.
             </p>
 
             {multi ? (
@@ -466,7 +472,7 @@ export function App() {
                 <button className="button button--sm button--secondary" onClick={() => setDatasetsParam("-")} disabled={chosenDatasets.length === 0}>
                   None
                 </button>
-                {lbView !== "overall" && (
+                {lbView !== "overall" && lbView !== "pairwise" && (
                   <label className="lb-match" title="Average each row only over what every model in it has a result for">
                     <input type="checkbox" checked={matchParam === "1"} onChange={(e) => setMatch(e.target.checked ? "1" : "0")} /> Same{" "}
                     {lbView === "pooled" ? "tasks" : "datasets"} only
@@ -493,7 +499,7 @@ export function App() {
               ))}
             </ul>
             )}
-            {lbView === "overall" && taskOptions.length > 0 && (
+            {(lbView === "overall" || lbView === "pairwise") && taskOptions.length > 0 && (
               <TaskPicker
                 tasks={taskOptions}
                 counts={taskCounts}
@@ -513,7 +519,7 @@ export function App() {
                   ))}
                 </select>
               </label>
-              {lbView !== "overall" && (
+              {lbView !== "overall" && lbView !== "pairwise" && (
                 <label className="field" title="Heatmap shading: the value on one scale for the whole table, or the rank within each row">
                   <span className="field__label">Color</span>
                   <select value={colorBy} onChange={(e) => setColorBy(e.target.value)}>
@@ -522,23 +528,27 @@ export function App() {
                   </select>
                 </label>
               )}
-              <label className="field" title="How a mean of several results shows their spread">
-                <span className="field__label">Spread</span>
-                <select value={spread} onChange={(e) => setSpread(e.target.value)}>
-                  <option value="sd">± standard deviation</option>
-                  <option value="ci">95% confidence interval</option>
-                </select>
-              </label>
-              <label className="field field--narrow" title="Decimal places shown; hover a value to see one more">
-                <span className="field__label">Decimals</span>
-                <select value={decimals} onChange={(e) => setDecimals(e.target.value)}>
-                  {[1, 2, 3, 4].map((d) => (
-                    <option key={d} value={d}>
-                      {d}
-                    </option>
-                  ))}
-                </select>
-              </label>
+              {lbView !== "pairwise" && (
+                <>
+                <label className="field" title="How a mean of several results shows their spread">
+                  <span className="field__label">Spread</span>
+                  <select value={spread} onChange={(e) => setSpread(e.target.value)}>
+                    <option value="sd">± standard deviation</option>
+                    <option value="ci">95% confidence interval</option>
+                  </select>
+                </label>
+                <label className="field field--narrow" title="Decimal places shown; hover a value to see one more">
+                  <span className="field__label">Decimals</span>
+                  <select value={decimals} onChange={(e) => setDecimals(e.target.value)}>
+                    {[1, 2, 3, 4].map((d) => (
+                      <option key={d} value={d}>
+                        {d}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                </>
+              )}
               <MinCoverageField value={minCov} onChange={setMinCov} hidden={lbCovered.hidden} totalPairs={lbTotalPairs} />
               <label className="field">
                 <span className="field__label">Weighting</span>
@@ -588,6 +598,15 @@ export function App() {
                   ? "Choose at least one dataset."
                   : "No results for the selected sources. The navbar status dot and the debug panel (d) say what loaded."}
               </div>
+            ) : lbView === "pairwise" ? (
+              <PairwiseView
+                rows={lbRows}
+                weighting={weighting}
+                metric={metric}
+                order={pairwiseOrder}
+                tasks={pairwiseTasks}
+                colors={colors}
+              />
             ) : lbView === "overall" ? (
               <ModelRanking ranking={ranking} metric={metric} weighting={weighting} colors={colors} spread={spread} decimals={decimals} />
             ) : (
