@@ -995,7 +995,8 @@ html[data-theme="dark"] .work-type--dataset { color: var(--ifm-color-success-lig
 .ranking__shift--down { color: color-mix(in srgb, var(--ifm-color-danger) 75%, var(--ifm-font-color-base)); }
 
 /* Pairwise uncertainty view (PairwiseView.tsx) */
-.pw { --pw-cell: 112px; --pw-neutral: #9aa0a6; }
+.pw { --pw-cell: 112px; --pw-neutral: #9aa0a6; --pw-hatch: rgba(28, 30, 33, 0.26); }
+html[data-theme="dark"] .pw { --pw-hatch: rgba(255, 255, 255, 0.3); }
 .pw__intro { font-size: var(--fs-sm); max-width: 70rem; }
 .pw__controls { margin-bottom: 0.75rem; }
 .pw__scroll { overflow-x: auto; padding-bottom: 0.5rem; }
@@ -1011,9 +1012,10 @@ html[data-theme="dark"] .work-type--dataset { color: var(--ifm-color-success-lig
 .pw-cell__name { position: absolute; top: 0.2rem; left: 0.2rem; right: 0.2rem; font-size: 0.72rem; line-height: 1.15; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pw-cell--rank { border: 1px solid var(--ifm-color-emphasis-300); border-radius: 4px; padding: 0.2rem; }
 .pw-cell--verdict, .pw-cell--empty { align-items: center; justify-content: center; border-radius: 4px; font-variant-numeric: tabular-nums; line-height: 1.25; }
-.pw-cell--few { opacity: 0.45; }
+.pw-cell--few::after { content: ""; position: absolute; inset: 0; z-index: 0; border-radius: 4px; pointer-events: none; background: repeating-linear-gradient(45deg, transparent 0 9px, var(--pw-hatch) 9px 10.5px); }
+.pw-cell--few > * { position: relative; z-index: 1; }
 .pw-cell__n { color: var(--ifm-color-emphasis-600); font-size: 0.68rem; }
-.pw-cell--empty { color: var(--ifm-color-emphasis-500); background: var(--ifm-color-emphasis-100); }
+.pw-cell--empty { color: var(--ifm-color-emphasis-600); background: transparent; border: 1px dashed var(--ifm-color-emphasis-400); }
 .pw-band { fill: var(--ifm-color-emphasis-300); opacity: 0.55; }
 .pw-zero { stroke: var(--ifm-font-color-base); stroke-dasharray: 2 2; stroke-width: 0.8; vector-effect: non-scaling-stroke; }
 .pw-cell--box svg { width: auto; height: 74%; aspect-ratio: 1; align-self: center; margin-bottom: 2px; }

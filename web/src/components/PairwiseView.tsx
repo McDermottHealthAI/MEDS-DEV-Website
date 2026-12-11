@@ -23,7 +23,7 @@ import { ModelPill, inkOn, useModelLabel } from "./ModelPill";
 const BINS = 30;
 /**
  * Below this many shared (dataset, task) pairs, resampling tasks says little about a comparison (one
- * shared pair gives the same δ in every draw): such cells are faded.
+ * shared pair gives the same δ in every draw): such cells are hatched.
  */
 export const FEW_SHARED = 5;
 const HIST_W = 100;
@@ -331,7 +331,7 @@ export function PairwiseView({
           ? "as a 2D box plot with δ on both axes (right and up = row better), so it sits on the cell's diagonal: whiskers span 95% of draws in both directions, the box the middle 50%, with a crosshair at the median and a dot at the observed δ. "
           : "as a histogram. "}
         All cells share the axis, from {sgn(axis[0], 2)} to {sgn(axis[1], 2)}
-        {tickStep ? `, with faint lines every ${tickStep}` : ""} (values beyond it are drawn at its ends), so sweeping along a row shows the difference move sideways and down a column, up and down; the dashed lines are 0, the grey band ±d. On the diagonal: how each model's rank is distributed over its (dataset, task) pairs: on each pair, the shown models with a result there are ranked by their score (1 at the top; a pair only it has is left out). The models present differ from pair to pair, so a rank on one pair is not out of the same field as on another; hover for the counts. Below: P(higher-listed better by &gt; d) / P(|δ| ≤ d) / P(lower-listed better by &gt; d). Models are in the overall ranking's order; n is the number of pairs a comparison is on, and faded cells (n &lt; {FEW_SHARED}) are too few for task resampling to show their uncertainty.{" "}
+        {tickStep ? `, with faint lines every ${tickStep}` : ""} (values beyond it are drawn at its ends), so sweeping along a row shows the difference move sideways and down a column, up and down; the dashed lines are 0, the grey band ±d. On the diagonal: how each model's rank is distributed over its (dataset, task) pairs: on each pair, the shown models with a result there are ranked by their score (1 at the top; a pair only it has is left out). The models present differ from pair to pair, so a rank on one pair is not out of the same field as on another; hover for the counts. Below: P(higher-listed better by &gt; d) / P(|δ| ≤ d) / P(lower-listed better by &gt; d). Models are in the overall ranking's order; n is the number of pairs a comparison is on, and hatched cells (n &lt; {FEW_SHARED}) are too few for task resampling to show their uncertainty; a dashed empty cell means the two models share no pair.{" "}
         <strong>
           {pw.withDraws === 0
             ? `Uncertainty from resampling the ${pw.units} (dataset, task) pairs only: no result carries patient-level bootstrap draws yet.`
